@@ -1,0 +1,630 @@
+// Simple Calendar model: proleptic Gregorian date math, month/week grids,
+// recurring events, search, agenda queries and JSON persistence.
+#import "std/json_scan"
+#import "std/number_text"
+#import "std/text_buffer"
+#import "std/vec"
+
+MAX_EVENTS :: 256;
+EVENT_TITLE_CAP :: 128;
+EVENT_LOCATION_CAP :: 128;
+EVENT_NOTES_CAP :: 256;
+
+REPEAT_NONE :: 0;
+REPEAT_DAILY :: 1;
+REPEAT_WEEKLY :: 2;
+REPEAT_MONTHLY :: 3;
+REPEAT_YEARLY :: 4;
+
+VIEW_MONTH :: 0;
+VIEW_WEEK :: 1;
+VIEW_AGENDA :: 2;
+
+COLOR_COUNT :: 6;
+
+CivilDate :: struct {
+    year: s64
+    month: s32
+    day: s32
+    weekday: s32 // 0 = Sunday .. 6 = Saturday
+}
+
+CalendarEvent :: struct {
+    id: s32
+    active: bool
+    year: s64
+    month: s32
+    day: s32
+    all_day: bool
+    start_minute: s32 // 0..1439
+    end_minute: s32   // 0..1440
+    recurrence: s32
+    color: s32
+    title: [EVENT_TITLE_CAP]u8
+    location: [EVENT_LOCATION_CAP]u8
+    notes: [EVENT_NOTES_CAP]u8
+}
+
+GridCell :: struct {
+    year: s64
+    month: s32
+    day: s32
+    in_month: bool
+    days: s64
+}
+
+CalendarStore :: struct {
+    events: [MAX_EVENTS]CalendarEvent
+    next_id: s32
+    week_starts_monday: bool
+    default_view: s32
+}
+
+AgendaItem :: struct {
+    event_index: s32
+    days: s64
+    year: s64
+    month: s32
+    day: s32
+}
+
+MonthYear :: struct {
+    year: s64
+    month: s32
+}
+
+ParsedDate :: struct {
+    year: s64
+    month: s32
+    day: s32
+    ok: bool
+}
+
+ParsedTime :: struct {
+    minute: s32
+    ok: bool
+}
+
+IsLeapYear :: (year: s64) -> bool {
+    if year % 400 == 0 { return true }
+    if year % 100 == 0 { return false }
+    return year % 4 == 0
+}
+
+DaysInMonth :: (year: s64, month: s32) -> s32 {
+    if month == 2 { return ifx IsLeapYear(year) then 29 else 28 }
+    if month == 4 || month == 6 || month == 9 || month == 11 { return 30 }
+    return 31
+}
+
+// Howard Hinnant's civil/days algorithms (proleptic Gregorian, 1970-01-01 = 0).
+DaysFromCivil :: (year: s64, month: s32, day: s32) -> s64 {
+    y := year - (ifx month <= 2 then 1 else 0)
+    era := ifx y >= 0 then y / 400 else (y - 399) / 400
+    yoe := y - era * 400
+    m := cast(s64)month
+    doy := (153 * (ifx m > 2 then m - 3 else m + 9) + 2) / 5 + cast(s64)day - 1
+    doe := yoe * 365 + yoe / 4 - yoe / 100 + doy
+    return era * 146097 + doe - 719468
+}
+
+CivilFromDays :: (days: s64) -> CivilDate {
+    shifted := days + 719468
+    era := ifx shifted >= 0 then shifted / 146097 else (shifted - 146096) / 146097
+    doe := shifted - era * 146097
+    yoe := (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    doy := doe - (365 * yoe + yoe / 4 - yoe / 100)
+    mp := (5 * doy + 2) / 153
+    result: CivilDate
+    result.day = cast(s32)(doy - (153 * mp + 2) / 5 + 1)
+    result.month = cast(s32)(ifx mp < 10 then mp + 3 else mp - 9)
+    result.year = yoe + era * 400 + (ifx result.month <= 2 then 1 else 0)
+    wd := (days + 4) % 7
+    if wd < 0 { wd += 7 }
+    result.weekday = cast(s32)wd
+    return result
+}
+
+WeekdayOf :: (year: s64, month: s32, day: s32) -> s32 {
+    return CivilFromDays(DaysFromCivil(year, month, day)).weekday
+}
+
+ValidDate :: (year: s64, month: s32, day: s32) -> bool {
+    if year < 1 || year > 9999 { return false }
+    if month < 1 || month > 12 { return false }
+    if day < 1 || day > DaysInMonth(year, month) { return false }
+    return true
+}
+
+StepMonth :: (year: s64, month: s32, delta: s32) -> MonthYear {
+    total := year * 12 + cast(s64)(month - 1) + cast(s64)delta
+    ny := total / 12
+    nm := total % 12
+    if nm < 0 {
+        nm += 12
+        ny -= 1
+    }
+    return MonthYear.{.year = ny, .month = cast(s32)(nm + 1)}
+}
+
+MonthName :: (month: s32) -> string {
+    names: [12]string = .["January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"]
+    if month < 1 || month > 12 { return names[0] }
+    return names[month - 1]
+}
+
+MonthShortName :: (month: s32) -> string {
+    names: [12]string = .["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    if month < 1 || month > 12 { return names[0] }
+    return names[month - 1]
+}
+
+WeekdayName :: (weekday: s32) -> string {
+    names: [7]string = .["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    if weekday < 0 || weekday > 6 { return names[0] }
+    return names[weekday]
+}
+
+WeekdayShortName :: (weekday: s32) -> string {
+    names: [7]string = .["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    if weekday < 0 || weekday > 6 { return names[0] }
+    return names[weekday]
+}
+
+RecurrenceLabel :: (recurrence: s32) -> string {
+    if recurrence == REPEAT_DAILY { return "Daily" }
+    if recurrence == REPEAT_WEEKLY { return "Weekly" }
+    if recurrence == REPEAT_MONTHLY { return "Monthly" }
+    if recurrence == REPEAT_YEARLY { return "Yearly" }
+    return "Once"
+}
+
+BuildMonthGrid :: (year: s64, month: s32, week_starts_monday: bool, out: []GridCell) {
+    first_days := DaysFromCivil(year, month, 1)
+    first_wd := CivilFromDays(first_days).weekday
+    offset: s32 = ifx week_starts_monday then (first_wd + 6) % 7 else first_wd
+    start_days := first_days - cast(s64)offset
+    for index: 0..41 {
+        if index >= out.count { break }
+        d := start_days + cast(s64)index
+        c := CivilFromDays(d)
+        out[index] = GridCell.{.year = c.year, .month = c.month, .day = c.day,
+            .in_month = c.year == year && c.month == month, .days = d}
+    }
+}
+
+WeekStartDays :: (days: s64, week_starts_monday: bool) -> s64 {
+    wd := CivilFromDays(days).weekday
+    offset: s32 = ifx week_starts_monday then (wd + 6) % 7 else wd
+    return days - cast(s64)offset
+}
+
+StoreInit :: (store: *CalendarStore) {
+    store.* = CalendarStore.{}
+    store.next_id = 1
+    store.week_starts_monday = false
+    store.default_view = VIEW_MONTH
+}
+
+CopyField :: (dst: []u8, src: string) {
+    limit := src.count
+    if limit >= dst.count { limit = dst.count - 1 }
+    for i: 0..limit - 1 { dst[i] = src[i] }
+    dst[limit] = cast(u8)0
+}
+
+AppendText :: (out: []u8, used: s32, text: string) -> s32 {
+    pos := used
+    for i: 0..text.count - 1 {
+        if pos >= cast(s32)out.count - 1 { break }
+        out[pos] = text[i]
+        pos += 1
+    }
+    out[pos] = cast(u8)0
+    return pos
+}
+
+AppendTwoDigits :: (out: []u8, used: s32, value: s64) -> s32 {
+    v := ifx value < 0 then 0 else value
+    digits: [2]u8
+    digits[0] = cast(u8)(48 + cast(s32)((v / 10) % 10))
+    digits[1] = cast(u8)(48 + cast(s32)(v % 10))
+    return AppendText(out, used, TextView(digits[:]))
+}
+
+AppendFourDigits :: (out: []u8, used: s32, value: s64) -> s32 {
+    v := ifx value < 0 then 0 else value
+    digits: [4]u8
+    digits[0] = cast(u8)(48 + cast(s32)((v / 1000) % 10))
+    digits[1] = cast(u8)(48 + cast(s32)((v / 100) % 10))
+    digits[2] = cast(u8)(48 + cast(s32)((v / 10) % 10))
+    digits[3] = cast(u8)(48 + cast(s32)(v % 10))
+    return AppendText(out, used, TextView(digits[:]))
+}
+
+AppendNumber :: (out: []u8, used: s32, value: s64) -> s32 {
+    buf: [32]u8
+    return AppendText(out, used, FormatInteger(value, buf[:]))
+}
+
+FormatDateISO :: (year: s64, month: s32, day: s32, out: []u8) -> string {
+    used := AppendFourDigits(out, 0, year)
+    used = AppendText(out, used, "-")
+    used = AppendTwoDigits(out, used, cast(s64)month)
+    used = AppendText(out, used, "-")
+    used = AppendTwoDigits(out, used, cast(s64)day)
+    return TextView(out[:used])
+}
+
+ParseDateISO :: (text: string) -> ParsedDate {
+    bad := ParsedDate.{}
+    if text.count != 10 { return bad }
+    if text[4] != cast(u8)45 || text[7] != cast(u8)45 { return bad }
+    for i: 0..9 {
+        if i == 4 || i == 7 { continue }
+        if text[i] < cast(u8)48 || text[i] > cast(u8)57 { return bad }
+    }
+    year := cast(s64)(text[0] - 48) * 1000 + cast(s64)(text[1] - 48) * 100 +
+    cast(s64)(text[2] - 48) * 10 + cast(s64)(text[3] - 48)
+    month := cast(s32)(text[5] - 48) * 10 + cast(s32)(text[6] - 48)
+    day := cast(s32)(text[8] - 48) * 10 + cast(s32)(text[9] - 48)
+    if !ValidDate(year, month, day) { return bad }
+    return ParsedDate.{.year = year, .month = month, .day = day, .ok = true}
+}
+
+FormatTimeHHMM :: (minute_of_day: s32, out: []u8) -> string {
+    m := minute_of_day
+    if m < 0 { m = 0 }
+    if m > 1439 { m = 1439 }
+    used := AppendTwoDigits(out, 0, cast(s64)(m / 60))
+    used = AppendText(out, used, ":")
+    used = AppendTwoDigits(out, used, cast(s64)(m % 60))
+    return TextView(out[:used])
+}
+
+ParseTimeHHMM :: (text: string) -> ParsedTime {
+    bad := ParsedTime.{}
+    if text.count < 4 || text.count > 5 { return bad }
+    colon: s64 = -1
+    for i: 0..text.count - 1 {
+        if text[i] == cast(u8)58 { colon = i; break }
+    }
+    if colon < 1 || colon > 2 || text.count - colon - 1 != 2 { return bad }
+    hour: s32 = 0
+    for i: 0..colon - 1 {
+        if text[i] < cast(u8)48 || text[i] > cast(u8)57 { return bad }
+        hour = hour * 10 + cast(s32)(text[i] - 48)
+    }
+    minute: s32 = 0
+    for i: colon + 1..text.count - 1 {
+        if text[i] < cast(u8)48 || text[i] > cast(u8)57 { return bad }
+        minute = minute * 10 + cast(s32)(text[i] - 48)
+    }
+    if hour < 0 || hour > 23 || minute < 0 || minute > 59 { return bad }
+    return ParsedTime.{.minute = hour * 60 + minute, .ok = true}
+}
+
+FormatDateLong :: (year: s64, month: s32, day: s32, out: []u8) -> string {
+    wd := WeekdayOf(year, month, day)
+    used := AppendText(out, 0, WeekdayName(wd))
+    used = AppendText(out, used, ", ")
+    used = AppendNumber(out, used, cast(s64)day)
+    used = AppendText(out, used, " ")
+    used = AppendText(out, used, MonthName(month))
+    used = AppendText(out, used, " ")
+    used = AppendNumber(out, used, year)
+    return TextView(out[:used])
+}
+
+EventOccursOn :: (event: *CalendarEvent, year: s64, month: s32, day: s32) -> bool {
+    if !event.active { return false }
+    target_days := DaysFromCivil(year, month, day)
+    start_days := DaysFromCivil(event.year, event.month, event.day)
+    if target_days < start_days { return false }
+    if event.recurrence == REPEAT_NONE {
+        return target_days == start_days
+    }
+    if event.recurrence == REPEAT_DAILY {
+        return true
+    }
+    if event.recurrence == REPEAT_WEEKLY {
+        return (target_days - start_days) % 7 == 0
+    }
+    if event.recurrence == REPEAT_MONTHLY {
+        max_day := DaysInMonth(year, month)
+        expected_day := ifx event.day > max_day then max_day else event.day
+        return day == expected_day
+    }
+    if event.recurrence == REPEAT_YEARLY {
+        if month != event.month { return false }
+        max_day := DaysInMonth(year, month)
+        expected_day := ifx event.day > max_day then max_day else event.day
+        return day == expected_day
+    }
+    return false
+}
+
+EventBefore :: (a: *CalendarEvent, b: *CalendarEvent) -> bool {
+    if a.all_day != b.all_day { return a.all_day }
+    if !a.all_day && a.start_minute != b.start_minute { return a.start_minute < b.start_minute }
+    return a.id < b.id
+}
+
+EventsOnDate :: (store: *CalendarStore, year: s64, month: s32, day: s32, out: []s32) -> s32 {
+    count: s32 = 0
+    for i: 0..MAX_EVENTS - 1 {
+        if EventOccursOn(*store.events[i], year, month, day) {
+            if count >= cast(s32)out.count { break }
+            out[count] = cast(s32)i
+            count += 1
+        }
+    }
+    // Insertion sort by all_day first, then start_minute, then id.
+    for i: 1..count - 1 {
+        key := out[i]
+        j := i - 1
+        while j >= 0 && EventBefore(*store.events[key], *store.events[out[j]]) {
+            out[j + 1] = out[j]
+            j -= 1
+        }
+        out[j + 1] = key
+    }
+    return count
+}
+
+DateEventCount :: (store: *CalendarStore, year: s64, month: s32, day: s32) -> s32 {
+    count: s32 = 0
+    for i: 0..MAX_EVENTS - 1 {
+        if EventOccursOn(*store.events[i], year, month, day) { count += 1 }
+    }
+    return count
+}
+
+AddEvent :: (store: *CalendarStore, item: CalendarEvent) -> s32 {
+    for i: 0..MAX_EVENTS - 1 {
+        if !store.events[i].active {
+            ev := item
+            ev.active = true
+            if ev.id <= 0 {
+                ev.id = store.next_id
+                store.next_id += 1
+            } else if ev.id >= store.next_id {
+                store.next_id = ev.id + 1
+            }
+            if ev.color < 0 || ev.color >= COLOR_COUNT { ev.color = 0 }
+            if ev.recurrence < REPEAT_NONE || ev.recurrence > REPEAT_YEARLY { ev.recurrence = REPEAT_NONE }
+            store.events[i] = ev
+            return cast(s32)i
+        }
+    }
+    return -1
+}
+
+UpdateEvent :: (store: *CalendarStore, index: s32, item: CalendarEvent) -> bool {
+    if index < 0 || index >= MAX_EVENTS || !store.events[index].active { return false }
+    ev := item
+    ev.id = store.events[index].id
+    ev.active = true
+    if ev.color < 0 || ev.color >= COLOR_COUNT { ev.color = 0 }
+    if ev.recurrence < REPEAT_NONE || ev.recurrence > REPEAT_YEARLY { ev.recurrence = REPEAT_NONE }
+    store.events[index] = ev
+    return true
+}
+
+DeleteEvent :: (store: *CalendarStore, index: s32) -> bool {
+    if index < 0 || index >= MAX_EVENTS || !store.events[index].active { return false }
+    store.events[index] = CalendarEvent.{}
+    return true
+}
+
+FindEventById :: (store: *CalendarStore, id: s32) -> s32 {
+    for i: 0..MAX_EVENTS - 1 {
+        if store.events[i].active && store.events[i].id == id { return cast(s32)i }
+    }
+    return -1
+}
+
+AsciiLower :: (b: u8) -> u8 {
+    if b >= cast(u8)65 && b <= cast(u8)90 { return b + cast(u8)32 }
+    return b
+}
+
+ContainsFold :: (haystack: string, needle: string) -> bool {
+    if needle.count == 0 { return true }
+    if needle.count > haystack.count { return false }
+    limit := haystack.count - needle.count
+    for start: 0..limit {
+        ok := true
+        for k: 0..needle.count - 1 {
+            if AsciiLower(haystack[start + k]) != AsciiLower(needle[k]) {
+                ok = false
+                break
+            }
+        }
+        if ok { return true }
+    }
+    return false
+}
+
+EventMatchesQuery :: (event: *CalendarEvent, query: string) -> bool {
+    if query.count == 0 { return true }
+    if ContainsFold(TextUntilNul(event.title[:]), query) { return true }
+    if ContainsFold(TextUntilNul(event.location[:]), query) { return true }
+    if ContainsFold(TextUntilNul(event.notes[:]), query) { return true }
+    return false
+}
+
+CollectAgenda :: (store: *CalendarStore, from_days: s64, horizon_days: s32, query: string, out: []AgendaItem) -> s32 {
+    count: s32 = 0
+    if query.count > 0 {
+        // When searching, list all matching events sorted by their start date.
+        for i: 0..MAX_EVENTS - 1 {
+            if !store.events[i].active { continue }
+            if !EventMatchesQuery(*store.events[i], query) { continue }
+            if count >= cast(s32)out.count { break }
+            ev := *store.events[i]
+            out[count] = AgendaItem.{.event_index = cast(s32)i,
+                .days = DaysFromCivil(ev.year, ev.month, ev.day),
+                .year = ev.year, .month = ev.month, .day = ev.day}
+            count += 1
+        }
+        for i: 1..count - 1 {
+            key := out[i]
+            j := i - 1
+            while j >= 0 && (key.days < out[j].days ||
+                (key.days == out[j].days && EventBefore(*store.events[key.event_index], *store.events[out[j].event_index]))) {
+                out[j + 1] = out[j]
+                j -= 1
+            }
+            out[j + 1] = key
+        }
+        return count
+    }
+    day_indices: [64]s32
+    for offset: 0..horizon_days - 1 {
+        if count >= cast(s32)out.count { break }
+        d := from_days + cast(s64)offset
+        c := CivilFromDays(d)
+        found := EventsOnDate(store, c.year, c.month, c.day, day_indices[:])
+        for k: 0..found - 1 {
+            if count >= cast(s32)out.count { break }
+            out[count] = AgendaItem.{.event_index = day_indices[k], .days = d,
+                .year = c.year, .month = c.month, .day = c.day}
+            count += 1
+        }
+    }
+    return count
+}
+
+WriteQuoted :: (bytes: *Vec(u8), text: string) {
+    BuilderPrint(bytes, "\"")
+    hex := "0123456789abcdef"
+    for byte: text {
+        if byte == cast(u8)34 || byte == cast(u8)92 {
+            BuilderPrint(bytes, "\\")
+            unused VecPush(bytes.*, byte)
+        } else if byte == cast(u8)10 {
+            BuilderPrint(bytes, "\\n")
+        } else if byte == cast(u8)13 {
+            BuilderPrint(bytes, "\\r")
+        } else if byte == cast(u8)9 {
+            BuilderPrint(bytes, "\\t")
+        } else if byte < cast(u8)32 {
+            BuilderPrint(bytes, "\\u00")
+            unused VecPush(bytes.*, hex[cast(s32)byte / 16])
+            unused VecPush(bytes.*, hex[cast(s32)byte % 16])
+        } else {
+            unused VecPush(bytes.*, byte)
+        }
+    }
+    BuilderPrint(bytes, "\"")
+}
+
+SerializeStore :: (store: *CalendarStore, out: []u8) -> s32 {
+    bytes: Vec(u8)
+    BuilderPrint(*bytes, "{\"v\":1,\"next_id\":%,\"week_starts_monday\":%,\"default_view\":%,\"events\":[",
+        store.next_id, ifx store.week_starts_monday then "true" else "false", store.default_view)
+    first := true
+    for i: 0..MAX_EVENTS - 1 {
+        ev := *store.events[i]
+        if !ev.active { continue }
+        if !first { BuilderPrint(*bytes, ",") }
+        first = false
+        BuilderPrint(*bytes, "{\"id\":%,\"y\":%,\"m\":%,\"d\":%,\"all_day\":%,\"start\":%,\"end\":%,\"repeat\":%,\"color\":%,\"title\":",
+            ev.id, ev.year, ev.month, ev.day,
+            ifx ev.all_day then "true" else "false",
+            ev.start_minute, ev.end_minute, ev.recurrence, ev.color)
+        WriteQuoted(*bytes, TextUntilNul(ev.title[:]))
+        BuilderPrint(*bytes, ",\"location\":")
+        WriteQuoted(*bytes, TextUntilNul(ev.location[:]))
+        BuilderPrint(*bytes, ",\"notes\":")
+        WriteQuoted(*bytes, TextUntilNul(ev.notes[:]))
+        BuilderPrint(*bytes, "}")
+    }
+    BuilderPrint(*bytes, "]}\n")
+    count := cast(s32)bytes.count
+    if count >= cast(s32)out.count {
+        VecFree(bytes)
+        return -1
+    }
+    {
+        slice := VecSlice(bytes, 0, bytes.count)
+        for i: 0..count - 1 { out[i] = slice[i] }
+    }
+    out[count] = cast(u8)0
+    VecFree(bytes)
+    return count
+}
+
+ReadJsonInt :: (text: string, obj: s32, field: string, fallback: s64) -> s64 {
+    at := FieldAt(text, obj, field)
+    if at < 0 { return fallback }
+    num := ReadNumber(text, at)
+    return ifx num.valid then cast(s64)num.value else fallback
+}
+
+ReadJsonBool :: (text: string, obj: s32, field: string, fallback: bool) -> bool {
+    at := FieldAt(text, obj, field)
+    if at < 0 { return fallback }
+    if MatchLiteral(text, at, "true") { return true }
+    if MatchLiteral(text, at, "false") { return false }
+    return fallback
+}
+
+ReadJsonString :: (text: string, obj: s32, field: string, out: []u8) {
+    out[0] = cast(u8)0
+    at := FieldAt(text, obj, field)
+    if at < 0 { return }
+    used := ReadStringText(text, at, out)
+    if used < 0 {
+        out[0] = cast(u8)0
+    } else if used < cast(s32)out.count {
+        out[used] = cast(u8)0
+    } else {
+        out[out.count - 1] = cast(u8)0
+    }
+}
+
+DeserializeStore :: (text: string, store: *CalendarStore) -> bool {
+    StoreInit(store)
+    if text.count == 0 { return false }
+    root := Space(text, 0)
+    if root >= cast(s32)text.count || text[root] != cast(u8)123 { return false }
+    store.next_id = cast(s32)ReadJsonInt(text, root, "next_id", 1)
+    if store.next_id < 1 { store.next_id = 1 }
+    store.week_starts_monday = ReadJsonBool(text, root, "week_starts_monday", false)
+    store.default_view = cast(s32)ReadJsonInt(text, root, "default_view", VIEW_MONTH)
+    if store.default_view < VIEW_MONTH || store.default_view > VIEW_AGENDA {
+        store.default_view = VIEW_MONTH
+    }
+    arr := FieldAt(text, root, "events")
+    if arr < 0 { return true }
+    count := ArrayCount(text, arr)
+    at := Space(text, arr + 1)
+    for i: 0..count - 1 {
+        if at >= cast(s32)text.count { break }
+        if text[at] == cast(u8)123 {
+            ev: CalendarEvent
+            ev.id = cast(s32)ReadJsonInt(text, at, "id", 0)
+            ev.year = ReadJsonInt(text, at, "y", 2026)
+            ev.month = cast(s32)ReadJsonInt(text, at, "m", 1)
+            ev.day = cast(s32)ReadJsonInt(text, at, "d", 1)
+            ev.all_day = ReadJsonBool(text, at, "all_day", false)
+            ev.start_minute = cast(s32)ReadJsonInt(text, at, "start", 540)
+            ev.end_minute = cast(s32)ReadJsonInt(text, at, "end", 600)
+            ev.recurrence = cast(s32)ReadJsonInt(text, at, "repeat", REPEAT_NONE)
+            ev.color = cast(s32)ReadJsonInt(text, at, "color", 0)
+            ReadJsonString(text, at, "title", ev.title[:])
+            ReadJsonString(text, at, "location", ev.location[:])
+            ReadJsonString(text, at, "notes", ev.notes[:])
+            if ValidDate(ev.year, ev.month, ev.day) && ev.title[0] != cast(u8)0 {
+                unused AddEvent(store, ev)
+            }
+        }
+        at = Space(text, ValueEnd(text, at, 0))
+        if at < cast(s32)text.count && text[at] == cast(u8)44 { at = Space(text, at + 1) }
+    }
+    return true
+}

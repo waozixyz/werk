@@ -75,9 +75,11 @@ main :: (argc: s32, argv: **u8) -> s32 {
         if id == "auth" { unused CopyCString("werk-auth", window_class[:]) }
         if id == "calculator" { unused CopyCString("werk-calculator", window_class[:]) }
         if id == "clock" { unused CopyCString("werk-clock", window_class[:]) }
+        if id == "calendar" { unused CopyCString("werk-calendar", window_class[:]) }
         gallery = id == "gallery"
         if gallery { unused CopyCString("werk-gallery", window_class[:]) }
         if id == "workbook" { unused CopyCString("werk-workbook", window_class[:]) }
+        if id == "taskmgr" { unused CopyCString("werk-taskmgr", window_class[:]) }
     }
     hint: [32]u8
     unused CopyCString("SDL_VIDEO_X11_WMCLASS", hint[:])

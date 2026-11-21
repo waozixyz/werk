@@ -14,8 +14,10 @@ icons = {
     "auth": ("regular/system/shield.svg", "#146B58"),
     "calculator": ("regular/education/counter.svg", "#245F9B"),
     "clock": ("regular/system/time.svg", "#9A4F19"),
+    "calendar": ("regular/business/calendar.svg", "#B5434E"),
     "gallery": ("regular/files/photo_album.svg", "#8251A0"),
     "workbook": ("extra/table_row_add.svg", "#356B30"),
+    "taskmgr": ("regular/development/performance.svg", "#2B6B7A"),
 }
 for app, (relative, color) in icons.items():
     source = ET.parse(mingcute / "svg" / relative).getroot()

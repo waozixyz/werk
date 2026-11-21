@@ -42,6 +42,7 @@ TextField :: #import "kryon/text_field";
 Gallery :: #import "gallery_host";
 
 Spreadsheet :: #import "workbook/service";
+TaskMgr :: #import "taskmgr/service";
 Font :: #import "kryon/font_metrics";
 Json :: #import "std/json_scan";
 #if #defined(PLATFORM_WEB) {
@@ -52,10 +53,10 @@ Json :: #import "std/json_scan";
 }
 using HostValueKind;
 
-APP_LIMIT :: 8
+APP_LIMIT :: 16
 APP_STORE_LIMIT :: 262144
 // The preinstalled apps, in their home screen order.
-BUNDLED_APPS :: 6
+BUNDLED_APPS :: 8
 
 App :: struct {
     id: [128]u8
@@ -70,6 +71,7 @@ App :: struct {
     bundled: bool
     started: bool
     spreadsheet: Spreadsheet.Context
+    taskmgr: TaskMgr.Context
 }
 
 // What the running app sees this frame.
@@ -114,6 +116,7 @@ AppServiceAllowed :: (context: *void, name: string) -> bool {
     app := cast(*App)context
     id := TextUntilNul(app.id[:])
     if name == "spreadsheet.v1" { return app.bundled && id == "workbook" }
+    if name == "taskmgr.v1" { return app.bundled && id == "taskmgr" }
     if name == "input.v1" || name == "document.pick.v1" { return true }
     #if !#defined(ANDROID_BUILD) {
         if name == "app.bundle.export.v1" { return true }
@@ -380,6 +383,11 @@ AppCall :: (context: *void, module: *u8, function: *u8,
                 result.* = HostValue.{.kind = cast(s32)HostString, .type_name = HostTextData("string"), .data = HostTextData(text), .length = cast(usize)text.count}
                 return 1
             }
+            if service == "taskmgr.v1" {
+                text := TaskMgr.Call(*app.taskmgr, request)
+                result.* = HostValue.{.kind = cast(s32)HostString, .type_name = HostTextData("string"), .data = HostTextData(text), .length = cast(usize)text.count}
+                return 1
+            }
             #if !#defined(ANDROID_BUILD) {
                 if service == "app.bundle.export.v1" { ReturnText(result, ExportBundle(app)); return 1 }
             }
@@ -578,7 +586,8 @@ LoadApp :: (id: string, path: string) -> bool {
         CopyField(app.id[:], TextUntilNul(app.portable.id[:]))
         external_id := TextUntilNul(app.id[:])
         if external_id == "pass" || external_id == "auth" ||
-        external_id == "calculator" || external_id == "clock" {
+        external_id == "calculator" || external_id == "clock" ||
+        external_id == "calendar" || external_id == "taskmgr" {
             HostedAppClose(*app.portable.app)
             return false
         }
@@ -600,7 +609,7 @@ LoadApp :: (id: string, path: string) -> bool {
 }
 
 LoadApps :: () {
-    ids: [BUNDLED_APPS]string = .["pass", "auth", "calculator", "clock", "workbook", "gallery"]
+    ids: [BUNDLED_APPS]string = .["pass", "auth", "calculator", "clock", "calendar", "workbook", "gallery", "taskmgr"]
     root := BundledAppsRoot()
     if root == "" {
         return

@@ -1,0 +1,114 @@
+// Unit tests for Simple Calendar date math, grid generation, recurrence,
+// search, agenda ordering and JSON persistence.
+#import "std/text_buffer"
+#import "calendar_model"
+
+#program_export
+Run :: () -> s32 {
+    // Leap years and month lengths.
+    if !IsLeapYear(2024) || !IsLeapYear(2000) { return 1 }
+    if IsLeapYear(1900) || IsLeapYear(2026) { return 2 }
+    if DaysInMonth(2024, 2) != 29 || DaysInMonth(2026, 2) != 28 { return 3 }
+    if DaysInMonth(2026, 11) != 30 || DaysInMonth(2026, 12) != 31 { return 4 }
+
+    // Civil <-> Days roundtrip and weekdays (1970-01-01 = Thursday = 4; 2026-11-21 = Saturday = 6).
+    if DaysFromCivil(1970, 1, 1) != 0 { return 5 }
+    epoch := CivilFromDays(0)
+    if epoch.year != 1970 || epoch.month != 1 || epoch.day != 1 || epoch.weekday != 4 { return 6 }
+    d2026 := DaysFromCivil(2026, 11, 21)
+    c2026 := CivilFromDays(d2026)
+    if c2026.year != 2026 || c2026.month != 11 || c2026.day != 21 || c2026.weekday != 6 { return 7 }
+
+    // StepMonth across year boundaries.
+    s1 := StepMonth(2026, 1, -1)
+    if s1.year != 2025 || s1.month != 12 { return 8 }
+    s2 := StepMonth(2026, 12, 1)
+    if s2.year != 2027 || s2.month != 1 { return 9 }
+
+    // Month grid (November 2026 starts on Sunday = 0).
+    grid_sun: [42]GridCell
+    BuildMonthGrid(2026, 11, false, grid_sun[:])
+    if grid_sun[0].year != 2026 || grid_sun[0].month != 11 || grid_sun[0].day != 1 || !grid_sun[0].in_month { return 10 }
+    if grid_sun[29].day != 30 || !grid_sun[29].in_month { return 11 }
+    if grid_sun[30].month != 12 || grid_sun[30].day != 1 || grid_sun[30].in_month { return 12 }
+
+    grid_mon: [42]GridCell
+    BuildMonthGrid(2026, 11, true, grid_mon[:])
+    if grid_mon[0].month != 10 || grid_mon[0].day != 26 || grid_mon[0].in_month { return 13 }
+    if grid_mon[6].month != 11 || grid_mon[6].day != 1 || !grid_mon[6].in_month { return 14 }
+
+    // Date and time parsing/formatting.
+    pd := ParseDateISO("2026-11-21")
+    if !pd.ok || pd.year != 2026 || pd.month != 11 || pd.day != 21 { return 15 }
+    bad_date := ParseDateISO("2026-02-29")
+    if bad_date.ok { return 16 }
+    pt := ParseTimeHHMM("09:45")
+    if !pt.ok || pt.minute != 585 { return 17 }
+    bad_time := ParseTimeHHMM("25:00")
+    if bad_time.ok { return 18 }
+
+    // Store CRUD, recurrence, sorting, search.
+    store: CalendarStore
+    StoreInit(*store)
+    store.week_starts_monday = true
+
+    e1: CalendarEvent
+    e1.year = 2026; e1.month = 11; e1.day = 21
+    e1.all_day = false; e1.start_minute = 600; e1.end_minute = 660
+    e1.recurrence = REPEAT_WEEKLY; e1.color = 1
+    CopyField(e1.title[:], "Team Sync")
+    CopyField(e1.location[:], "Room \"A\"")
+    CopyField(e1.notes[:], "Line1\nLine2")
+    idx1 := AddEvent(*store, e1)
+    if idx1 < 0 { return 19 }
+
+    e2: CalendarEvent
+    e2.year = 2026; e2.month = 11; e2.day = 21
+    e2.all_day = true; e2.recurrence = REPEAT_NONE; e2.color = 2
+    CopyField(e2.title[:], "Release Day")
+    idx2 := AddEvent(*store, e2)
+    if idx2 < 0 { return 20 }
+
+    e3: CalendarEvent
+    e3.year = 2026; e3.month = 1; e3.day = 31
+    e3.all_day = false; e3.start_minute = 480; e3.end_minute = 510
+    e3.recurrence = REPEAT_MONTHLY; e3.color = 3
+    CopyField(e3.title[:], "Month End")
+    if AddEvent(*store, e3) < 0 { return 21 }
+
+    // Sorting on 2026-11-21: all-day event first, then timed event.
+    hits: [16]s32
+    found := EventsOnDate(*store, 2026, 11, 21, hits[:])
+    if found != 2 || hits[0] != idx2 || hits[1] != idx1 { return 22 }
+
+    // Weekly recurrence on 2026-11-28, and not before start date (2026-11-14).
+    if DateEventCount(*store, 2026, 11, 28) != 1 { return 23 }
+    if DateEventCount(*store, 2026, 11, 14) != 0 { return 24 }
+
+    // Monthly clamping on Feb 28 2026 for a Jan 31 monthly event.
+    if DateEventCount(*store, 2026, 2, 28) != 1 { return 25 }
+
+    // JSON persistence round-trip.
+    json_buf: [8192]u8
+    used := SerializeStore(*store, json_buf[:])
+    if used <= 0 { return 26 }
+    reloaded: CalendarStore
+    if !DeserializeStore(TextView(json_buf[:used]), *reloaded) { return 27 }
+    if !reloaded.week_starts_monday { return 28 }
+    if DateEventCount(*reloaded, 2026, 11, 21) != 2 { return 29 }
+    r_idx := FindEventById(*reloaded, store.events[idx1].id)
+    if r_idx < 0 { return 30 }
+    if TextUntilNul(reloaded.events[r_idx].title[:]) != "Team Sync" { return 31 }
+    if TextUntilNul(reloaded.events[r_idx].location[:]) != "Room \"A\"" { return 32 }
+
+    // Search via CollectAgenda.
+    agenda: [16]AgendaItem
+    qcount := CollectAgenda(*reloaded, d2026, 30, "sync", agenda[:])
+    if qcount != 1 || agenda[0].event_index != r_idx { return 33 }
+
+    // Delete event.
+    if !DeleteEvent(*reloaded, r_idx) { return 34 }
+    if DateEventCount(*reloaded, 2026, 11, 21) != 1 { return 35 }
+
+    return 0
+}

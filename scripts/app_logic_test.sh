@@ -21,6 +21,9 @@ done
 "$ziran" bundle --project --root . --entry arithmetic_test:Run \
     -o build/app-logic-test/arithmetic.zx apps/calculator/arithmetic_test.zi
 test "$("$ziran" run build/app-logic-test/arithmetic.zx)" = 0
+"$ziran" bundle --project --root . --entry calendar_test:Run \
+    -o build/app-logic-test/calendar.zx apps/calendar/calendar_test.zi
+test "$("$ziran" run build/app-logic-test/calendar.zx)" = 0
 set -- --project --root . --module-path tests --entry calculator_input_test:main
 "$ziran" bundle "$@" --define KRYON_HOSTED_UI \
     --bind-host calculator_input_test \

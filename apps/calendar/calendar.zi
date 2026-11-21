@@ -1,0 +1,812 @@
+// Simple Calendar: Month, Week, and Agenda views with local event creation,
+// editing, deletion, recurrence, search and private persistence.
+Box :: #import "kryon/box";
+Button :: #import "kryon/button";
+Checkbox :: #import "kryon/checkbox";
+Scroll :: #import "kryon/scroll";
+Text :: #import "kryon/text";
+TextField :: #import "kryon/text_field";
+#import "kryon/app_context"
+#import "kryon/app_protocol"
+#import "kryon/control_props"
+#import "kryon/drawing_props"
+#import "kryon/geometry"
+#import "kryon/session"
+#import "kryon/text_align"
+#import "kryon/tree"
+#import "std/number_text"
+#import "std/text_buffer"
+#import "calendar_model"
+Icon :: #import "mingcute/mingcute_regular_calendar";
+
+FieldState :: struct {
+    cursor: s32
+    anchor: s32
+    scroll_x: s32
+}
+
+STORE_BUFFER_CAP :: 65536;
+
+session: Session;
+store: CalendarStore;
+loaded: bool;
+dirty: bool;
+
+view_mode: s32 = VIEW_MONTH;
+display_year: s64 = 2026;
+display_month: s32 = 1;
+selected_year: s64 = 2026;
+selected_month: s32 = 1;
+selected_day: s32 = 1;
+local_offset: s32;
+local_offset_at: float64 = -61.0;
+
+day_scroll_y: s32;
+week_scroll_y: s32;
+agenda_scroll_y: s32;
+editor_scroll_y: s32;
+
+// Search in Agenda view.
+search_buf: [96]u8;
+search_state: FieldState;
+
+// Event editor state.
+editing: bool;
+edit_index: s32 = -1; // -1 when creating a new event
+edit_title: [EVENT_TITLE_CAP]u8;
+edit_date: [16]u8;
+edit_start: [16]u8;
+edit_end: [16]u8;
+edit_location: [EVENT_LOCATION_CAP]u8;
+edit_notes: [EVENT_NOTES_CAP]u8;
+edit_all_day: bool;
+edit_recurrence: s32;
+edit_color: s32;
+edit_error: [96]u8;
+edit_fields: [6]FieldState;
+focused_field: s32; // 0 none, 1..6 editor fields, 10 search
+
+store_io_buf: [STORE_BUFFER_CAP]u8;
+
+TodayCivil :: () -> CivilDate {
+    now := AppNow()
+    if now - local_offset_at > 60.0 {
+        local_offset = AppLocalOffset()
+        local_offset_at = now
+    }
+    secs := cast(s64)now
+    if cast(float64)secs > now { secs -= 1 }
+    local := secs + cast(s64)local_offset
+    days := local / 86400
+    if local < 0 && local % 86400 != 0 { days -= 1 }
+    return CivilFromDays(days)
+}
+
+JumpToday :: () {
+    today := TodayCivil()
+    display_year = today.year
+    display_month = today.month
+    selected_year = today.year
+    selected_month = today.month
+    selected_day = today.day
+    day_scroll_y = 0
+}
+
+LoadCalendar :: () {
+    StoreInit(*store)
+    count := ReadStore("calendar.json", store_io_buf[:])
+    if count > 0 {
+        unused DeserializeStore(TextView(store_io_buf[:count]), *store)
+    }
+    view_mode = store.default_view
+    JumpToday()
+    loaded = true
+    dirty = false
+}
+
+SaveCalendar :: () {
+    store.default_view = view_mode
+    used := SerializeStore(*store, store_io_buf[:])
+    if used > 0 {
+        unused WriteStore("calendar.json", TextView(store_io_buf[:used]))
+        dirty = false
+    }
+}
+
+SwatchColor :: (index: s32) -> Color {
+    if index == 1 { return Color.{46, 158, 102, 255} }  // Green
+    if index == 2 { return Color.{219, 143, 36, 255} }  // Amber
+    if index == 3 { return Color.{209, 71, 77, 255} }   // Red
+    if index == 4 { return Color.{138, 92, 199, 255} }  // Purple
+    if index == 5 { return Color.{36, 153, 168, 255} }  // Teal
+    return Color.{56, 128, 219, 255}                    // Blue
+}
+
+SwatchName :: (index: s32) -> string {
+    names: [COLOR_COUNT]string = .["Blue", "Green", "Amber", "Red", "Purple", "Teal"]
+    if index < 0 || index >= COLOR_COUNT { return names[0] }
+    return names[index]
+}
+
+OpenNewEvent :: (year: s64, month: s32, day: s32) {
+    editing = true
+    edit_index = -1
+    edit_title[0] = cast(u8)0
+    edit_location[0] = cast(u8)0
+    edit_notes[0] = cast(u8)0
+    edit_error[0] = cast(u8)0
+    unused FormatDateISO(year, month, day, edit_date[:])
+    CopyField(edit_start[:], "09:00")
+    CopyField(edit_end[:], "10:00")
+    edit_all_day = false
+    edit_recurrence = REPEAT_NONE
+    edit_color = 0
+    for i: 0..5 { edit_fields[i] = FieldState.{} }
+    editor_scroll_y = 0
+    focused_field = 1
+}
+
+OpenEditEvent :: (index: s32) {
+    if index < 0 || index >= MAX_EVENTS || !store.events[index].active { return }
+    ev := *store.events[index]
+    editing = true
+    edit_index = index
+    CopyField(edit_title[:], TextUntilNul(ev.title[:]))
+    CopyField(edit_location[:], TextUntilNul(ev.location[:]))
+    CopyField(edit_notes[:], TextUntilNul(ev.notes[:]))
+    unused FormatDateISO(ev.year, ev.month, ev.day, edit_date[:])
+    unused FormatTimeHHMM(ev.start_minute, edit_start[:])
+    unused FormatTimeHHMM(ev.end_minute, edit_end[:])
+    edit_all_day = ev.all_day
+    edit_recurrence = ev.recurrence
+    edit_color = ev.color
+    edit_error[0] = cast(u8)0
+    for i: 0..5 { edit_fields[i] = FieldState.{} }
+    editor_scroll_y = 0
+    focused_field = 1
+}
+
+CommitEditor :: () {
+    title := TextUntilNul(edit_title[:])
+    if title.count == 0 {
+        CopyField(edit_error[:], "Please enter an event title.")
+        return
+    }
+    parsed := ParseDateISO(TextUntilNul(edit_date[:]))
+    if !parsed.ok {
+        CopyField(edit_error[:], "Date must be YYYY-MM-DD.")
+        return
+    }
+    start_min: s32 = 540
+    end_min: s32 = 600
+    if !edit_all_day {
+        st := ParseTimeHHMM(TextUntilNul(edit_start[:]))
+        et := ParseTimeHHMM(TextUntilNul(edit_end[:]))
+        if !st.ok || !et.ok {
+            CopyField(edit_error[:], "Times must be HH:MM (24-hour).")
+            return
+        }
+        if et.minute < st.minute {
+            CopyField(edit_error[:], "End time must be after start time.")
+            return
+        }
+        start_min = st.minute
+        end_min = et.minute
+    }
+    ev: CalendarEvent
+    ev.year = parsed.year
+    ev.month = parsed.month
+    ev.day = parsed.day
+    ev.all_day = edit_all_day
+    ev.start_minute = start_min
+    ev.end_minute = end_min
+    ev.recurrence = edit_recurrence
+    ev.color = edit_color
+    CopyField(ev.title[:], title)
+    CopyField(ev.location[:], TextUntilNul(edit_location[:]))
+    CopyField(ev.notes[:], TextUntilNul(edit_notes[:]))
+
+    if edit_index >= 0 {
+        unused UpdateEvent(*store, edit_index, ev)
+    } else {
+        if AddEvent(*store, ev) < 0 {
+            CopyField(edit_error[:], "Calendar event limit reached.")
+            return
+        }
+    }
+    selected_year = parsed.year
+    selected_month = parsed.month
+    selected_day = parsed.day
+    display_year = parsed.year
+    display_month = parsed.month
+    editing = false
+    focused_field = 0
+    dirty = true
+    SaveCalendar()
+}
+
+ApplyEdit :: (buffer: []u8, edit: TextField.Edit) -> bool {
+    if !edit.changed { return false }
+    length := cast(s32)TextUntilNul(buffer).count
+    if edit.start < 0 || edit.end < edit.start || edit.end > length { return false }
+    used := length - (edit.end - edit.start) + cast(s32)edit.replacement.count
+    if used >= cast(s32)buffer.count || used >= 512 { return false }
+    next: [512]u8
+    pos: s32 = 0
+    for i: 0..edit.start - 1 { next[pos] = buffer[i]; pos += 1 }
+    for i: 0..cast(s32)edit.replacement.count - 1 { next[pos] = edit.replacement[i]; pos += 1 }
+    for i: edit.end..length - 1 { next[pos] = buffer[i]; pos += 1 }
+    for i: 0..cast(s32)buffer.count - 1 {
+        buffer[i] = ifx i < used then next[i] else cast(u8)0
+    }
+    return true
+}
+
+DrawField :: (id: s32, label: string, buffer: []u8, state: *FieldState, bounds: Rectangle) -> bool {
+    snapshot: [512]u8
+    CopyField(snapshot[:], TextUntilNul(buffer))
+    props: TextField.Props
+    props.key = cast(u64)(900 + id)
+    props.focus_id = 900 + id
+    props.bounds = bounds
+    props.label = label
+    props.value = TextUntilNul(snapshot[:])
+    props.cursor = state.cursor
+    props.anchor = state.anchor
+    props.scroll_x = state.scroll_x
+    props.focused = focused_field == id
+    props.max_bytes = cast(s32)buffer.count - 1
+    props.max_codepoints = props.max_bytes
+    if props.focused { props.input = AppFieldInput() }
+    result := TextField.Draw(session, props)
+    state.cursor = result.cursor
+    state.anchor = result.anchor
+    state.scroll_x = result.scroll_x
+    changed := ApplyEdit(buffer, result.edit)
+    if result.focused { focused_field = id }
+    if result.escaped && focused_field == id { focused_field = 0 }
+    return changed
+}
+
+Action :: (id: s32, label: string, bounds: Rectangle, accent: bool) -> bool {
+    props: Button.Props
+    props.key = cast(u64)id
+    props.id = id
+    props.bounds = bounds
+    props.label = label
+    props.size = ControlSize.ControlSizeSmall
+    props.tone = ifx accent then ButtonTone.ButtonToneAccent else ButtonTone.ButtonToneNeutral
+    props.emphasis = ifx accent then ButtonEmphasis.ButtonEmphasisFilled else ButtonEmphasis.ButtonEmphasisSoft
+    return Button.Draw(session, props) != 0
+}
+
+DangerAction :: (id: s32, label: string, bounds: Rectangle) -> bool {
+    props: Button.Props
+    props.key = cast(u64)id
+    props.id = id
+    props.bounds = bounds
+    props.label = label
+    props.size = ControlSize.ControlSizeSmall
+    props.tone = ButtonTone.ButtonToneDanger
+    props.emphasis = ButtonEmphasis.ButtonEmphasisFilled
+    return Button.Draw(session, props) != 0
+}
+
+DrawText :: (key: u64, value: string, bounds: Rectangle, size: s32, align: TextAlign) {
+    Text.Draw(session, Text.Props.{.key = key, .bounds = bounds, .text = value, .size = size,
+            .align = align, .wrap = Text.Wrap.TextWrapEllipsis})
+}
+
+FormatEventTimeRange :: (ev: *CalendarEvent, out: []u8) -> string {
+    if ev.all_day { return "All day" }
+    s_buf: [12]u8
+    e_buf: [12]u8
+    used := AppendText(out, 0, FormatTimeHHMM(ev.start_minute, s_buf[:]))
+    used = AppendText(out, used, " - ")
+    used = AppendText(out, used, FormatTimeHHMM(ev.end_minute, e_buf[:]))
+    return TextView(out[:used])
+}
+
+DrawEventRow :: (row_id: s32, ev_index: s32, bounds: Rectangle, show_date: bool, y: s64, m: s32, d: s32) -> bool {
+    ev := *store.events[ev_index]
+    dark := AppDark()
+    card_bg := ifx dark then Color.{38, 41, 48, 255} else Color.{242, 245, 250, 255}
+    border := ifx dark then Color.{66, 71, 87, 255} else Color.{214, 219, 232, 255}
+    base_key := cast(u64)(5000 + row_id * 10)
+    Box.Draw(session, Box.Props.{.key = base_key, .bounds = bounds, .fill = card_bg, .border = border, .radius = 8.0})
+    // Color accent bar on the left.
+    Box.Draw(session, Box.Props.{.key = base_key + 1,
+            .bounds = Rectangle.{bounds.x + 2.0, bounds.y + 6.0, 5.0, bounds.height - 12.0},
+            .fill = SwatchColor(ev.color), .radius = 2.5})
+
+    time_buf: [32]u8
+    meta_buf: [160]u8
+    used: s32 = 0
+    if show_date {
+        iso: [16]u8
+        used = AppendText(meta_buf[:], used, FormatDateISO(y, m, d, iso[:]))
+        used = AppendText(meta_buf[:], used, "  ")
+    }
+    used = AppendText(meta_buf[:], used, FormatEventTimeRange(ev, time_buf[:]))
+    if ev.recurrence != REPEAT_NONE {
+        used = AppendText(meta_buf[:], used, "  [")
+        used = AppendText(meta_buf[:], used, RecurrenceLabel(ev.recurrence))
+        used = AppendText(meta_buf[:], used, "]")
+    }
+    loc := TextUntilNul(ev.location[:])
+    if loc.count > 0 {
+        used = AppendText(meta_buf[:], used, "  @ ")
+        used = AppendText(meta_buf[:], used, loc)
+    }
+
+    text_w := bounds.width - 78.0
+    DrawText(base_key + 2, TextUntilNul(ev.title[:]),
+        Rectangle.{bounds.x + 14.0, bounds.y + 6.0, text_w, 20.0}, 14, TextAlign.TextAlignStart)
+    DrawText(base_key + 3, TextView(meta_buf[:used]),
+        Rectangle.{bounds.x + 14.0, bounds.y + 27.0, text_w, 18.0}, 12, TextAlign.TextAlignStart)
+    return Action(6000 + row_id, "Edit",
+        Rectangle.{bounds.x + bounds.width - 58.0, bounds.y + 10.0, 50.0, 30.0}, false)
+}
+
+DrawMonthView :: (area: Rectangle) {
+    today := TodayCivil()
+
+    // Month navigation header.
+    nav_y := area.y
+    if Action(100, "<", Rectangle.{area.x, nav_y, 34.0, 32.0}, false) {
+        step := StepMonth(display_year, display_month, -1)
+        display_year = step.year
+        display_month = step.month
+    }
+    if Action(101, ">", Rectangle.{area.x + 38.0, nav_y, 34.0, 32.0}, false) {
+        step := StepMonth(display_year, display_month, 1)
+        display_year = step.year
+        display_month = step.month
+    }
+    title_buf: [48]u8
+    tu := AppendText(title_buf[:], 0, MonthName(display_month))
+    tu = AppendText(title_buf[:], tu, " ")
+    tu = AppendNumber(title_buf[:], tu, display_year)
+    DrawText(102, TextView(title_buf[:tu]),
+        Rectangle.{area.x + 78.0, nav_y + 5.0, area.width - 216.0, 24.0}, 16, TextAlign.TextAlignCenter)
+
+    if Action(103, "Today", Rectangle.{area.x + area.width - 134.0, nav_y, 58.0, 32.0}, false) {
+        JumpToday()
+    }
+    if Action(104, ifx store.week_starts_monday then "Mon" else "Sun",
+        Rectangle.{area.x + area.width - 72.0, nav_y, 36.0, 32.0}, false) {
+        store.week_starts_monday = !store.week_starts_monday
+        dirty = true
+        SaveCalendar()
+    }
+    if Action(105, "+", Rectangle.{area.x + area.width - 32.0, nav_y, 32.0, 32.0}, true) {
+        OpenNewEvent(selected_year, selected_month, selected_day)
+    }
+
+    // Weekday headers.
+    wd_y := nav_y + 38.0
+    col_w := area.width / 7.0
+    for col: 0..6 {
+        wd_idx := ifx store.week_starts_monday then (cast(s32)col + 1) % 7 else cast(s32)col
+        DrawText(cast(u64)(110 + col), WeekdayShortName(wd_idx),
+            Rectangle.{area.x + cast(float32)col * col_w, wd_y, col_w, 18.0}, 12, TextAlign.TextAlignCenter)
+    }
+
+    // 6x7 Month grid.
+    grid: [42]GridCell
+    BuildMonthGrid(display_year, display_month, store.week_starts_monday, grid[:])
+    grid_y := wd_y + 22.0
+    cell_h: float32 = 38.0
+    if area.height < 480.0 { cell_h = 32.0 }
+
+    dark := AppDark()
+    today_border := Color.{56, 140, 235, 255}
+    dot_color := Color.{61, 173, 115, 255}
+    muted_fill := ifx dark then Color.{28, 31, 36, 255} else Color.{245, 247, 250, 255}
+
+    for idx: 0..41 {
+        row := idx / 7
+        col := idx % 7
+        cell := grid[idx]
+        cx := area.x + cast(float32)col * col_w + 1.5
+        cy := grid_y + cast(float32)row * cell_h + 1.5
+        cw := col_w - 3.0
+        ch := cell_h - 3.0
+        is_sel := cell.year == selected_year && cell.month == selected_month && cell.day == selected_day
+        is_today := cell.year == today.year && cell.month == today.month && cell.day == today.day
+        ev_count := DateEventCount(*store, cell.year, cell.month, cell.day)
+
+        if !cell.in_month && !is_sel {
+            Box.Draw(session, Box.Props.{.key = cast(u64)(200 + idx), .bounds = Rectangle.{cx, cy, cw, ch},
+                    .fill = muted_fill, .radius = 6.0})
+        }
+        label_buf: [16]u8
+        lu := AppendNumber(label_buf[:], 0, cast(s64)cell.day)
+        if ev_count > 0 {
+            lu = AppendText(label_buf[:], lu, "*")
+        }
+        props: Button.Props
+        props.key = cast(u64)(300 + idx)
+        props.id = 300 + cast(s32)idx
+        props.bounds = Rectangle.{cx, cy, cw, ch}
+        props.label = TextView(label_buf[:lu])
+        props.size = ControlSize.ControlSizeSmall
+        props.tone = ifx is_sel then ButtonTone.ButtonToneAccent else ButtonTone.ButtonToneNeutral
+        props.emphasis = ifx is_sel then ButtonEmphasis.ButtonEmphasisFilled else (ifx cell.in_month then ButtonEmphasis.ButtonEmphasisSoft else ButtonEmphasis.ButtonEmphasisGhost)
+        if Button.Draw(session, props) != 0 {
+            selected_year = cell.year
+            selected_month = cell.month
+            selected_day = cell.day
+            display_year = cell.year
+            display_month = cell.month
+            day_scroll_y = 0
+        }
+        if is_today && !is_sel {
+            Box.Draw(session, Box.Props.{.key = cast(u64)(400 + idx), .bounds = Rectangle.{cx, cy, cw, ch},
+                    .border = today_border, .radius = 6.0})
+        }
+        if ev_count > 0 {
+            Box.Draw(session, Box.Props.{.key = cast(u64)(450 + idx),
+                    .bounds = Rectangle.{cx + cw * 0.5 - 3.0, cy + ch - 5.0, 6.0, 3.0},
+                    .fill = ifx is_sel then Color.{255, 255, 255, 230} else dot_color, .radius = 1.5})
+        }
+    }
+
+    // Selected day agenda panel below grid.
+    panel_y := grid_y + cell_h * 6.0 + 10.0
+    date_buf: [64]u8
+    DrawText(500, FormatDateLong(selected_year, selected_month, selected_day, date_buf[:]),
+        Rectangle.{area.x, panel_y + 4.0, area.width - 102.0, 22.0}, 15, TextAlign.TextAlignStart)
+    if Action(501, "+ Event", Rectangle.{area.x + area.width - 94.0, panel_y, 94.0, 30.0}, true) {
+        OpenNewEvent(selected_year, selected_month, selected_day)
+    }
+
+    list_y := panel_y + 36.0
+    list_h := area.y + area.height - list_y
+    if list_h < 56.0 { list_h = 56.0 }
+    day_events: [64]s32
+    found := EventsOnDate(*store, selected_year, selected_month, selected_day, day_events[:])
+    if found == 0 {
+        DrawText(502, "No events scheduled for this day.",
+            Rectangle.{area.x + 4.0, list_y + 10.0, area.width - 8.0, 22.0}, 13, TextAlign.TextAlignStart)
+        return
+    }
+    row_h: float32 = 54.0
+    content_h := cast(s32)(cast(float32)found * row_h) + 8
+    if content_h < cast(s32)list_h { content_h = cast(s32)list_h }
+    list_bounds := Rectangle.{area.x, list_y, area.width, list_h}
+    scroll := Scroll.Draw(session, Scroll.Props.{.key = 505, .bounds = list_bounds,
+            .scroll_offset = day_scroll_y, .content_height = content_h, .scale = 1.0})
+    day_scroll_y = scroll.scroll_offset
+    if scroll.opened {
+        for i: 0..found - 1 {
+            y := scroll.content.y + cast(float32)i * row_h
+            if DrawEventRow(cast(s32)i, day_events[i],
+                Rectangle.{scroll.content.x, y, scroll.content.width - 10.0, row_h - 4.0},
+                false, selected_year, selected_month, selected_day) {
+                OpenEditEvent(day_events[i])
+            }
+        }
+        End(session)
+    }
+}
+
+DrawWeekView :: (area: Rectangle) {
+    sel_days := DaysFromCivil(selected_year, selected_month, selected_day)
+    start_days := WeekStartDays(sel_days, store.week_starts_monday)
+    start_c := CivilFromDays(start_days)
+    end_c := CivilFromDays(start_days + 6)
+    today := TodayCivil()
+
+    // Week navigation header.
+    nav_y := area.y
+    if Action(150, "<", Rectangle.{area.x, nav_y, 34.0, 32.0}, false) {
+        c := CivilFromDays(sel_days - 7)
+        selected_year = c.year; selected_month = c.month; selected_day = c.day
+        display_year = c.year; display_month = c.month
+    }
+    if Action(151, ">", Rectangle.{area.x + 38.0, nav_y, 34.0, 32.0}, false) {
+        c := CivilFromDays(sel_days + 7)
+        selected_year = c.year; selected_month = c.month; selected_day = c.day
+        display_year = c.year; display_month = c.month
+    }
+    range_buf: [64]u8
+    ru := AppendNumber(range_buf[:], 0, cast(s64)start_c.day)
+    ru = AppendText(range_buf[:], ru, " ")
+    ru = AppendText(range_buf[:], ru, MonthShortName(start_c.month))
+    ru = AppendText(range_buf[:], ru, " - ")
+    ru = AppendNumber(range_buf[:], ru, cast(s64)end_c.day)
+    ru = AppendText(range_buf[:], ru, " ")
+    ru = AppendText(range_buf[:], ru, MonthShortName(end_c.month))
+    ru = AppendText(range_buf[:], ru, " ")
+    ru = AppendNumber(range_buf[:], ru, end_c.year)
+    DrawText(152, TextView(range_buf[:ru]),
+        Rectangle.{area.x + 76.0, nav_y + 5.0, area.width - 176.0, 24.0}, 15, TextAlign.TextAlignCenter)
+    if Action(153, "Today", Rectangle.{area.x + area.width - 96.0, nav_y, 58.0, 32.0}, false) { JumpToday() }
+    if Action(154, "+", Rectangle.{area.x + area.width - 34.0, nav_y, 34.0, 32.0}, true) {
+        OpenNewEvent(selected_year, selected_month, selected_day)
+    }
+
+    // Scrollable 7-day breakdown.
+    list_y := nav_y + 40.0
+    list_h := area.y + area.height - list_y
+    if list_h < 60.0 { list_h = 60.0 }
+    list_bounds := Rectangle.{area.x, list_y, area.width, list_h}
+
+    // Measure total content height.
+    day_counts: [7]s32
+    total_h: float32 = 8.0
+    for d: 0..6 {
+        c := CivilFromDays(start_days + cast(s64)d)
+        day_counts[d] = DateEventCount(*store, c.year, c.month, c.day)
+        total_h += 34.0 + (ifx day_counts[d] > 0 then cast(float32)day_counts[d] * 54.0 else 26.0) + 6.0
+    }
+    content_h := cast(s32)total_h
+    if content_h < cast(s32)list_h { content_h = cast(s32)list_h }
+
+    scroll := Scroll.Draw(session, Scroll.Props.{.key = 160, .bounds = list_bounds,
+            .scroll_offset = week_scroll_y, .content_height = content_h, .scale = 1.0})
+    week_scroll_y = scroll.scroll_offset
+    if scroll.opened {
+        cur_y := scroll.content.y
+        cw := scroll.content.width - 10.0
+        row_counter: s32 = 100
+        day_events: [32]s32
+        for d: 0..6 {
+            c := CivilFromDays(start_days + cast(s64)d)
+            is_today := c.year == today.year && c.month == today.month && c.day == today.day
+            is_sel := c.year == selected_year && c.month == selected_month && c.day == selected_day
+            hdr_buf: [64]u8
+            hu := AppendText(hdr_buf[:], 0, WeekdayShortName(c.weekday))
+            hu = AppendText(hdr_buf[:], hu, ", ")
+            hu = AppendNumber(hdr_buf[:], hu, cast(s64)c.day)
+            hu = AppendText(hdr_buf[:], hu, " ")
+            hu = AppendText(hdr_buf[:], hu, MonthShortName(c.month))
+            if is_today { hu = AppendText(hdr_buf[:], hu, " (Today)") }
+
+            if Action(700 + cast(s32)d, TextView(hdr_buf[:hu]),
+                Rectangle.{scroll.content.x, cur_y, cw - 66.0, 28.0}, is_sel) {
+                selected_year = c.year; selected_month = c.month; selected_day = c.day
+                display_year = c.year; display_month = c.month
+            }
+            if Action(710 + cast(s32)d, "+ Add",
+                Rectangle.{scroll.content.x + cw - 60.0, cur_y, 60.0, 28.0}, false) {
+                OpenNewEvent(c.year, c.month, c.day)
+            }
+            cur_y += 34.0
+            found := EventsOnDate(*store, c.year, c.month, c.day, day_events[:])
+            if found == 0 {
+                DrawText(cast(u64)(720 + d), "No events",
+                    Rectangle.{scroll.content.x + 10.0, cur_y, cw - 20.0, 20.0}, 12, TextAlign.TextAlignStart)
+                cur_y += 26.0
+            } else {
+                for k: 0..found - 1 {
+                    if DrawEventRow(row_counter, day_events[k],
+                        Rectangle.{scroll.content.x, cur_y, cw, 50.0},
+                        false, c.year, c.month, c.day) {
+                        OpenEditEvent(day_events[k])
+                    }
+                    row_counter += 1
+                    cur_y += 54.0
+                }
+            }
+            cur_y += 6.0
+        }
+        End(session)
+    }
+}
+
+DrawAgendaView :: (area: Rectangle) {
+    top_y := area.y
+    if DrawField(10, "Search events...", search_buf[:], *search_state,
+        Rectangle.{area.x, top_y, area.width - 76.0, 36.0}) {
+        agenda_scroll_y = 0
+    }
+    if Action(170, "+ New", Rectangle.{area.x + area.width - 70.0, top_y, 70.0, 36.0}, true) {
+        OpenNewEvent(selected_year, selected_month, selected_day)
+    }
+
+    today := TodayCivil()
+    items: [128]AgendaItem
+    query := TextUntilNul(search_buf[:])
+    count := CollectAgenda(*store, DaysFromCivil(today.year, today.month, today.day), 60, query, items[:])
+
+    list_y := top_y + 44.0
+    list_h := area.y + area.height - list_y
+    if list_h < 60.0 { list_h = 60.0 }
+    if count == 0 {
+        DrawText(171, ifx query.count > 0 then "No matching events found." else "No upcoming events in the next 60 days.",
+            Rectangle.{area.x + 4.0, list_y + 10.0, area.width - 8.0, 24.0}, 14, TextAlign.TextAlignStart)
+        return
+    }
+    row_h: float32 = 54.0
+    content_h := cast(s32)(cast(float32)count * row_h) + 8
+    if content_h < cast(s32)list_h { content_h = cast(s32)list_h }
+    list_bounds := Rectangle.{area.x, list_y, area.width, list_h}
+    scroll := Scroll.Draw(session, Scroll.Props.{.key = 175, .bounds = list_bounds,
+            .scroll_offset = agenda_scroll_y, .content_height = content_h, .scale = 1.0})
+    agenda_scroll_y = scroll.scroll_offset
+    if scroll.opened {
+        for i: 0..count - 1 {
+            y := scroll.content.y + cast(float32)i * row_h
+            it := items[i]
+            if DrawEventRow(400 + cast(s32)i, it.event_index,
+                Rectangle.{scroll.content.x, y, scroll.content.width - 10.0, row_h - 4.0},
+                true, it.year, it.month, it.day) {
+                OpenEditEvent(it.event_index)
+            }
+        }
+        End(session)
+    }
+}
+
+StepEditorDate :: (delta: s64) {
+    p := ParseDateISO(TextUntilNul(edit_date[:]))
+    if !p.ok { return }
+    c := CivilFromDays(DaysFromCivil(p.year, p.month, p.day) + delta)
+    unused FormatDateISO(c.year, c.month, c.day, edit_date[:])
+}
+
+DrawEditor :: (area: Rectangle) {
+    DrawText(800, ifx edit_index >= 0 then "Edit Event" else "New Event",
+        Rectangle.{area.x, area.y, area.width, 26.0}, 18, TextAlign.TextAlignStart)
+
+    body_y := area.y + 32.0
+    body_h := area.height - 84.0
+    if body_h < 120.0 { body_h = 120.0 }
+    list_bounds := Rectangle.{area.x, body_y, area.width, body_h}
+    content_h: s32 = 430
+    if content_h < cast(s32)body_h { content_h = cast(s32)body_h }
+
+    scroll := Scroll.Draw(session, Scroll.Props.{.key = 805, .bounds = list_bounds,
+            .scroll_offset = editor_scroll_y, .content_height = content_h, .scale = 1.0})
+    editor_scroll_y = scroll.scroll_offset
+    if scroll.opened {
+        y := scroll.content.y
+        x := scroll.content.x
+        w := scroll.content.width - 10.0
+
+        unused DrawField(1, "Title", edit_title[:], *edit_fields[0], Rectangle.{x, y, w, 38.0})
+        y += 46.0
+
+        // Date field with -1d / +1d quick step buttons.
+        unused DrawField(2, "Date (YYYY-MM-DD)", edit_date[:], *edit_fields[1], Rectangle.{x, y, w - 92.0, 38.0})
+        if Action(810, "-1d", Rectangle.{x + w - 88.0, y, 42.0, 38.0}, false) { StepEditorDate(-1) }
+        if Action(811, "+1d", Rectangle.{x + w - 42.0, y, 42.0, 38.0}, false) { StepEditorDate(1) }
+        y += 46.0
+
+        // All-day checkbox.
+        cb_props := Checkbox.Props.{.key = 812, .id = 812, .label = "All-day event",
+            .bounds = Rectangle.{x, y, w, 30.0}, .checked = edit_all_day}
+        edit_all_day = Checkbox.Draw(session, cb_props).checked
+        y += 36.0
+
+        if !edit_all_day {
+            half := (w - 8.0) * 0.5
+            unused DrawField(3, "Start (HH:MM)", edit_start[:], *edit_fields[2], Rectangle.{x, y, half, 38.0})
+            unused DrawField(4, "End (HH:MM)", edit_end[:], *edit_fields[3], Rectangle.{x + half + 8.0, y, half, 38.0})
+            y += 46.0
+        }
+
+        // Recurrence selector.
+        DrawText(813, "Repeat", Rectangle.{x, y, w, 18.0}, 13, TextAlign.TextAlignStart)
+        y += 22.0
+        rep_w := (w - 16.0) / 5.0
+        for r: 0..4 {
+            if Action(820 + cast(s32)r, RecurrenceLabel(cast(s32)r),
+                Rectangle.{x + cast(float32)r * (rep_w + 4.0), y, rep_w, 30.0},
+                edit_recurrence == cast(s32)r) {
+                edit_recurrence = cast(s32)r
+            }
+        }
+        y += 38.0
+
+        // Color swatches.
+        DrawText(814, "Color", Rectangle.{x, y, w, 18.0}, 13, TextAlign.TextAlignStart)
+        y += 22.0
+        sw_w := (w - 20.0) / cast(float32)COLOR_COUNT
+        for c: 0..COLOR_COUNT - 1 {
+            sx := x + cast(float32)c * (sw_w + 4.0)
+            if Action(830 + cast(s32)c, SwatchName(cast(s32)c),
+                Rectangle.{sx, y, sw_w, 28.0}, edit_color == cast(s32)c) {
+                edit_color = cast(s32)c
+            }
+            Box.Draw(session, Box.Props.{.key = cast(u64)(840 + c),
+                    .bounds = Rectangle.{sx + 4.0, y + 29.0, sw_w - 8.0, 4.0},
+                    .fill = SwatchColor(cast(s32)c), .radius = 2.0})
+        }
+        y += 42.0
+
+        unused DrawField(5, "Location (optional)", edit_location[:], *edit_fields[4], Rectangle.{x, y, w, 38.0})
+        y += 46.0
+        unused DrawField(6, "Notes (optional)", edit_notes[:], *edit_fields[5], Rectangle.{x, y, w, 38.0})
+        y += 46.0
+
+        err := TextUntilNul(edit_error[:])
+        if err.count > 0 {
+            DrawText(850, err, Rectangle.{x, y, w, 22.0}, 13, TextAlign.TextAlignStart)
+        }
+        End(session)
+    }
+
+    // Bottom buttons: Save, Cancel, Delete.
+    btn_y := area.y + area.height - 42.0
+    if Action(860, "Save", Rectangle.{area.x, btn_y, 96.0, 38.0}, true) {
+        CommitEditor()
+    }
+    if Action(861, "Cancel", Rectangle.{area.x + 104.0, btn_y, 96.0, 38.0}, false) {
+        editing = false
+        focused_field = 0
+    }
+    if edit_index >= 0 {
+        if DangerAction(862, "Delete", Rectangle.{area.x + area.width - 96.0, btn_y, 96.0, 38.0}) {
+            unused DeleteEvent(*store, edit_index)
+            editing = false
+            focused_field = 0
+            dirty = true
+            SaveCalendar()
+        }
+    }
+}
+
+Draw :: () {
+    session = AppSession()
+    bounds := AppBounds()
+    pad: float32 = 12.0
+    area := Rectangle.{bounds.x + pad, bounds.y + 8.0, bounds.width - pad * 2.0, bounds.height - 16.0}
+
+    if editing {
+        DrawEditor(area)
+        AppKeyboard(focused_field != 0)
+        return
+    }
+
+    // Top view switcher: Month | Week | Agenda.
+    tab_w := (area.width - 12.0) / 3.0
+    if Action(10, "Month", Rectangle.{area.x, area.y, tab_w, 34.0}, view_mode == VIEW_MONTH) {
+        view_mode = VIEW_MONTH
+        focused_field = 0
+        dirty = true
+    }
+    if Action(11, "Week", Rectangle.{area.x + tab_w + 6.0, area.y, tab_w, 34.0}, view_mode == VIEW_WEEK) {
+        view_mode = VIEW_WEEK
+        focused_field = 0
+        dirty = true
+    }
+    if Action(12, "Agenda", Rectangle.{area.x + (tab_w + 6.0) * 2.0, area.y, tab_w, 34.0}, view_mode == VIEW_AGENDA) {
+        view_mode = VIEW_AGENDA
+        dirty = true
+    }
+
+    body := Rectangle.{area.x, area.y + 42.0, area.width, area.height - 42.0}
+    if view_mode == VIEW_MONTH {
+        DrawMonthView(body)
+    } else if view_mode == VIEW_WEEK {
+        DrawWeekView(body)
+    } else {
+        DrawAgendaView(body)
+    }
+    AppKeyboard(focused_field != 0)
+}
+
+#program_export "CalendarMain"
+Main :: () -> s32 {
+    mode := AppMode()
+    if mode == APP_IDENTIFY {
+        AppIdentity("calendar")
+        AppDescribe("Calendar", Icon.Shape)
+        return APP_PROTOCOL
+    }
+    if mode == APP_SAVE {
+        if loaded && dirty { SaveCalendar() }
+        return 0
+    }
+    if mode != APP_FRAME {
+        return 0
+    }
+    if !loaded {
+        LoadCalendar()
+    }
+    Draw()
+    return 0
+}

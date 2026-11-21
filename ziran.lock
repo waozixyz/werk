@@ -55,6 +55,15 @@
       "url": "https://github.com/ziranlang/avif.git"
     },
     {
+      "commit": "7c23f286b27f031d2a446b015dc9b90ae87fa67d",
+      "dependencies": {"data_views": "pe83f832fd9ca0b92", "kryon": "pbece9ca38cacd9ea"},
+      "dependency_refs": {"data_views": "e8abb23a4bbae6d92b62d477f816d0fa5ded5e1a", "kryon": "b764139c3c03b3ee183e2e712f9f045b4575fc92"},
+      "id": "p286b3e2c35eee63b",
+      "name": "taskmgr",
+      "ref": "7c23f286b27f031d2a446b015dc9b90ae87fa67d",
+      "url": "https://git.waozi.xyz/kryonlabs/taskmgr.git"
+    },
+    {
       "commit": "ec6ed304767e10c125ab2820f3b01d6fd773e147",
       "dependencies": {"image_codec": "p69c0e968ae5735d9", "libwebp": "p3b3c785a0e17e605"},
       "dependency_refs": {"image_codec": "360553150917f352e49e1beb78917370792ccaef", "libwebp": "1844042d1ca751e62e61df7617dba19c98588339"},
@@ -243,6 +252,24 @@
       "url": "https://github.com/mackron/dr_libs.git"
     },
     {
+      "commit": "43e6ea3d76ded207e2be93ff82b2a609c3cfeb91",
+      "dependencies": {"audio": "p59deb49c7f103127", "avif": "p3ed49c5d0912e411", "image_codec": "p69c0e968ae5735d9", "libaom": "p74ab3cb6eb3b86fa", "libavif": "p57c0272208aae8db", "libwebp": "p3b3c785a0e17e605", "sdl3": "p16cd0434af3dff7b", "webp": "p2af20e0c835b1c63"},
+      "dependency_refs": {"audio": "1b2f35b7b39df6fb9af7a52324b4b7cf18e98df2", "avif": "f5f186bb13569ef13338f81366ff63fb9b9282f6", "image_codec": "360553150917f352e49e1beb78917370792ccaef", "libaom": "b141d9c45db236335351c8a4b2a14b3ade27c937", "libavif": "1aadfad932c98c069a1204261b1856f81f3bc199", "libwebp": "1844042d1ca751e62e61df7617dba19c98588339", "sdl3": "829a65d769d935c4852f8159e964312c0957260a", "webp": "ec6ed304767e10c125ab2820f3b01d6fd773e147"},
+      "id": "pbc3b5919c300641a",
+      "name": "kryon",
+      "ref": "43e6ea3d76ded207e2be93ff82b2a609c3cfeb91",
+      "url": "https://git.waozi.xyz/kryonlabs/kryon.git"
+    },
+    {
+      "commit": "b764139c3c03b3ee183e2e712f9f045b4575fc92",
+      "dependencies": {"audio": "p59deb49c7f103127", "avif": "p3ed49c5d0912e411", "image_codec": "p69c0e968ae5735d9", "libaom": "p74ab3cb6eb3b86fa", "libavif": "p57c0272208aae8db", "libwebp": "p3b3c785a0e17e605", "sdl3": "p16cd0434af3dff7b", "webp": "p2af20e0c835b1c63"},
+      "dependency_refs": {"audio": "1b2f35b7b39df6fb9af7a52324b4b7cf18e98df2", "avif": "f5f186bb13569ef13338f81366ff63fb9b9282f6", "image_codec": "360553150917f352e49e1beb78917370792ccaef", "libaom": "b141d9c45db236335351c8a4b2a14b3ade27c937", "libavif": "1aadfad932c98c069a1204261b1856f81f3bc199", "libwebp": "1844042d1ca751e62e61df7617dba19c98588339", "sdl3": "829a65d769d935c4852f8159e964312c0957260a", "webp": "ec6ed304767e10c125ab2820f3b01d6fd773e147"},
+      "id": "pbece9ca38cacd9ea",
+      "name": "kryon",
+      "ref": "b764139c3c03b3ee183e2e712f9f045b4575fc92",
+      "url": "https://git.waozi.xyz/kryonlabs/kryon.git"
+    },
+    {
       "commit": "944826f70779a6b6cd53f6b06a75b36f4d8a2558",
       "dependencies": {},
       "id": "pc23fbf455e97614d",
@@ -295,6 +322,15 @@
       "url": "https://github.com/nothings/stb.git"
     },
     {
+      "commit": "e8abb23a4bbae6d92b62d477f816d0fa5ded5e1a",
+      "dependencies": {"kryon": "pbc3b5919c300641a"},
+      "dependency_refs": {"kryon": "43e6ea3d76ded207e2be93ff82b2a609c3cfeb91"},
+      "id": "pe83f832fd9ca0b92",
+      "name": "DataViews",
+      "ref": "e8abb23a4bbae6d92b62d477f816d0fa5ded5e1a",
+      "url": "https://git.waozi.xyz/kryonlabs/data-views.git"
+    },
+    {
       "commit": "3f72441949d4e16094834fa9220e5d7fa77a0ac0",
       "dependencies": {"audio": "pb46a53117b2530ce", "avif": "p274c2dd6d03a7c0c", "image_codec": "p69c0e968ae5735d9", "libaom": "p74ab3cb6eb3b86fa", "libavif": "p57c0272208aae8db", "libwebp": "p3b3c785a0e17e605", "raylib": "pcc7aa76725f2fb2f", "sdl3": "p16cd0434af3dff7b", "webp": "p2af20e0c835b1c63"},
       "dependency_refs": {"audio": "ce5837f80e8ce6cb8d2d9f77915095d764da3485", "avif": "f26a552247e2cd367fd33def6860d903cac6ab8a", "image_codec": "360553150917f352e49e1beb78917370792ccaef", "libaom": "b141d9c45db236335351c8a4b2a14b3ade27c937", "libavif": "1aadfad932c98c069a1204261b1856f81f3bc199", "libwebp": "1844042d1ca751e62e61df7617dba19c98588339", "raylib": "fafa2cea97d0cb379d832086ba45a989fa6f9c8e", "sdl3": "829a65d769d935c4852f8159e964312c0957260a", "webp": "ec6ed304767e10c125ab2820f3b01d6fd773e147"},
@@ -314,8 +350,8 @@
     }
   ],
   "root": {
-    "dependencies": {"apps": "p677c5da25ff2af14", "auth": "pf2b17dd4f2b2ae20", "crypto": "pc23fbf455e97614d", "entity": "p5149fddb93600647", "kryon": "p4f02cca35d4a652d", "liboqs": "pd3dd4e68102d4642", "mesh_client": "p26a11bcd81564528", "mingcute": "pe1027b9d16704793", "monocypher": "p2b9c94578696455d", "oqs": "p7098ac9cd92f7e5f", "workbook": "pa48d4ff2fbdfa733"},
-    "dependency_refs": {"apps": "c18e70b434456823a5d332255d78b48064f12de3", "auth": "caf625df3c8720881dfe8818cff35180746bff56", "crypto": "master", "entity": "4e6b403d5daad43e1f1c09a36e2a69baacb68982", "kryon": "43e6ea3d76ded207e2be93ff82b2a609c3cfeb91", "liboqs": "main", "mesh_client": "d99d9e9802061f726773a0f89d15ec4ed3366957", "mingcute": "master", "monocypher": "master", "oqs": "master", "workbook": "beda2d582965c391b21d5824cc0e5204f4318617"},
+    "dependencies": {"apps": "p677c5da25ff2af14", "auth": "pf2b17dd4f2b2ae20", "crypto": "pc23fbf455e97614d", "entity": "p5149fddb93600647", "kryon": "p4f02cca35d4a652d", "liboqs": "pd3dd4e68102d4642", "mesh_client": "p26a11bcd81564528", "mingcute": "pe1027b9d16704793", "monocypher": "p2b9c94578696455d", "oqs": "p7098ac9cd92f7e5f", "taskmgr": "p286b3e2c35eee63b", "workbook": "pa48d4ff2fbdfa733"},
+    "dependency_refs": {"apps": "c18e70b434456823a5d332255d78b48064f12de3", "auth": "caf625df3c8720881dfe8818cff35180746bff56", "crypto": "master", "entity": "4e6b403d5daad43e1f1c09a36e2a69baacb68982", "kryon": "43e6ea3d76ded207e2be93ff82b2a609c3cfeb91", "liboqs": "main", "mesh_client": "d99d9e9802061f726773a0f89d15ec4ed3366957", "mingcute": "master", "monocypher": "master", "oqs": "master", "taskmgr": "7c23f286b27f031d2a446b015dc9b90ae87fa67d", "workbook": "beda2d582965c391b21d5824cc0e5204f4318617"},
     "name": "Werkzeug"
   },
   "toolchain": {

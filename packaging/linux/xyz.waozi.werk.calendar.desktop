@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+Comment=Schedule events with Werkzeug
+Exec=werk --app calendar
+TryExec=werk
+Icon=werk-calendar
+Terminal=false
+Categories=Office;Calendar;
+Keywords=Werkzeug;Calendar;Events;Schedule;
+StartupNotify=true
+StartupWMClass=werk-calendar

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add Simple Calendar with Month, Week and Agenda views, recurring events, search and private local storage.
+- Include Task Manager from its separate `kryonlabs/taskmgr` package with live process monitoring, filtering, sorting, task termination, command launch and performance graphs.
 - Show a brief confirmation when Auth copies a code to the clipboard.
 - Show your account username in the top-right profile button.
 - Give Gallery matching artwork on Werkzeug Home and an icon in the Linux window switcher.

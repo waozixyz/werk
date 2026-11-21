@@ -116,7 +116,7 @@ try:
     deadline = time.monotonic() + 20
     while True:
         home = capture("home")
-        if all(name in home for name in ("Pass", "Auth", "Calculator", "Clock", "Workbook", "Gallery")):
+        if all(name in home for name in ("Pass", "Auth", "Calculator", "Clock", "Calendar", "Workbook", "Gallery", "Task")):
             break
         assert app.poll() is None, "Werkzeug exited while loading Apps"
         assert time.monotonic() < deadline, "Shared Apps controller did not render: " + home
@@ -138,12 +138,17 @@ try:
         'fixture_only': True, 'bundle': 'entity',
         'extraction_path': 'assets/entity', 'decoded': picture_diagnostics,
     }, indent=2) + '\n')
-    for name in ("Auth", "Calculator", "Clock", "Workbook", "Gallery", "Pass"):
+    for name in ("Auth", "Calculator", "Clock", "Calendar", "Workbook", "Gallery", "Pass"):
         click_word(name)
         expect_title(name)
         assert "stopped" not in capture(name.lower()).lower(), name + " failed to run"
         click(28, 28)
         expect_title("Werkzeug")
+    click_word("Task")
+    expect_title("Task Manager")
+    assert "stopped" not in capture("taskmgr").lower(), "Task Manager failed to run"
+    click(28, 28)
+    expect_title("Werkzeug")
     for width, height in ((360, 640), (720, 520)):
         command("xdotool", "windowsize", "--sync", window, str(width), str(height))
         text = capture(f"home-{width}")
@@ -176,10 +181,12 @@ try:
     click(120, name[1] + 34)
     key("ctrl+a")
     type_text("Timepiece")
-    # The icon choices are: own icon, then Pass, Auth, Calculator, Clock, Workbook.
+    # The icon choices are: own icon, then Pass, Auth, Calculator, Clock, Calendar, Workbook, Gallery, Task Manager.
     click(name[0] - 16 + 120, name[1] + 116)
-    # White text on the filled Save button is not reliably recognized by OCR.
-    click(310, name[1] + 182)
+    # White text on the filled Save button is not reliably recognized by OCR;
+    # Save sits directly to the right of Cancel on the same row.
+    cancel = word_position("Cancel")
+    click(310, cancel[1])
     saved = json.loads(preferences.read_text())
     clock = next(item for item in saved["apps"] if item["id"] == "clock")
     assert clock["title"] == "Timepiece" and clock["icon"] == "auth", clock
@@ -207,7 +214,7 @@ try:
     saved = json.loads(preferences.read_text())
     clock = next(item for item in saved["apps"] if item["id"] == "clock")
     assert not clock["favorite"] and clock["title"] == "Timepiece" and clock["icon"] == "auth"
-    print("Shared Apps: list/grid, search, menus, pins, name/icon edits, restart persistence, six tools, Entity picture resources and resized layouts verified locally")
+    print("Shared Apps: list/grid, search, menus, pins, name/icon edits, restart persistence, eight tools, Entity picture resources and resized layouts verified locally")
 finally:
     if app.poll() is None:
         app.terminate()

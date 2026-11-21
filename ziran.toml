@@ -2,7 +2,7 @@
 tool = "kryon"
 name = "Werkzeug"
 entry = "src/desktop.zi"
-module_roots = ["src", "apps/pass", "apps/calculator", "apps/clock", "apps/gallery"]
+module_roots = ["src", "apps/pass", "apps/calculator", "apps/clock", "apps/calendar", "apps/gallery"]
 
 [toolchain]
 git = "https://github.com/ziranlang/ziran.git"
@@ -63,3 +63,7 @@ ref = "master"
 [dependencies.workbook]
 git = "https://git.waozi.xyz/kryonlabs/workbook.git"
 ref = "beda2d582965c391b21d5824cc0e5204f4318617"
+
+[dependencies.taskmgr]
+git = "https://git.waozi.xyz/kryonlabs/taskmgr.git"
+ref = "7c23f286b27f031d2a446b015dc9b90ae87fa67d"
