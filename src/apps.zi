@@ -23,6 +23,7 @@ TextField :: #import "kryon/text_field";
 #import "kryon/key_input"
 #import "platform"
 #import "files"
+#import "local_seal"
 #import "crypto/sha256"
 #import "records"
 #import "entity_host"
@@ -172,9 +173,7 @@ ReturnBytes :: (result: *HostValue, bytes: []u8) {
 
 // Forgets text and keys handed to an app once its run has copied them.
 ForgetAnswer :: () {
-    for index: 0..PATH_LIMIT - 1 {
-        answer_text[index] = cast(u8)0
-    }
+    WipeSecret(answer_text[:])
 }
 
 ReturnVoid :: (result: *HostValue) {
@@ -238,6 +237,9 @@ ReadStoreCall :: (app: *App, arguments: *HostValue, result: *HostValue) -> s32 {
         output.elements[index].integer = cast(s64)store_bytes[index]
         index += 1
     }
+    if count > 0 {
+        WipeSecret(store_bytes[0:count])
+    }
     result.* = HostScalar("s32", cast(s64)count)
     return 1
 }
@@ -263,13 +265,17 @@ RecordCall :: (app: *App, name: string, arguments: *HostValue, count: s32, resul
     if name == "RecordListHost" && count == 1 {
         limit := cast(s64)arguments[0].length
         used := RecordIds(app_id, store_bytes[0:ifx limit > APP_STORE_LIMIT then APP_STORE_LIMIT else limit])
-        return ReturnBytes(arguments[0], store_bytes[:], used, result)
+        returned := ReturnBytes(arguments[0], store_bytes[:], used, result)
+        if used > 0 { WipeSecret(store_bytes[0:used]) }
+        return returned
     }
     if name == "RecordReadHost" && count == 2 {
         limit := cast(s64)arguments[1].length
         used := RecordValue(app_id, ArgumentText(arguments[0]),
             store_bytes[0:ifx limit > APP_STORE_LIMIT then APP_STORE_LIMIT else limit])
-        return ReturnBytes(arguments[1], store_bytes[:], used, result)
+        returned := ReturnBytes(arguments[1], store_bytes[:], used, result)
+        if used > 0 { WipeSecret(store_bytes[0:used]) }
+        return returned
     }
     if name == "RecordWriteHost" && count == 2 {
         saved := RecordPut(app_id, ArgumentText(arguments[0]), ArgumentText(arguments[1]), now)
@@ -312,9 +318,7 @@ SecurePollCall :: (arguments: *HostValue, result: *HostValue) -> s32 {
         output.elements[index].integer = cast(s64)secret[index]
         index += 1
     }
-    for wipe: 0..1023 {
-        secret[wipe] = cast(u8)0
-    }
+    WipeSecret(secret[:])
     result.* = HostScalar("s32", cast(s64)status)
     return 1
 }
@@ -463,10 +467,8 @@ AppCall :: (context: *void, module: *u8, function: *u8,
         }
         returned := ReturnBytes(arguments[0], store_bytes[:], used, result)
         // The export holds two-factor secrets; nothing keeps a copy.
-        index: s32 = 0
-        while index < used {
-            store_bytes[index] = cast(u8)0
-            index += 1
+        if used > 0 {
+            WipeSecret(store_bytes[0:used])
         }
         return returned
     }

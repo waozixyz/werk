@@ -11,6 +11,7 @@
 #import "auth/totp"
 #import "auth/exports"
 Platform :: #import "platform";
+LocalSeal :: #import "local_seal";
 Accounts :: #import "account";
 Records :: #import "records";
 Sync :: #import "sync";
@@ -58,11 +59,13 @@ record_value: [1025]u8;
 link_text: [1025]u8;
 
 Wipe :: (bytes: []u8) {
-    index: s64 = 0
-    while index < bytes.count {
-        bytes[index] = cast(u8)0
-        index += 1
-    }
+    LocalSeal.WipeSecret(bytes)
+}
+
+WipeAccount :: (account: *Account) {
+    Wipe(account.secret[:])
+    Wipe(account.key[:])
+    account.* = Account.{}
 }
 
 WriteAll :: (fd: s32, text: string) {
@@ -391,11 +394,12 @@ AuthList :: () -> s32 {
                 PutNumber(cast(s64)account.period)
                 WriteAll(1, "}")
             }
-            account = Account.{}
+            WipeAccount(*account)
             start = index + 1
         }
         index += 1
     }
+    Wipe(record_ids[:])
     WriteAll(1, ifx first then "]\n" else "\n]\n")
     return 0
 }
@@ -403,6 +407,7 @@ AuthList :: () -> s32 {
 AuthCode :: (id: string) -> s32 {
     account: Account
     if !ReadAccount(id, *account) {
+        WipeAccount(*account)
         return Fail("No Auth account has this id")
     }
     unix := cast(s64)Platform.WallClock()
@@ -413,7 +418,7 @@ AuthCode :: (id: string) -> s32 {
     PutNumber(cast(s64)account.period - unix % cast(s64)account.period)
     Say("")
     Wipe(code[:])
-    account = Account.{}
+    WipeAccount(*account)
     return 0
 }
 
@@ -500,7 +505,7 @@ AuthImport :: (path: string) -> s32 {
                 saved: Account
                 known = ReadAccount(ids[start:index], *saved) &&
                 TextUntilNul(saved.secret[:]) == TextUntilNul(candidate.secret[:])
-                saved = Account.{}
+                WipeAccount(*saved)
                 start = index + 1
             }
             index += 1
@@ -587,7 +592,7 @@ AuthChange :: (action: string, id: string, argc: s32, argv: **u8) -> s32 {
         account.sites = sites
         changed = WriteAccount(id, *account)
     }
-    account = Account.{}
+    WipeAccount(*account)
     if !changed {
         return Fail("Could not save the change")
     }

@@ -7,8 +7,10 @@
 #import "std/text_buffer"
 #import "std/c_string"
 #import "std/number_text"
+#import "std/file"
 #import "files"
 #import "platform"
+#import "local_seal"
 
 RECORD_LIMIT :: 256
 RECORD_ID_LIMIT :: 64
@@ -132,33 +134,61 @@ ParseRecord :: (line: string) {
 }
 
 // Loads the app's records unless they are the ones in memory.
+RecordPurpose :: (app: string, output: []u8) -> string {
+    prefix := "records/"
+    if prefix.count + app.count >= output.count { return "" }
+    for index: 0..prefix.count - 1 { output[index] = prefix[index] }
+    for index: 0..app.count - 1 { output[prefix.count + index] = app[index] }
+    output[prefix.count + app.count] = cast(u8)0
+    return TextView(output[0:prefix.count + app.count])
+}
+
+WipeRecordTable :: () {
+    for index: 0..RECORD_LIMIT - 1 {
+        WipeSecret(record_table.records[index].value[:])
+    }
+}
+
 RecordsOpen :: (app: string) -> bool {
     if record_table.loaded && TextUntilNul(record_table.app[:]) == app {
         return true
     }
     path_bytes: [PATH_LIMIT]u8
+    purpose_bytes: [64]u8
     path := RecordsPath(app, path_bytes[:])
-    if path == "" {
+    purpose := RecordPurpose(app, purpose_bytes[:])
+    if path == "" || purpose == "" {
         return false
     }
     version := record_table.version
+    WipeRecordTable()
     record_table = RecordTable.{.loaded = true, .version = version + 1}
     unused CopyCString(app, record_table.app[:])
-    count := ReadPrivate(path, record_file[:])
-    if count <= 0 {
+    defer { WipeSecret(record_file[:]) }
+    count := ReadLocalSecret(path, purpose, record_file[:])
+    if count < 0 {
+        if PathExists(path) {
+            record_table.loaded = false
+            return false
+        }
         return true
     }
-    text := TextView(record_file[0:count])
-    start: s64 = 0
-    index: s64 = 0
-    while index <= text.count {
-        if index == text.count || text[index] == cast(u8)10 {
-            if index > start {
-                ParseRecord(text[start:index])
+    if count == 0 {
+        return true
+    }
+    {
+        text := TextView(record_file[0:count])
+        start: s64 = 0
+        index: s64 = 0
+        while index <= text.count {
+            if index == text.count || text[index] == cast(u8)10 {
+                if index > start {
+                    ParseRecord(text[start:index])
+                }
+                start = index + 1
             }
-            start = index + 1
+            index += 1
         }
-        index += 1
     }
     return true
 }
@@ -178,10 +208,14 @@ AppendText :: (used: s64, text: string) -> s64 {
 
 RecordsSave :: () -> bool {
     path_bytes: [PATH_LIMIT]u8
-    path := RecordsPath(TextUntilNul(record_table.app[:]), path_bytes[:])
-    if path == "" {
+    purpose_bytes: [64]u8
+    app := TextUntilNul(record_table.app[:])
+    path := RecordsPath(app, path_bytes[:])
+    purpose := RecordPurpose(app, purpose_bytes[:])
+    if path == "" || purpose == "" {
         return false
     }
+    defer { WipeSecret(record_file[:]) }
     used: s64 = 0
     number: [24]u8
     index: s32 = 0
@@ -196,7 +230,7 @@ RecordsSave :: () -> bool {
         used = AppendText(used, "\n")
         index += 1
     }
-    return used >= 0 && WritePrivate(path, TextView(record_file[0:used]))
+    return used >= 0 && WriteLocalSecret(path, purpose, TextView(record_file[0:used]))
 }
 
 RecordFind :: (id: string) -> s32 {
@@ -239,7 +273,10 @@ RecordChange :: (app: string, id: string, value: string, deleted: bool, now: s64
     record.updated = ifx now > record.updated then now else record.updated + 1
     record.deleted = deleted
     record.dirty = true
-    unused CopyCString(ifx deleted then "" else value, record.value[:])
+    WipeSecret(record.value[:])
+    if !deleted {
+        unused CopyCString(value, record.value[:])
+    }
     return RecordsSave()
 }
 
@@ -322,7 +359,10 @@ RecordFromSync :: (id: string, updated: s64, deleted: bool, value: string) -> bo
     record.updated = updated
     record.deleted = deleted
     record.dirty = false
-    unused CopyCString(ifx deleted then "" else value, record.value[:])
+    WipeSecret(record.value[:])
+    if !deleted {
+        unused CopyCString(value, record.value[:])
+    }
     record_table.version += 1
     return true
 }

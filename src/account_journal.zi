@@ -2,14 +2,16 @@
 // rollback journal restores their old pair if the process stops between writes.
 #import "files"
 #import "platform"
+#import "local_seal"
 #import "std/file"
 #import "std/c_string"
 #import "std/text_buffer"
 
-JOURNAL_RECORD_LIMIT :: 360448
+JOURNAL_RECORD_LIMIT :: 721088
 journal_blocked: bool;
 journal_lock: FileHandle;
 journal_lock_depth: s32;
+journal_copy_buffer: [JOURNAL_RECORD_LIMIT]u8;
 libc :: #system_library "libc";
 JournalFileLock :: (descriptor: s32, operation: s32) -> s32 #foreign libc "flock";
 
@@ -58,10 +60,9 @@ JournalRecordsPath :: (output: []u8) -> string {
 }
 JournalCopy :: (source: string, destination: string, existed: bool) -> bool {
     if !existed { return WritePrivate(destination, "") }
-    text: [JOURNAL_RECORD_LIMIT]u8
-    defer { for index: 0..text.count - 1 { text[index] = cast(u8)0 } }
-    count := ReadPrivate(source, text[:])
-    return count >= 0 && WritePrivate(destination, TextUntilNul(text[:]))
+    defer { WipeSecret(journal_copy_buffer[:]) }
+    count := ReadPrivate(source, journal_copy_buffer[:])
+    return count >= 0 && WritePrivate(destination, TextView(journal_copy_buffer[0:count]))
 }
 JournalRestoreFile :: (name: string, destination: string, existed: bool) -> bool {
     source: [PATH_LIMIT]u8

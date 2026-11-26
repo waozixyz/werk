@@ -1,0 +1,375 @@
+// Local at-rest encryption for Auth records and account keys using the OS
+// secret store: Linux Secret Service (libsecret) on desktop, and
+// AndroidKeyStore on Android. Sealed files use Monocypher XChaCha20-Poly1305
+// with associated data bound to their purpose. When no OS secret store is
+// available (such as headless tests), new files fall back to private 0600
+// storage, while already-sealed files are never downgraded or overwritten.
+#import "std/byte_text_linux"
+#import "std/c_string"
+#import "std/text_buffer"
+#import "std/file"
+#import "files"
+#if !#defined(PLATFORM_WEB) {
+    #import "platform"
+    #import "sync_keys"
+}
+#if #defined(ANDROID_BUILD) {
+    #import "android"
+}
+
+LOCAL_SEAL_PREFIX :: "werkzeug-sealed-v1\n"
+LOCAL_SEAL_MAX_PLAIN :: 360448
+LOCAL_SEAL_RAW_LIMIT :: 360512
+LOCAL_SEAL_WIRE_LIMIT :: 721088
+
+// Wipes sensitive memory; uses Monocypher's crypto_wipe on native builds so
+// the compiler cannot eliminate the zeroing.
+WipeSecret :: (bytes: []u8) {
+    #if !#defined(PLATFORM_WEB) {
+        Wipe(bytes)
+    } else {
+        index: s64 = 0
+        while index < bytes.count {
+            bytes[index] = cast(u8)0
+            index += 1
+        }
+    }
+}
+
+#if !#defined(PLATFORM_WEB) {
+    local_seal_raw: [LOCAL_SEAL_RAW_LIMIT]u8;
+    local_seal_wire: [LOCAL_SEAL_WIRE_LIMIT]u8;
+    local_key: [KEY_SIZE]u8;
+    local_key_scope: [33]u8;
+    local_key_ready: bool;
+
+    #if !#defined(ANDROID_BUILD) {
+        dl :: #system_library "dl";
+        c :: #system_library "c";
+        OpenLibrary :: (path: *u8, flags: s32) -> *void #foreign dl "dlopen";
+        LibrarySymbol :: (library: *void, name: *u8) -> *void #foreign dl "dlsym";
+        CopyMemory :: (target: *void, source: *void, size: usize) -> *void #foreign c "memcpy";
+
+        HashTableNew :: #type (hash_fn: *void, equal_fn: *void) -> *void #c_call;
+        HashTableInsert :: #type (table: *void, key: *void, value: *void) -> s32 #c_call;
+        HashTableUnref :: #type (table: *void) -> void #c_call;
+        ErrorFree :: #type (error: *void) -> void #c_call;
+        SchemaNewv :: #type (name: *u8, flags: s32, attrs: *void) -> *void #c_call;
+        SchemaUnref :: #type (schema: *void) -> void #c_call;
+        PasswordLookupv :: #type (schema: *void, attrs: *void, cancellable: *void, error: **void) -> *u8 #c_call;
+        PasswordStorev :: #type (schema: *void, attrs: *void, collection: *u8, label: *u8,
+            password: *u8, cancellable: *void, error: **void) -> s32 #c_call;
+        PasswordFree :: #type (password: *u8) -> void #c_call;
+
+        libsecret_loaded: bool;
+        libsecret_ready: bool;
+        ls_hash_table_new: HashTableNew;
+        ls_hash_table_insert: HashTableInsert;
+        ls_hash_table_unref: HashTableUnref;
+        ls_error_free: ErrorFree;
+        ls_str_hash_sym: *void;
+        ls_str_equal_sym: *void;
+        ls_schema_newv: SchemaNewv;
+        ls_schema_unref: SchemaUnref;
+        ls_password_lookupv: PasswordLookupv;
+        ls_password_storev: PasswordStorev;
+        ls_password_free: PasswordFree;
+
+        ResolveSymbol :: (library: *void, slot: *void, name: string) -> bool {
+            bytes: [64]u8
+            if library == null || !CopyCString(name, bytes[:]) { return false }
+            found := LibrarySymbol(library, *bytes[0])
+            if found == null { return false }
+            unused CopyMemory(slot, cast(*void)*found, size_of(*void))
+            return true
+        }
+
+        OpenSystemLib :: (name: string) -> *void {
+            bytes: [64]u8
+            if !CopyCString(name, bytes[:]) { return null }
+            // RTLD_NOW
+            return OpenLibrary(*bytes[0], 2)
+        }
+
+        LibsecretAvailable :: () -> bool {
+            if EnvironmentText("DBUS_SESSION_BUS_ADDRESS") == "" { return false }
+            if libsecret_loaded { return libsecret_ready }
+            libsecret_loaded = true
+            glib := OpenSystemLib("libglib-2.0.so.0")
+            secret := OpenSystemLib("libsecret-1.so.0")
+            if glib == null || secret == null { return false }
+            str_hash_name: [16]u8
+            str_equal_name: [16]u8
+            if !CopyCString("g_str_hash", str_hash_name[:]) || !CopyCString("g_str_equal", str_equal_name[:]) {
+                return false
+            }
+            ls_str_hash_sym = LibrarySymbol(glib, *str_hash_name[0])
+            ls_str_equal_sym = LibrarySymbol(glib, *str_equal_name[0])
+            if ls_str_hash_sym == null || ls_str_equal_sym == null { return false }
+            lookup_ok := ResolveSymbol(secret, cast(*void)*ls_password_lookupv,
+                "secret_password_lookupv_nonpageable_sync") ||
+            ResolveSymbol(secret, cast(*void)*ls_password_lookupv, "secret_password_lookupv_sync")
+            libsecret_ready = lookup_ok &&
+            ResolveSymbol(glib, cast(*void)*ls_hash_table_new, "g_hash_table_new") &&
+            ResolveSymbol(glib, cast(*void)*ls_hash_table_insert, "g_hash_table_insert") &&
+            ResolveSymbol(glib, cast(*void)*ls_hash_table_unref, "g_hash_table_unref") &&
+            ResolveSymbol(glib, cast(*void)*ls_error_free, "g_error_free") &&
+            ResolveSymbol(secret, cast(*void)*ls_schema_newv, "secret_schema_newv") &&
+            ResolveSymbol(secret, cast(*void)*ls_schema_unref, "secret_schema_unref") &&
+            ResolveSymbol(secret, cast(*void)*ls_password_storev, "secret_password_storev_sync") &&
+            ResolveSymbol(secret, cast(*void)*ls_password_free, "secret_password_free")
+            return libsecret_ready
+        }
+
+        LinuxKeyringEnsure :: (scope: string, create: bool) -> bool {
+            if !LibsecretAvailable() { return false }
+            schema_name: [32]u8
+            attr_name: [16]u8
+            scope_cstr: [40]u8
+            collection: [16]u8
+            label: [40]u8
+            if !CopyCString("xyz.waozi.werk.LocalKey", schema_name[:]) ||
+            !CopyCString("scope", attr_name[:]) ||
+            !CopyCString(scope, scope_cstr[:]) ||
+            !CopyCString("default", collection[:]) ||
+            !CopyCString("Werkzeug local encryption key", label[:]) {
+                return false
+            }
+            schema_attrs := ls_hash_table_new(ls_str_hash_sym, ls_str_equal_sym)
+            if schema_attrs == null { return false }
+            // SECRET_SCHEMA_ATTRIBUTE_STRING == 0
+            unused ls_hash_table_insert(schema_attrs, cast(*void)*attr_name[0], null)
+            schema := ls_schema_newv(*schema_name[0], 0, schema_attrs)
+            ls_hash_table_unref(schema_attrs)
+            if schema == null { return false }
+            defer { ls_schema_unref(schema) }
+            attrs := ls_hash_table_new(ls_str_hash_sym, ls_str_equal_sym)
+            if attrs == null { return false }
+            defer { ls_hash_table_unref(attrs) }
+            unused ls_hash_table_insert(attrs, cast(*void)*attr_name[0], cast(*void)*scope_cstr[0])
+
+            err: *void = null
+            found := ls_password_lookupv(schema, attrs, null, *err)
+            if err != null {
+                ls_error_free(err)
+                if found != null { ls_password_free(found) }
+                return false
+            }
+            if found != null {
+                candidate: [KEY_SIZE]u8
+                ok := BytesOfHex(TextFromCString(found), candidate[:]) == KEY_SIZE
+                ls_password_free(found)
+                if !ok {
+                    WipeSecret(candidate[:])
+                    return false
+                }
+                for index: 0..KEY_SIZE - 1 { local_key[index] = candidate[index] }
+                WipeSecret(candidate[:])
+                return true
+            }
+            if !create { return false }
+            generated: [KEY_SIZE]u8
+            hex: [65]u8
+            defer {
+                WipeSecret(generated[:])
+                WipeSecret(hex[:])
+            }
+            RandomFill(generated[:])
+            if HexOf(generated[:], hex[:]).count != KEY_SIZE * 2 { return false }
+            err = null
+            stored := ls_password_storev(schema, attrs, *collection[0], *label[0], *hex[0], null, *err)
+            if err != null {
+                ls_error_free(err)
+                return false
+            }
+            if stored == 0 { return false }
+            for index: 0..KEY_SIZE - 1 { local_key[index] = generated[index] }
+            return true
+        }
+    } else {
+        AndroidKeyringEnsure :: (create: bool) -> bool {
+            path_bytes: [PATH_LIMIT]u8
+            root := DataRoot()
+            if root == "" { return false }
+            path := PathJoin(path_bytes[:], root, ".local-key")
+            if path == "" { return false }
+            wrapped: [256]u8
+            defer { WipeSecret(wrapped[:]) }
+            if PathExists(path) {
+                count := ReadPrivate(path, wrapped[:])
+                if count <= 0 { return false }
+                candidate: [KEY_SIZE]u8
+                ok := AndroidLocalKeyUnwrap(TextView(wrapped[0:count]), candidate[:])
+                if !ok {
+                    WipeSecret(candidate[:])
+                    return false
+                }
+                for index: 0..KEY_SIZE - 1 { local_key[index] = candidate[index] }
+                WipeSecret(candidate[:])
+                return true
+            }
+            if !create { return false }
+            generated: [KEY_SIZE]u8
+            defer { WipeSecret(generated[:]) }
+            RandomFill(generated[:])
+            count := AndroidLocalKeyWrap(generated[:], wrapped[:])
+            if count <= 0 || !WritePrivate(path, TextView(wrapped[0:count])) { return false }
+            for index: 0..KEY_SIZE - 1 { local_key[index] = generated[index] }
+            return true
+        }
+    }
+
+    LocalScope :: (output: []u8) -> string {
+        root := DataRoot()
+        if root == "" { return "" }
+        message: [1056]u8
+        prefix := "werkzeug-local-scope-1\n"
+        if prefix.count + root.count >= message.count { return "" }
+        for index: 0..prefix.count - 1 { message[index] = prefix[index] }
+        for index: 0..root.count - 1 { message[prefix.count + index] = root[index] }
+        digest: [16]u8
+        if !Blake2b(TextView(message[0:prefix.count + root.count]), digest[:]) { return "" }
+        return HexOf(digest[:], output)
+    }
+
+    LocalKeyEnsure :: (create: bool) -> bool {
+        scope_bytes: [33]u8
+        scope := LocalScope(scope_bytes[:])
+        if scope == "" { return false }
+        if local_key_ready && TextUntilNul(local_key_scope[:]) == scope { return true }
+        ok := false
+        #if #defined(ANDROID_BUILD) {
+            ok = AndroidKeyringEnsure(create)
+        } else {
+            ok = LinuxKeyringEnsure(scope, create)
+        }
+        if ok {
+            unused CopyCString(scope, local_key_scope[:])
+            local_key_ready = true
+        }
+        return ok
+    }
+
+    LocalSealAd :: (purpose: string, output: []u8) -> string {
+        prefix := "werkzeug-local-v1\n"
+        if prefix.count + purpose.count >= output.count { return "" }
+        for index: 0..prefix.count - 1 { output[index] = prefix[index] }
+        for index: 0..purpose.count - 1 { output[prefix.count + index] = purpose[index] }
+        output[prefix.count + purpose.count] = cast(u8)0
+        return TextView(output[0:prefix.count + purpose.count])
+    }
+
+    HasSealedPrefix :: (text: string) -> bool {
+        if text.count < LOCAL_SEAL_PREFIX.count { return false }
+        return text[0:LOCAL_SEAL_PREFIX.count] == LOCAL_SEAL_PREFIX
+    }
+
+    FileIsSealed :: (path: string) -> bool {
+        file := OpenRead(path)
+        if !file.valid { return false }
+        header: [32]u8
+        count := ReadAt(file, header[0:LOCAL_SEAL_PREFIX.count], 0)
+        unused CloseFile(file)
+        sealed := count == LOCAL_SEAL_PREFIX.count && HasSealedPrefix(TextView(header[0:count]))
+        WipeSecret(header[:])
+        return sealed
+    }
+}
+
+// Writes a sensitive private file. Seals with the OS secret store when
+// available; refuses to overwrite an already-sealed file with plaintext.
+WriteLocalSecret :: (path: string, purpose: string, value: string) -> bool {
+    #if #defined(PLATFORM_WEB) {
+        unused purpose
+        return WritePrivate(path, value)
+    } else {
+        if value.count > LOCAL_SEAL_MAX_PLAIN { return false }
+        if !LocalKeyEnsure(true) {
+            if PathExists(path) && FileIsSealed(path) { return false }
+            return WritePrivate(path, value)
+        }
+        ad_bytes: [128]u8
+        ad := LocalSealAd(purpose, ad_bytes[:])
+        if ad == "" { return false }
+        defer {
+            WipeSecret(local_seal_raw[:])
+            WipeSecret(local_seal_wire[:])
+        }
+        sealed_len := Seal(local_key[:], ad, value, local_seal_raw[:])
+        if sealed_len < 0 || LOCAL_SEAL_PREFIX.count + sealed_len * 2 + 2 > local_seal_wire.count {
+            return false
+        }
+        for index: 0..LOCAL_SEAL_PREFIX.count - 1 {
+            local_seal_wire[index] = LOCAL_SEAL_PREFIX[index]
+        }
+        hex_count: s64 = 0
+        {
+            hex := HexOf(local_seal_raw[0:sealed_len], local_seal_wire[LOCAL_SEAL_PREFIX.count:local_seal_wire.count])
+            hex_count = hex.count
+        }
+        if hex_count != sealed_len * 2 { return false }
+        total := LOCAL_SEAL_PREFIX.count + hex_count
+        local_seal_wire[total] = cast(u8)10
+        total += 1
+        local_seal_wire[total] = cast(u8)0
+        return WritePrivate(path, TextView(local_seal_wire[0:total]))
+    }
+}
+
+// Reads a sensitive private file. Unseals encrypted files using the OS secret
+// store; transparently reads legacy plaintext files and upgrades them to
+// sealed format when the OS secret store is available.
+ReadLocalSecret :: (path: string, purpose: string, output: []u8) -> s32 {
+    #if #defined(PLATFORM_WEB) {
+        unused purpose
+        return ReadPrivate(path, output)
+    } else {
+        if output.count < 2 { return -1 }
+        defer {
+            WipeSecret(local_seal_wire[:])
+            WipeSecret(local_seal_raw[:])
+        }
+        count := ReadPrivate(path, local_seal_wire[:])
+        if count < 0 { return -1 }
+        if count == 0 {
+            output[0] = cast(u8)0
+            return 0
+        }
+        sealed := false
+        raw_len: s64 = -1
+        {
+            text := TextView(local_seal_wire[0:count])
+            sealed = HasSealedPrefix(text)
+            if sealed {
+                if !LocalKeyEnsure(false) { return -1 }
+                body := text[LOCAL_SEAL_PREFIX.count:text.count]
+                end := body.count
+                while end > 0 && (body[end - 1] == cast(u8)10 || body[end - 1] == cast(u8)13) {
+                    end -= 1
+                }
+                raw_len = BytesOfHex(body[0:end], local_seal_raw[:])
+            }
+        }
+        if sealed {
+            if raw_len < NONCE_SIZE + MAC_SIZE { return -1 }
+            ad_bytes: [128]u8
+            ad := LocalSealAd(purpose, ad_bytes[:])
+            if ad == "" { return -1 }
+            plain_len := Open(local_key[:], ad, local_seal_raw[0:raw_len], output)
+            if plain_len < 0 {
+                WipeSecret(output)
+                return -1
+            }
+            return cast(s32)plain_len
+        }
+        if cast(s64)count >= output.count { return -1 }
+        for index: 0..count - 1 {
+            output[index] = local_seal_wire[index]
+        }
+        output[count] = cast(u8)0
+        if LocalKeyEnsure(true) {
+            unused WriteLocalSecret(path, purpose, TextView(output[0:count]))
+        }
+        return count
+    }
+}

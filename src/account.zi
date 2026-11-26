@@ -16,6 +16,7 @@
 #import "files"
 #import "platform"
 #import "sync_keys"
+#import "local_seal"
 #import "profile"
 #import "node_url"
 #import "entity/recovery"
@@ -153,6 +154,13 @@ Append :: (output: []u8, used: s64, parts: []string) -> s64 {
     return used
 }
 
+WipeAccountSecrets :: (target: *Account) {
+    Wipe(target.vault[:])
+    Wipe(target.device_seed[:])
+    Wipe(target.device.secret[:])
+    Wipe(target.keys.private_key_hex[:])
+}
+
 SaveAccount :: () -> bool {
     path_bytes: [PATH_LIMIT]u8
     path := AccountPath(path_bytes[:])
@@ -169,7 +177,7 @@ SaveAccount :: () -> bool {
     TextUntilNul(account.keys.public_key_hex[:]), "\nprivate=",
     TextUntilNul(account.keys.private_key_hex[:]), "\npaused=", ifx account.paused then "1\n" else "0\n"]
     used = Append(text[:], used, rest[:])
-    saved := used > 0 && WritePrivate(path, TextView(text[0:used]))
+    saved := used > 0 && WriteLocalSecret(path, "account/keys", TextView(text[0:used]))
     Wipe(text[:])
     Wipe(seed_hex[:])
     Wipe(vault_hex[:])
@@ -236,18 +244,20 @@ AccountFromText :: (text: string, target: *Account) -> bool {
 }
 
 LoadAccount :: () {
+    WipeAccountSecrets(*account)
     account = Account.{}
     if !JournalRecover() { return }
     path_bytes: [PATH_LIMIT]u8
     path := AccountPath(path_bytes[:])
     text: [ACCOUNT_FILE_LIMIT]u8
-    count := ifx path == "" then -1 else ReadPrivate(path, text[:])
+    count := ifx path == "" then -1 else ReadLocalSecret(path, "account/keys", text[:])
     if count > 0 && AccountFromText(TextView(text[0:count]), *account) {
         SetVaultId()
         account.ready = SetDevice()
     }
     Wipe(text[:])
     if !account.ready {
+        WipeAccountSecrets(*account)
         account = Account.{}
     }
 }
@@ -266,6 +276,7 @@ CreateAccount :: () -> bool {
     created: Account
     server := NodeOrigin(DefaultServer())
     if server == "" || CreateAccountKeys(*created.keys) == 0 || !CopyCString(server, created.server[:]) {
+        WipeAccountSecrets(*created)
         return false
     }
     NewClientId(created.client_id[:])
@@ -274,9 +285,9 @@ CreateAccount :: () -> bool {
     account = created
     SetVaultId()
     account.ready = SetDevice() && SaveAccount()
-    Wipe(created.vault[:])
-    Wipe(created.device_seed[:])
+    WipeAccountSecrets(*created)
     if !account.ready {
+        WipeAccountSecrets(*account)
         account = Account.{}
         return false
     }
@@ -290,10 +301,12 @@ JoinAccount :: (server: string, public_hex: string, private_hex: string, vault: 
     joined: Account
     if NodeOrigin(server) == "" || !CopyCString(NodeOrigin(server), joined.server[:]) || !CopyCString(public_hex, joined.keys.public_key_hex[:]) ||
     !CopyCString(private_hex, joined.keys.private_key_hex[:]) || vault.count != 32 {
+        WipeAccountSecrets(*joined)
         return false
     }
     public_key: [AccountPublicKeyBytes]u8
     if BytesOfHex(public_hex, public_key[:]) != AccountPublicKeyBytes {
+        WipeAccountSecrets(*joined)
         return false
     }
     Sha256Hex(*public_key[0], AccountPublicKeyBytes, *joined.keys.public_id[0])
@@ -305,9 +318,9 @@ JoinAccount :: (server: string, public_hex: string, private_hex: string, vault: 
     account = joined
     SetVaultId()
     account.ready = SetDevice() && SaveAccount()
-    Wipe(joined.vault[:])
-    Wipe(joined.device_seed[:])
+    WipeAccountSecrets(*joined)
     if !account.ready {
+        WipeAccountSecrets(*account)
         account = Account.{}
         return false
     }
@@ -355,11 +368,13 @@ UseAccountKey :: (text: string, passphrase: string) -> string {
         parsed = ParseAccountKeys(text[start:text.count], *used.keys)
     }
     if parsed == 0 {
+        WipeAccountSecrets(*used)
         used = Account.{}
         return ifx encrypted then "The passphrase or key is not right" else "This is not a Mesh account key"
     }
     server := NodeOrigin(DefaultServer())
     if server == "" || !CopyCString(server, used.server[:]) || !VaultFromKey(*used.keys, used.vault[:]) {
+        WipeAccountSecrets(*used)
         used = Account.{}
         return "Choose a valid node first"
     }
@@ -368,10 +383,10 @@ UseAccountKey :: (text: string, passphrase: string) -> string {
     account = used
     SetVaultId()
     account.ready = SetDevice() && SaveAccount()
-    Wipe(used.vault[:])
-    Wipe(used.device_seed[:])
+    WipeAccountSecrets(*used)
     used = Account.{}
     if !account.ready {
+        WipeAccountSecrets(*account)
         account = Account.{}
         return "Could not save the account"
     }
@@ -384,8 +399,7 @@ ForgetAccount :: () -> bool {
     path_bytes: [PATH_LIMIT]u8
     path := AccountPath(path_bytes[:])
     if path == "" || (PathExists(path) && !RemoveFile(path)) { return false }
-    Wipe(account.vault[:])
-    Wipe(account.device_seed[:])
+    WipeAccountSecrets(*account)
     account = Account.{}
     account_generation += 1
     return true

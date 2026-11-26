@@ -410,6 +410,122 @@ AndroidSecureForget :: () -> bool {
     return WriteStore(SECURE_FILE, "") && ok
 }
 
+CreateLocalKey :: (env: *JniEnv) -> bool {
+    existing: [1]JniValue
+    existing[0] = ArgumentObject(TextObject(env, "werk_local_storage_v1"))
+    if BoolCall(env, KeyStore(env), "containsAlias", "(Ljava/lang/String;)Z", existing[:]) { return true }
+    args: [2]JniValue
+    args[0] = ArgumentObject(TextObject(env, "AES")); args[1] = ArgumentObject(TextObject(env, "AndroidKeyStore"))
+    generator := StaticCall(env, "javax/crypto/KeyGenerator", "getInstance", "(Ljava/lang/String;Ljava/lang/String;)Ljavax/crypto/KeyGenerator;", args[:])
+    args[0] = ArgumentObject(TextObject(env, "werk_local_storage_v1")); args[1] = ArgumentInteger(3)
+    builder := NewObject(env, "android/security/keystore/KeyGenParameterSpec$Builder", "(Ljava/lang/String;I)V", args[:])
+    args[0] = ArgumentObject(Class(env, "java/lang/String")); args[1] = ArgumentInteger(1)
+    modes := StaticCall(env, "java/lang/reflect/Array", "newInstance", "(Ljava/lang/Class;I)Ljava/lang/Object;", args[:])
+    array_args: [3]JniValue
+    array_args[0] = ArgumentObject(modes); array_args[1] = ArgumentInteger(0)
+    array_args[2] = ArgumentObject(TextObject(env, "GCM"))
+    array_class := Class(env, "java/lang/reflect/Array")
+    method := Method(env, array_class, "set", "(Ljava/lang/Object;ILjava/lang/Object;)V", true)
+    if method == null { return false }
+    env.functions.CallStaticVoidMethodA(env, array_class, method, *array_args[0])
+    args[0] = ArgumentObject(modes)
+    ObjectCall(env, builder, "setBlockModes", "([Ljava/lang/String;)Landroid/security/keystore/KeyGenParameterSpec$Builder;", args[:])
+    array_args[2] = ArgumentObject(TextObject(env, "NoPadding"))
+    env.functions.CallStaticVoidMethodA(env, array_class, method, *array_args[0])
+    ObjectCall(env, builder, "setEncryptionPaddings", "([Ljava/lang/String;)Landroid/security/keystore/KeyGenParameterSpec$Builder;", args[:])
+    empty := NoArguments()
+    specification := ObjectCall(env, builder, "build", "()Landroid/security/keystore/KeyGenParameterSpec;", empty[:])
+    args[0] = ArgumentObject(specification)
+    if !VoidCall(env, generator, "init", "(Ljava/security/spec/AlgorithmParameterSpec;)V", args[:]) { return false }
+    key := ObjectCall(env, generator, "generateKey", "()Ljavax/crypto/SecretKey;", empty[:])
+    return key != null && env.functions.ExceptionCheck(env) == cast(u8)0
+}
+
+AndroidWipe :: (bytes: []u8) {
+    for index: 0..bytes.count - 1 { bytes[index] = cast(u8)0 }
+}
+
+// Wraps a 32-byte local storage key with AndroidKeyStore (AES-GCM) into hex.
+AndroidLocalKeyWrap :: (secret: []u8, output: []u8) -> s32 {
+    if secret.count != 32 || output.count < 121 { return -1 }
+    session: AndroidJniSession
+    if AndroidJniAttachCurrent(*session) == 0 { return -1 }
+    defer { AndroidJniDetachCurrent(*session) }
+    env := session.env
+    if !CreateLocalKey(env) { return -1 }
+    key_store := KeyStore(env)
+    args: [3]JniValue
+    args[0] = ArgumentObject(TextObject(env, "werk_local_storage_v1")); args[1] = ArgumentObject(null)
+    key := ObjectCall(env, key_store, "getKey", "(Ljava/lang/String;[C)Ljava/security/Key;", args[:])
+    if key == null { return -1 }
+    args[0] = ArgumentObject(TextObject(env, "AES/GCM/NoPadding"))
+    cipher := StaticCall(env, "javax/crypto/Cipher", "getInstance", "(Ljava/lang/String;)Ljavax/crypto/Cipher;", args[:])
+    args[0] = ArgumentInteger(1); args[1] = ArgumentObject(key)
+    if !VoidCall(env, cipher, "init", "(ILjava/security/Key;)V", args[:]) { return -1 }
+    empty := NoArguments()
+    iv := ObjectCall(env, cipher, "getIV", "()[B", empty[:])
+    if iv == null || env.functions.GetArrayLength(env, iv) != 12 { return -1 }
+    bytes: [64]u8
+    defer { AndroidWipe(bytes[:]) }
+    env.functions.GetByteArrayRegion(env, iv, 0, 12, *bytes[0])
+    data := env.functions.NewByteArray(env, 32)
+    env.functions.SetByteArrayRegion(env, data, 0, 32, *secret[0])
+    args[0] = ArgumentObject(data)
+    result := ObjectCall(env, cipher, "doFinal", "([B)[B", args[:])
+    if result == null || env.functions.ExceptionCheck(env) != cast(u8)0 { return -1 }
+    length := env.functions.GetArrayLength(env, result)
+    if length != 48 { return -1 }
+    env.functions.GetByteArrayRegion(env, result, 0, 48, *bytes[12])
+    total: s32 = 60
+    index: s32 = 0
+    while index < total {
+        output[index * 2] = HexDigit(bytes[index] >> cast(u8)4)
+        output[index * 2 + 1] = HexDigit(bytes[index] & cast(u8)15)
+        index += 1
+    }
+    output[total * 2] = cast(u8)0
+    return total * 2
+}
+
+// Unwraps a 32-byte local storage key protected by AndroidKeyStore.
+AndroidLocalKeyUnwrap :: (wrapped_hex: string, output: []u8) -> bool {
+    if wrapped_hex.count != 120 || output.count < 32 { return false }
+    bytes: [60]u8
+    defer { AndroidWipe(bytes[:]) }
+    index: s32 = 0
+    while index < 60 {
+        high := Unhex(wrapped_hex[index * 2]); low := Unhex(wrapped_hex[index * 2 + 1])
+        if high < 0 || low < 0 { return false }
+        bytes[index] = cast(u8)(high * 16 + low)
+        index += 1
+    }
+    session: AndroidJniSession
+    if AndroidJniAttachCurrent(*session) == 0 { return false }
+    defer { AndroidJniDetachCurrent(*session) }
+    env := session.env
+    key_store := KeyStore(env)
+    args: [3]JniValue
+    args[0] = ArgumentObject(TextObject(env, "werk_local_storage_v1")); args[1] = ArgumentObject(null)
+    key := ObjectCall(env, key_store, "getKey", "(Ljava/lang/String;[C)Ljava/security/Key;", args[:])
+    if key == null { return false }
+    args[0] = ArgumentObject(TextObject(env, "AES/GCM/NoPadding"))
+    cipher := StaticCall(env, "javax/crypto/Cipher", "getInstance", "(Ljava/lang/String;)Ljavax/crypto/Cipher;", args[:])
+    iv := env.functions.NewByteArray(env, 12)
+    env.functions.SetByteArrayRegion(env, iv, 0, 12, *bytes[0])
+    args[0] = ArgumentInteger(128); args[1] = ArgumentObject(iv)
+    parameters := NewObject(env, "javax/crypto/spec/GCMParameterSpec", "(I[B)V", args[:])
+    args[0] = ArgumentInteger(2); args[1] = ArgumentObject(key); args[2] = ArgumentObject(parameters)
+    if !VoidCall(env, cipher, "init", "(ILjava/security/Key;Ljava/security/spec/AlgorithmParameterSpec;)V", args[:]) { return false }
+    data := env.functions.NewByteArray(env, 48)
+    env.functions.SetByteArrayRegion(env, data, 0, 48, *bytes[12])
+    args[0] = ArgumentObject(data)
+    result := ObjectCall(env, cipher, "doFinal", "([B)[B", args[:])
+    if result == null || env.functions.ExceptionCheck(env) != cast(u8)0 { return false }
+    if env.functions.GetArrayLength(env, result) != 32 { return false }
+    env.functions.GetByteArrayRegion(env, result, 0, 32, *output[0])
+    return JniOk(env)
+}
+
 AndroidClipboardWrite :: (value: string) -> bool {
     session: AndroidJniSession
     if AndroidJniAttachCurrent(*session) == 0 { return false }
