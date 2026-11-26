@@ -1,8 +1,10 @@
 // Connects another device to the account. The connected device shows a
-// 12-character code; the new device enters it. They swap X25519 keys
-// through the Mesh server's link mailbox, and the connected device sends
-// the account and vault keys sealed with a key derived from the exchange
-// and the code. Without the code, the server cannot open or replace them.
+// 12-character code; the new device enters it. They run a hybrid X25519 +
+// ML-KEM-768 key exchange through the Mesh server's link mailbox, and the
+// connected device sends the account and vault keys sealed with a key derived
+// from both shared secrets, the exchanged keys and the code. Without the code,
+// the server cannot open or replace them; older X25519-only devices stay
+// compatible as a v1 fallback.
 #import "std/byte_text_linux"
 #import "std/text_buffer"
 #import "std/c_string"
@@ -10,6 +12,7 @@
 #import "std/net_http"
 #import "kryon/http_transfer"
 #import "mesh_client/keys"
+Oqs :: #import "oqs/Oqs";
 #import "platform"
 #import "sync_keys"
 #import "account"
@@ -23,6 +26,11 @@ LINK_POLL_SECONDS :: 2.0
 LINK_DATA_LIMIT :: 16384
 // version, vault key, ML-DSA-44 public and private keys, then the server.
 LINK_PAYLOAD_LIMIT :: 4200
+LINK_KEM_PUBLIC :: 1184
+LINK_KEM_SECRET :: 2400
+LINK_KEM_CIPHERTEXT :: 1088
+LINK_HYBRID_BUNDLE :: 1216
+LINK_HYBRID_PREFIX :: "v2:"
 
 LinkPhase :: enum {
     LinkIdle :: 0
@@ -40,6 +48,8 @@ link_code: [16]u8;
 link_id: [33]u8;
 link_secret: [32]u8;
 link_public: [32]u8;
+link_kem_secret: [LINK_KEM_SECRET]u8;
+link_kem_public: [LINK_KEM_PUBLIC]u8;
 link_expires: float64;
 link_next: float64;
 link_transfer: HttpTransfer;
@@ -47,6 +57,17 @@ link_waiting: bool;
 link_body: [17408]u8;
 link_output: [17408]u8;
 link_status: [96]u8;
+// Static scratch buffers keep large link payloads off Android's 16 KiB stack limit.
+link_hybrid_kdf: [2560]u8;
+link_hybrid_bundle: [LINK_HYBRID_BUNDLE]u8;
+link_hybrid_ct: [LINK_KEM_CIPHERTEXT]u8;
+link_hybrid_request: [2500]u8;
+link_hybrid_payload: [4201]u8;
+link_hybrid_sealed: [4264]u8;
+link_hybrid_data: [16385]u8;
+link_hybrid_sealed_hex: [16385]u8;
+link_hybrid_ct_hex: [2177]u8;
+link_hybrid_pub_hex: [65]u8;
 
 LinkPhaseNow :: () -> LinkPhase {
     return link_phase
@@ -83,7 +104,13 @@ LinkReset :: () {
     }
     link_waiting = false
     Wipe(link_secret[:])
+    Wipe(link_kem_secret[:])
     Wipe(link_code[:])
+    Wipe(link_hybrid_kdf[:])
+    Wipe(link_hybrid_payload[:])
+    Wipe(link_hybrid_sealed[:])
+    Wipe(link_hybrid_data[:])
+    Wipe(link_hybrid_sealed_hex[:])
     link_step = 0
 }
 
@@ -109,9 +136,10 @@ SetLinkId :: () {
     unused HexOf(digest[:], link_id[:])
 }
 
-NewKeys :: () {
+NewKeys :: () -> bool {
     RandomFill(link_secret[:])
-    unused X25519Public(link_secret[:], link_public[:])
+    return X25519Public(link_secret[:], link_public[:]) &&
+    Oqs.MlKem768KeyPair(link_kem_public[:], link_kem_secret[:])
 }
 
 AddBytes :: (message: []u8, used: s64, bytes: []u8) -> s64 {
@@ -134,7 +162,7 @@ AddText :: (message: []u8, used: s64, text: string) -> s64 {
     return used
 }
 
-// Both devices derive the same key from the exchange and the code.
+// Legacy v1 key derivation (X25519 + code) for compatibility with older devices.
 LinkKey :: (their_public: []u8, shower_public: []u8, joiner_public: []u8, key: []u8) -> bool {
     shared: [32]u8
     if !X25519Shared(link_secret[:], their_public, shared[:]) {
@@ -150,6 +178,30 @@ LinkKey :: (their_public: []u8, shower_public: []u8, joiner_public: []u8, key: [
     Wipe(shared[:])
     Wipe(message[:])
     return true
+}
+
+// Hybrid v2 key derivation: binds both X25519 and ML-KEM-768 shared secrets,
+// both devices' public keys, the KEM ciphertext, and the 12-character code.
+LinkHybridKey :: (their_public: []u8, quantum: []u8, shower_public: []u8, joiner_public: []u8,
+    joiner_kem_public: []u8, kem_ct: []u8, key: []u8) -> bool {
+    classical: [32]u8
+    defer {
+        Wipe(classical[:])
+        Wipe(link_hybrid_kdf[:])
+    }
+    if quantum.count != 32 || joiner_kem_public.count != LINK_KEM_PUBLIC || kem_ct.count != LINK_KEM_CIPHERTEXT ||
+    !X25519Shared(link_secret[:], their_public, classical[:]) {
+        return false
+    }
+    used := AddText(link_hybrid_kdf[:], 0, "werkzeug-link-key-2\n")
+    used = AddBytes(link_hybrid_kdf[:], used, classical[:])
+    used = AddBytes(link_hybrid_kdf[:], used, quantum)
+    used = AddBytes(link_hybrid_kdf[:], used, shower_public)
+    used = AddBytes(link_hybrid_kdf[:], used, joiner_public)
+    used = AddBytes(link_hybrid_kdf[:], used, joiner_kem_public)
+    used = AddBytes(link_hybrid_kdf[:], used, kem_ct)
+    used = AddText(link_hybrid_kdf[:], used, TextUntilNul(link_code[:]))
+    return Blake2b(TextView(link_hybrid_kdf[0:used]), key)
 }
 
 PutJson :: (parts: []string) -> string {
@@ -208,7 +260,10 @@ LinkShow :: () {
     link_code[LINK_CODE_SIZE] = cast(u8)0
     Wipe(random[:])
     SetLinkId()
-    NewKeys()
+    if !NewKeys() {
+        LinkFail("Could not prepare the connection")
+        return
+    }
     link_phase = LinkPhase.LinkShowing
     link_step = 2
     link_expires = WallClock() + LINK_SECONDS
@@ -250,7 +305,8 @@ NormalizeCode :: (typed: string) -> bool {
     return used == LINK_CODE_SIZE
 }
 
-// On the new device: sends its key to the device that shows the code.
+// On the new device: sends its hybrid X25519 + ML-KEM-768 keys to the device
+// that shows the code.
 LinkJoin :: (typed: string) {
     if AccountReady() {
         return
@@ -261,102 +317,183 @@ LinkJoin :: (typed: string) {
         return
     }
     SetLinkId()
-    NewKeys()
-    hex: [65]u8
+    if !NewKeys() {
+        LinkFail("Could not prepare the connection")
+        return
+    }
+    for index: 0..31 {
+        link_hybrid_bundle[index] = link_public[index]
+    }
+    for index: 0..LINK_KEM_PUBLIC - 1 {
+        link_hybrid_bundle[32 + index] = link_kem_public[index]
+    }
     link_phase = LinkPhase.LinkJoining
     link_step = 1
     link_expires = WallClock() + LINK_SECONDS
     unused CopyCString("Connecting", link_status[:])
-    if !PutSlot("request", HexOf(link_public[:], hex[:])) {
+    if !PutSlot("request", HexOf(link_hybrid_bundle[:], link_hybrid_request[:])) {
         LinkFail("Could not reach the server")
     }
 }
 
-// The account the new device receives, sealed for it.
-SendAccount :: (joiner_public: []u8) -> bool {
-    key: [32]u8
-    if !LinkKey(joiner_public, link_public[:], joiner_public, key[:]) {
-        return false
-    }
-    payload: [LINK_PAYLOAD_LIMIT]u8
+BuildAccountPayload :: () -> s64 {
     public_key: [AccountPublicKeyBytes]u8
     private_key: [AccountPrivateKeyBytes]u8
-    payload[0] = cast(u8)1
+    defer { Wipe(private_key[:]) }
+    link_hybrid_payload[0] = cast(u8)1
     used: s64 = 1
     vault := AccountVault()
     for index: 0..31 {
-        payload[used] = vault[index]
+        link_hybrid_payload[used] = vault[index]
         used += 1
     }
     ok := BytesOfHex(TextUntilNul(account.keys.public_key_hex[:]), public_key[:]) == AccountPublicKeyBytes &&
     BytesOfHex(TextUntilNul(account.keys.private_key_hex[:]), private_key[:]) == AccountPrivateKeyBytes
     server := AccountServer()
-    if ok && used + AccountPublicKeyBytes + AccountPrivateKeyBytes + server.count <= LINK_PAYLOAD_LIMIT {
-        for index: 0..AccountPublicKeyBytes - 1 {
-            payload[used] = public_key[index]
-            used += 1
-        }
-        for index: 0..AccountPrivateKeyBytes - 1 {
-            payload[used] = private_key[index]
-            used += 1
-        }
-        for index: 0..server.count - 1 {
-            payload[used] = server[index]
-            used += 1
-        }
-    } else {
-        ok = false
+    if !ok || used + AccountPublicKeyBytes + AccountPrivateKeyBytes + server.count > LINK_PAYLOAD_LIMIT {
+        return -1
     }
-    sealed: [LINK_PAYLOAD_LIMIT + 64]u8
-    size := ifx ok then Seal(key[:], TextUntilNul(link_id[:]), TextView(payload[0:used]), sealed[:]) else -1
-    Wipe(payload[:])
-    Wipe(private_key[:])
-    Wipe(key[:])
+    for index: 0..AccountPublicKeyBytes - 1 {
+        link_hybrid_payload[used] = public_key[index]
+        used += 1
+    }
+    for index: 0..AccountPrivateKeyBytes - 1 {
+        link_hybrid_payload[used] = private_key[index]
+        used += 1
+    }
+    for index: 0..server.count - 1 {
+        link_hybrid_payload[used] = server[index]
+        used += 1
+    }
+    return used
+}
+
+// Seals the account for a hybrid X25519 + ML-KEM-768 joiner.
+SendAccountHybrid :: (joiner_public: []u8, joiner_kem_public: []u8) -> bool {
+    quantum: [32]u8
+    key: [32]u8
+    defer {
+        Wipe(quantum[:])
+        Wipe(key[:])
+        Wipe(link_hybrid_payload[:])
+        Wipe(link_hybrid_sealed[:])
+        Wipe(link_hybrid_sealed_hex[:])
+    }
+    if !Oqs.MlKem768Encapsulate(link_hybrid_ct[:], quantum[:], joiner_kem_public) ||
+    !LinkHybridKey(joiner_public, quantum[:], link_public[:], joiner_public, joiner_kem_public,
+        link_hybrid_ct[:], key[:]) {
+        return false
+    }
+    used := BuildAccountPayload()
+    size := ifx used > 0 then Seal(key[:], TextUntilNul(link_id[:]), TextView(link_hybrid_payload[0:used]),
+        link_hybrid_sealed[:]) else -1
     if size < 0 {
         return false
     }
-    data: [LINK_DATA_LIMIT]u8
-    public_hex: [65]u8
-    sealed_hex: [LINK_DATA_LIMIT]u8
-    parts: [2]string = .[HexOf(link_public[:], public_hex[:]), HexOf(sealed[0:size], sealed_hex[:])]
-    data_used := Append(data[:], 0, parts[:])
-    Wipe(sealed[:])
-    return data_used > 0 && PutSlot("response", TextView(data[0:data_used]))
+    data_used: s64 = -1
+    {
+        parts: [4]string = .[LINK_HYBRID_PREFIX, HexOf(link_public[:], link_hybrid_pub_hex[:]),
+        HexOf(link_hybrid_ct[:], link_hybrid_ct_hex[:]),
+        HexOf(link_hybrid_sealed[0:size], link_hybrid_sealed_hex[:])]
+        data_used = Append(link_hybrid_data[:], 0, parts[:])
+    }
+    if data_used <= 0 {
+        return false
+    }
+    return PutSlot("response", TextView(link_hybrid_data[0:data_used]))
 }
 
-// The sealed account from the connected device, opened and joined.
+// Legacy v1 account seal for an X25519-only joiner.
+SendAccount :: (joiner_public: []u8) -> bool {
+    key: [32]u8
+    defer {
+        Wipe(key[:])
+        Wipe(link_hybrid_payload[:])
+        Wipe(link_hybrid_sealed[:])
+        Wipe(link_hybrid_sealed_hex[:])
+    }
+    if !LinkKey(joiner_public, link_public[:], joiner_public, key[:]) {
+        return false
+    }
+    used := BuildAccountPayload()
+    size := ifx used > 0 then Seal(key[:], TextUntilNul(link_id[:]), TextView(link_hybrid_payload[0:used]),
+        link_hybrid_sealed[:]) else -1
+    if size < 0 {
+        return false
+    }
+    data_used: s64 = -1
+    {
+        parts: [2]string = .[HexOf(link_public[:], link_hybrid_pub_hex[:]),
+        HexOf(link_hybrid_sealed[0:size], link_hybrid_sealed_hex[:])]
+        data_used = Append(link_hybrid_data[:], 0, parts[:])
+    }
+    if data_used <= 0 {
+        return false
+    }
+    return PutSlot("response", TextView(link_hybrid_data[0:data_used]))
+}
+
+JoinOpenedPayload :: (count: s64) -> bool {
+    minimum := 1 + 32 + AccountPublicKeyBytes + AccountPrivateKeyBytes
+    if count <= minimum || link_hybrid_payload[0] != cast(u8)1 {
+        return false
+    }
+    public_hex: [ACCOUNT_PUBLIC_KEY_HEX_SIZE]u8
+    private_hex: [ACCOUNT_PRIVATE_KEY_HEX_SIZE]u8
+    defer { Wipe(private_hex[:]) }
+    at: s64 = 33
+    public_text := HexOf(link_hybrid_payload[at:at + AccountPublicKeyBytes], public_hex[:])
+    at += AccountPublicKeyBytes
+    private_text := HexOf(link_hybrid_payload[at:at + AccountPrivateKeyBytes], private_hex[:])
+    at += AccountPrivateKeyBytes
+    return JoinAccount(TextView(link_hybrid_payload[at:count]), public_text, private_text,
+        link_hybrid_payload[1:33])
+}
+
+// The sealed account from the connected device, opened and joined (hybrid v2
+// or legacy v1).
 ReceiveAccount :: (data: string) -> bool {
+    key: [32]u8
+    quantum: [32]u8
+    defer {
+        Wipe(key[:])
+        Wipe(quantum[:])
+        Wipe(link_hybrid_payload[:])
+        Wipe(link_hybrid_sealed[:])
+    }
+    shower_public: [32]u8
+    if data.count >= 3 && data[0:3] == LINK_HYBRID_PREFIX {
+        header := 3 + 64 + LINK_KEM_CIPHERTEXT * 2
+        if data.count < header + (NONCE_SIZE + MAC_SIZE) * 2 {
+            return false
+        }
+        if BytesOfHex(data[3:67], shower_public[:]) != 32 ||
+        BytesOfHex(data[67:header], link_hybrid_ct[:]) != LINK_KEM_CIPHERTEXT {
+            return false
+        }
+        if !Oqs.MlKem768Decapsulate(quantum[:], link_hybrid_ct[:], link_kem_secret[:]) ||
+        !LinkHybridKey(shower_public[:], quantum[:], shower_public[:], link_public[:],
+            link_kem_public[:], link_hybrid_ct[:], key[:]) {
+            return false
+        }
+        size := BytesOfHex(data[header:data.count], link_hybrid_sealed[:])
+        count := ifx size < 0 then -1 else Open(key[:], TextUntilNul(link_id[:]),
+            link_hybrid_sealed[0:size], link_hybrid_payload[:])
+        return JoinOpenedPayload(count)
+    }
     if data.count < 64 + (NONCE_SIZE + MAC_SIZE) * 2 {
         return false
     }
-    shower_public: [32]u8
     if BytesOfHex(data[0:64], shower_public[:]) != 32 {
         return false
     }
-    key: [32]u8
     if !LinkKey(shower_public[:], shower_public[:], link_public[:], key[:]) {
         return false
     }
-    sealed: [LINK_PAYLOAD_LIMIT + 64]u8
-    size := BytesOfHex(data[64:data.count], sealed[:])
-    payload: [LINK_PAYLOAD_LIMIT + 1]u8
-    count := ifx size < 0 then -1 else Open(key[:], TextUntilNul(link_id[:]), sealed[0:size], payload[:])
-    Wipe(key[:])
-    joined := false
-    minimum := 1 + 32 + AccountPublicKeyBytes + AccountPrivateKeyBytes
-    if count > minimum && payload[0] == cast(u8)1 {
-        public_hex: [ACCOUNT_PUBLIC_KEY_HEX_SIZE]u8
-        private_hex: [ACCOUNT_PRIVATE_KEY_HEX_SIZE]u8
-        at: s64 = 33
-        public_text := HexOf(payload[at:at + AccountPublicKeyBytes], public_hex[:])
-        at += AccountPublicKeyBytes
-        private_text := HexOf(payload[at:at + AccountPrivateKeyBytes], private_hex[:])
-        at += AccountPrivateKeyBytes
-        joined = JoinAccount(TextView(payload[at:count]), public_text, private_text, payload[1:33])
-        Wipe(private_hex[:])
-    }
-    Wipe(payload[:])
-    return joined
+    size := BytesOfHex(data[64:data.count], link_hybrid_sealed[:])
+    count := ifx size < 0 then -1 else Open(key[:], TextUntilNul(link_id[:]),
+        link_hybrid_sealed[0:size], link_hybrid_payload[:])
+    return JoinOpenedPayload(count)
 }
 
 LinkData :: (output: []u8) -> string {
@@ -414,26 +551,37 @@ LinkFrame :: () {
         return
     }
     if link_step == 2 && link_phase == LinkPhase.LinkShowing {
-        data: [96]u8
-        joiner_public: [32]u8
-        if BytesOfHex(LinkData(data[:]), joiner_public[:]) != 32 {
-            LinkFail("The other device sent a damaged key")
+        raw := LinkData(link_hybrid_request[:])
+        count := BytesOfHex(raw, link_hybrid_bundle[:])
+        if count == LINK_HYBRID_BUNDLE {
+            link_step = 3
+            if !SendAccountHybrid(link_hybrid_bundle[0:32], link_hybrid_bundle[32:LINK_HYBRID_BUNDLE]) {
+                LinkFail("Could not send the account")
+            }
             return
         }
-        link_step = 3
-        if !SendAccount(joiner_public[:]) {
-            LinkFail("Could not send the account")
+        if count == 32 {
+            link_step = 3
+            if !SendAccount(link_hybrid_bundle[0:32]) {
+                LinkFail("Could not send the account")
+            }
+            return
         }
+        LinkFail("The other device sent a damaged key")
         return
     }
     if link_step == 2 {
-        data: [LINK_DATA_LIMIT + 1]u8
-        if !ReceiveAccount(LinkData(data[:])) {
-            Wipe(data[:])
+        received := false
+        {
+            received = ReceiveAccount(LinkData(link_hybrid_data[:]))
+        }
+        Wipe(link_hybrid_data[:])
+        if !received {
             LinkFail("Could not connect. Check the code and try again.")
             return
         }
-        Wipe(data[:])
+        Wipe(link_secret[:])
+        Wipe(link_kem_secret[:])
         unused CopyCString("Connected", link_status[:])
         link_step = 4
         if !CloseLink() {
@@ -445,6 +593,8 @@ LinkFrame :: () {
     if link_step == 3 {
         // The new device opens the account; the mailbox expires by itself.
         Wipe(link_secret[:])
+        Wipe(link_kem_secret[:])
+        Wipe(link_hybrid_data[:])
         unused CopyCString("Connected the other device", link_status[:])
         link_phase = LinkPhase.LinkDone
         link_step = 0
