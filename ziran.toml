@@ -54,7 +54,7 @@ ref = "4e6b403d5daad43e1f1c09a36e2a69baacb68982"
 
 [dependencies.auth]
 git = "https://git.waozi.xyz/waozi/auth.git"
-ref = "caf625df3c8720881dfe8818cff35180746bff56"
+ref = "2d0918765e1fbe536fa219d7a6701b540acc2695"
 
 [dependencies.crypto]
 git = "https://github.com/ziranlang/crypto.git"

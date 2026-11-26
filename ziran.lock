@@ -28,6 +28,14 @@
       "url": "https://github.com/ziranlang/qrcode.git"
     },
     {
+      "commit": "9cc6872f75447c3a24c16764f9829d0f58751cb0",
+      "dependencies": {},
+      "id": "p1007dc6cf1299f68",
+      "name": "mingcute",
+      "ref": "9cc6872f75447c3a24c16764f9829d0f58751cb0",
+      "url": "https://git.waozi.xyz/kryonlabs/mingcute.git"
+    },
+    {
       "commit": "829a65d769d935c4852f8159e964312c0957260a",
       "dependencies": {},
       "id": "p16cd0434af3dff7b",
@@ -82,6 +90,15 @@
       "url": "https://github.com/LoupVaillant/Monocypher.git"
     },
     {
+      "commit": "2d0918765e1fbe536fa219d7a6701b540acc2695",
+      "dependencies": {"crypto": "p5a3dad3b49e1d33d", "kryon": "pa684ad0415354377", "mingcute": "p1007dc6cf1299f68"},
+      "dependency_refs": {"crypto": "944826f70779a6b6cd53f6b06a75b36f4d8a2558", "kryon": "3f72441949d4e16094834fa9220e5d7fa77a0ac0", "mingcute": "9cc6872f75447c3a24c16764f9829d0f58751cb0"},
+      "id": "p2d2f9e81ad61e4a0",
+      "name": "auth",
+      "ref": "2d0918765e1fbe536fa219d7a6701b540acc2695",
+      "url": "https://git.waozi.xyz/waozi/auth.git"
+    },
+    {
       "commit": "1844042d1ca751e62e61df7617dba19c98588339",
       "dependencies": {},
       "id": "p3b3c785a0e17e605",
@@ -134,6 +151,14 @@
       "name": "audio",
       "ref": "1b2f35b7b39df6fb9af7a52324b4b7cf18e98df2",
       "url": "https://github.com/ziranlang/audio.git"
+    },
+    {
+      "commit": "944826f70779a6b6cd53f6b06a75b36f4d8a2558",
+      "dependencies": {},
+      "id": "p5a3dad3b49e1d33d",
+      "name": "crypto",
+      "ref": "944826f70779a6b6cd53f6b06a75b36f4d8a2558",
+      "url": "https://git.waozi.xyz/ziranlang/crypto.git"
     },
     {
       "commit": "bd278217e2bac754d868b3d6502eac4257658d4b",
@@ -214,6 +239,15 @@
       "name": "workbook",
       "ref": "beda2d582965c391b21d5824cc0e5204f4318617",
       "url": "https://git.waozi.xyz/kryonlabs/workbook.git"
+    },
+    {
+      "commit": "3f72441949d4e16094834fa9220e5d7fa77a0ac0",
+      "dependencies": {"audio": "pb46a53117b2530ce", "avif": "p274c2dd6d03a7c0c", "image_codec": "p69c0e968ae5735d9", "libaom": "p74ab3cb6eb3b86fa", "libavif": "p57c0272208aae8db", "libwebp": "p3b3c785a0e17e605", "raylib": "pcc7aa76725f2fb2f", "sdl3": "p16cd0434af3dff7b", "webp": "p2af20e0c835b1c63"},
+      "dependency_refs": {"audio": "ce5837f80e8ce6cb8d2d9f77915095d764da3485", "avif": "f26a552247e2cd367fd33def6860d903cac6ab8a", "image_codec": "360553150917f352e49e1beb78917370792ccaef", "libaom": "b141d9c45db236335351c8a4b2a14b3ade27c937", "libavif": "1aadfad932c98c069a1204261b1856f81f3bc199", "libwebp": "1844042d1ca751e62e61df7617dba19c98588339", "raylib": "fafa2cea97d0cb379d832086ba45a989fa6f9c8e", "sdl3": "829a65d769d935c4852f8159e964312c0957260a", "webp": "ec6ed304767e10c125ab2820f3b01d6fd773e147"},
+      "id": "pa684ad0415354377",
+      "name": "kryon",
+      "ref": "3f72441949d4e16094834fa9220e5d7fa77a0ac0",
+      "url": "https://git.waozi.xyz/kryonlabs/kryon.git"
     },
     {
       "commit": "2611e727e226a2af22dfb7f10bf224bd2f1a3d30",
@@ -329,29 +363,11 @@
       "name": "DataViews",
       "ref": "e8abb23a4bbae6d92b62d477f816d0fa5ded5e1a",
       "url": "https://git.waozi.xyz/kryonlabs/data-views.git"
-    },
-    {
-      "commit": "3f72441949d4e16094834fa9220e5d7fa77a0ac0",
-      "dependencies": {"audio": "pb46a53117b2530ce", "avif": "p274c2dd6d03a7c0c", "image_codec": "p69c0e968ae5735d9", "libaom": "p74ab3cb6eb3b86fa", "libavif": "p57c0272208aae8db", "libwebp": "p3b3c785a0e17e605", "raylib": "pcc7aa76725f2fb2f", "sdl3": "p16cd0434af3dff7b", "webp": "p2af20e0c835b1c63"},
-      "dependency_refs": {"audio": "ce5837f80e8ce6cb8d2d9f77915095d764da3485", "avif": "f26a552247e2cd367fd33def6860d903cac6ab8a", "image_codec": "360553150917f352e49e1beb78917370792ccaef", "libaom": "b141d9c45db236335351c8a4b2a14b3ade27c937", "libavif": "1aadfad932c98c069a1204261b1856f81f3bc199", "libwebp": "1844042d1ca751e62e61df7617dba19c98588339", "raylib": "fafa2cea97d0cb379d832086ba45a989fa6f9c8e", "sdl3": "829a65d769d935c4852f8159e964312c0957260a", "webp": "ec6ed304767e10c125ab2820f3b01d6fd773e147"},
-      "id": "peb1e86e2b07f33bb",
-      "name": "kryon",
-      "ref": "3f72441949d4e16094834fa9220e5d7fa77a0ac0",
-      "url": "https://github.com/kryonlabs/kryon.git"
-    },
-    {
-      "commit": "caf625df3c8720881dfe8818cff35180746bff56",
-      "dependencies": {"crypto": "pc23fbf455e97614d", "kryon": "peb1e86e2b07f33bb", "mingcute": "pe1027b9d16704793"},
-      "dependency_refs": {"crypto": "master", "kryon": "3f72441949d4e16094834fa9220e5d7fa77a0ac0", "mingcute": "master"},
-      "id": "pf2b17dd4f2b2ae20",
-      "name": "auth",
-      "ref": "caf625df3c8720881dfe8818cff35180746bff56",
-      "url": "https://git.waozi.xyz/waozi/auth.git"
     }
   ],
   "root": {
-    "dependencies": {"apps": "p677c5da25ff2af14", "auth": "pf2b17dd4f2b2ae20", "crypto": "pc23fbf455e97614d", "entity": "p5149fddb93600647", "kryon": "p4f02cca35d4a652d", "liboqs": "pd3dd4e68102d4642", "mesh_client": "p26a11bcd81564528", "mingcute": "pe1027b9d16704793", "monocypher": "p2b9c94578696455d", "oqs": "p7098ac9cd92f7e5f", "taskmgr": "p286b3e2c35eee63b", "workbook": "pa48d4ff2fbdfa733"},
-    "dependency_refs": {"apps": "c18e70b434456823a5d332255d78b48064f12de3", "auth": "caf625df3c8720881dfe8818cff35180746bff56", "crypto": "master", "entity": "4e6b403d5daad43e1f1c09a36e2a69baacb68982", "kryon": "43e6ea3d76ded207e2be93ff82b2a609c3cfeb91", "liboqs": "main", "mesh_client": "d99d9e9802061f726773a0f89d15ec4ed3366957", "mingcute": "master", "monocypher": "master", "oqs": "master", "taskmgr": "7c23f286b27f031d2a446b015dc9b90ae87fa67d", "workbook": "beda2d582965c391b21d5824cc0e5204f4318617"},
+    "dependencies": {"apps": "p677c5da25ff2af14", "auth": "p2d2f9e81ad61e4a0", "crypto": "pc23fbf455e97614d", "entity": "p5149fddb93600647", "kryon": "p4f02cca35d4a652d", "liboqs": "pd3dd4e68102d4642", "mesh_client": "p26a11bcd81564528", "mingcute": "pe1027b9d16704793", "monocypher": "p2b9c94578696455d", "oqs": "p7098ac9cd92f7e5f", "taskmgr": "p286b3e2c35eee63b", "workbook": "pa48d4ff2fbdfa733"},
+    "dependency_refs": {"apps": "c18e70b434456823a5d332255d78b48064f12de3", "auth": "2d0918765e1fbe536fa219d7a6701b540acc2695", "crypto": "master", "entity": "4e6b403d5daad43e1f1c09a36e2a69baacb68982", "kryon": "43e6ea3d76ded207e2be93ff82b2a609c3cfeb91", "liboqs": "main", "mesh_client": "d99d9e9802061f726773a0f89d15ec4ed3366957", "mingcute": "master", "monocypher": "master", "oqs": "master", "taskmgr": "7c23f286b27f031d2a446b015dc9b90ae87fa67d", "workbook": "beda2d582965c391b21d5824cc0e5204f4318617"},
     "name": "Werkzeug"
   },
   "toolchain": {

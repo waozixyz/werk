@@ -195,8 +195,11 @@ TopBar :: (session: Session, viewport: Rectangle) {
     if screen == SCREEN_HOME {
         profile_width = 150.0
     }
-    Label(session, cast(u64)11, title, Rectangle.{left, bar.y + 16.0,
-            bar.width - left - profile_width - 24.0, 26.0}, 20)
+    // Auth draws its search field in the title area beside Back.
+    if screen != SCREEN_APP || AppId(open_app) != "auth" {
+        Label(session, cast(u64)11, title, Rectangle.{left, bar.y + 16.0,
+                bar.width - left - profile_width - 24.0, 26.0}, 20)
+    }
     if screen == SCREEN_HOME {
         username := ""
         #if !#defined(PLATFORM_WEB) {
@@ -767,6 +770,7 @@ WerkFrame :: (session: Session, viewport: Rectangle) -> s32 {
     } else if screen == SCREEN_PROFILE {
         ProfileScreen(session, content, input, key, modifiers)
     } else if screen == SCREEN_APP && open_app >= 0 {
+        if AppId(open_app) == "auth" { content = viewport }
         AppScreen(session, content, key, modifiers, input)
     }
     return 0
