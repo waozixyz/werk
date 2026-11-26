@@ -12,6 +12,7 @@ Button :: #import "kryon/button";
 #import "kryon/app_protocol"
 Model :: #import "gallery_model";
 Icon :: #import "mingcute/mingcute_regular_photo_album";
+Folder :: #import "mingcute/mingcute_regular_folder";
 Image :: #import "kryon/image";
 Showing :: #import "kryon/image_showing";
 Scroll :: #import "kryon/scroll";
@@ -78,6 +79,45 @@ Picture :: (index: s32, bounds: Rectangle, preview: bool = false) -> bool {
     if state == Image.ImageShowing.ImageShowingNone { Label(cast(u64)(7000 + index), "Loading image...", bounds) }
     Image.Draw(session, props)
     return true
+}
+
+AlbumCover :: (index: s32, bounds: Rectangle) {
+    count := Model.Index(Indexed("album-count:", index))
+    if count <= 0 {
+        unused Button.Draw(session, Button.Props.{.key = cast(u64)(KEY_BASE + 9000 + index), .bounds = bounds,
+                .icon_shape = Folder.Shape, .icon_only = true, .disabled = true,
+                .tone = ButtonTone.ButtonToneNeutral, .emphasis = ButtonEmphasis.ButtonEmphasisSoft})
+        return
+    }
+    if count > Model.ALBUM_PREVIEWS { count = cast(s32)Model.ALBUM_PREVIEWS }
+    gap: float32 = 4.0
+    half := (bounds.width - gap) / 2.0
+    half_height := (bounds.height - gap) / 2.0
+    for slot: cast(s32)0..count - 1 {
+        cell := bounds
+        if count == 2 {
+            cell.x += cast(float32)slot * (half + gap); cell.width = half
+        } else if count == 3 {
+            cell.width = half
+            if slot > 0 {
+                cell.x += half + gap; cell.y += cast(float32)(slot - 1) * (half_height + gap); cell.height = half_height
+            }
+        } else if count == 4 {
+            cell.x += cast(float32)(slot % 2) * (half + gap); cell.y += cast(float32)(slot / 2) * (half_height + gap)
+            cell.width = half; cell.height = half_height
+        }
+        path: [Model.PATH_CAPACITY]u8
+        unused CopyCString(Indexed("album-thumb:", index * cast(s32)Model.ALBUM_PREVIEWS + slot), path[:])
+        if path[0] != cast(u8)0 {
+            Image.Draw(session, Image.Props.{.key = cast(u64)(KEY_BASE + 10000 + index * 4 + slot), .bounds = cell,
+                    .asset_path = TextUntilNul(path[:]), .alt_text = TextUntilNul(listing.entries[index].name[:]),
+                    .fit = Image.ImageFit.ImageFitCover, .radius = 8.0, .smooth = true})
+        }
+    }
+    unused Button.Draw(session, Button.Props.{.key = cast(u64)(KEY_BASE + 14000 + index),
+            .bounds = Rectangle.{bounds.x + bounds.width - 30.0, bounds.y + bounds.height - 30.0, 28.0, 28.0},
+            .icon_shape = Folder.Shape, .icon_only = true, .disabled = true,
+            .tone = ButtonTone.ButtonToneNeutral, .emphasis = ButtonEmphasis.ButtonEmphasisSoft})
 }
 
 DrawViewer :: (area: Rectangle) {
@@ -163,7 +203,7 @@ DrawGrid :: (area: Rectangle) {
         if y + height >= viewport.y && y < viewport.y + viewport.height {
             entry := *listing.entries[index]
             if !entry.folder { unused Picture(cast(s32)index, Rectangle.{x + 4.0, y + 4.0, tile - 8.0, tile - 8.0}, true) }
-            else { Label(cast(u64)(4000 + index), "Folder", Rectangle.{x + 8.0, y + 12.0, tile - 16.0, tile - 12.0}) }
+            else { AlbumCover(cast(s32)index, Rectangle.{x + 4.0, y + 4.0, tile - 8.0, tile - 8.0}) }
             Label(cast(u64)(6000 + index), TextUntilNul(entry.name[:]), Rectangle.{x + 8.0, y + tile, tile - 16.0, 34.0})
             if Button.Draw(session, Button.Props.{.key = cast(u64)(KEY_BASE + 100 + index), .id = cast(s32)(KEY_BASE + 100 + index),
                     .bounds = Rectangle.{x, y, tile, height}, .label = TextUntilNul(entry.name[:]),

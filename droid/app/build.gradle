@@ -120,7 +120,7 @@ def prepareImages = tasks.register('prepareImages', Sync) {
     dependsOn makeApps
     from('../../assets/app/icon.png')
     from(kryonSource.map { "${it}/icons/pfp.webp" })
-    from('../../assets/tools') { include '*.webp'; into 'tools' }
+    from('../../assets/tools') { include '*.webp', '*.png'; into 'tools' }
     from('../../build/apps') { include '*.zx'; into 'apps' }
     into layout.buildDirectory.dir('generated/appAssets')
 }

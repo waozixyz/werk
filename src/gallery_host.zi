@@ -21,6 +21,14 @@ response: [PATH_LIMIT]u8;
 resolved: [Model.LIMIT][PATH_LIMIT]u8;
 previews: [Model.LIMIT][PATH_LIMIT]u8;
 asset_errors: [Model.LIMIT]s32;
+AlbumPreview :: struct {
+    loaded: bool
+    count: s32
+    entries: [Model.ALBUM_PREVIEWS]Model.Entry
+    paths: [Model.ALBUM_PREVIEWS][PATH_LIMIT]u8
+}
+albums: [Model.LIMIT]AlbumPreview;
+album_listing: Model.Listing;
 root_title: [256]u8;
 album_titles: [64][256]u8;
 configured: bool;
@@ -78,24 +86,18 @@ Breadcrumb :: () -> string {
     return TextUntilNul(response[:])
 }
 
-Refresh :: () {
-    state.count = 0; state.truncated = false
-    for index: 0..Model.LIMIT - 1 { resolved[index][0] = cast(u8)0; previews[index][0] = cast(u8)0; asset_errors[index] = 0 }
+ListFolder :: (path: string, listing: *Model.Listing, images_only: bool = false) -> bool {
+    listing.count = 0; listing.truncated = false
     #if #defined(ANDROID_BUILD) {
-        AndroidGallery.ResetCache(TextUntilNul(private_root[:]))
-    }
-    if location[0] == cast(u8)0 { status = "empty"; return }
-    #if #defined(ANDROID_BUILD) {
-        if !AndroidGallery.List(TextUntilNul(grant[:]), TextUntilNul(location[:]), *state) { state.count = 0; status = "error"; return }
+        return AndroidGallery.List(TextUntilNul(grant[:]), path, listing, images_only)
     } else #if !#defined(PLATFORM_WEB) {
-        path := TextUntilNul(location[:])
         // Recheck the canonical boundary on every enumeration, including a
         // replaced directory. Skip symlinks rather than following them.
         canonical_bytes: [4096]u8
         canonical := Canonical(path, canonical_bytes[:])
-        if canonical != path || !Model.Within(TextUntilNul(grant[:]), canonical) { status = "error"; return }
+        if canonical != path || !Model.Within(TextUntilNul(grant[:]), canonical) { return false }
         cursor := OpenDirectory(path)
-        if !cursor.valid { status = "error"; return }
+        if !cursor.valid { return false }
         defer { unused CloseDirectory(*cursor) }
         while true {
             entry := NextDirectoryEntry(*cursor)
@@ -106,13 +108,27 @@ Refresh :: () {
             full := PathJoin(child[:], path, name)
             info := Tree.PathStatus(full, false)
             folder := info.kind == .Directory
-            if folder || (info.kind == .File && Model.ImageName(name)) { unused Model.Add(*state, name, full, folder) }
+            if (folder && !images_only) || (info.kind == .File && Model.ImageName(name)) { unused Model.Add(listing, name, full, folder) }
         }
-        if cursor.failed { state.count = 0; status = "error"; return }
-    } else {
-        status = "unavailable"
-        return
+        return !cursor.failed
     }
+    return false
+}
+
+Refresh :: () {
+    state.count = 0; state.truncated = false
+    for index: 0..Model.LIMIT - 1 {
+        resolved[index][0] = cast(u8)0; previews[index][0] = cast(u8)0; asset_errors[index] = 0
+        albums[index].loaded = false; albums[index].count = 0
+    }
+    #if #defined(ANDROID_BUILD) {
+        AndroidGallery.ResetCache(TextUntilNul(private_root[:]))
+    }
+    if location[0] == cast(u8)0 { status = "empty"; return }
+    #if #defined(PLATFORM_WEB) {
+        status = "unavailable"; return
+    }
+    if !ListFolder(TextUntilNul(location[:]), *state) { state.count = 0; status = "error"; return }
     status = ifx state.truncated then "limited" else "ready"
 }
 
@@ -240,8 +256,51 @@ GalleryAssetAllowed :: (path: string) -> bool {
                 return Asset(cast(s32)index) == path
             }
         }
+        if state.entries[index].folder && albums[index].loaded {
+            for slot: 0..albums[index].count - 1 {
+                if TextUntilNul(albums[index].paths[slot][:]) == path && AlbumAsset(cast(s32)index, cast(s32)slot) == path { return true }
+            }
+        }
     }
     return false
+}
+
+// Enumerate a visible folder once per refresh, without changing navigation.
+// The cover retains only four supported photos in the same stable name order.
+LoadAlbum :: (index: s32) {
+    if index < 0 || index >= state.count || !state.entries[index].folder || albums[index].loaded { return }
+    album := *albums[index]
+    album.loaded = true; album.count = 0
+    if !ListFolder(TextUntilNul(state.entries[index].path[:]), *album_listing, true) { return }
+    for at: 0..album_listing.count - 1 {
+        entry := album_listing.entries[at]
+        #if !#defined(ANDROID_BUILD) && !#defined(PLATFORM_WEB) {
+            if ProbeImage(TextUntilNul(entry.path[:])) != 0 { continue }
+        }
+        album.entries[album.count] = entry
+        album.paths[album.count][0] = cast(u8)0
+        album.count += 1
+        if album.count == Model.ALBUM_PREVIEWS { break }
+    }
+}
+
+AlbumAsset :: (index: s32, slot: s32) -> string {
+    if index < 0 || index >= state.count || slot < 0 || slot >= Model.ALBUM_PREVIEWS { return "" }
+    LoadAlbum(index)
+    album := *albums[index]
+    if slot >= album.count { return "" }
+    path := TextUntilNul(album.entries[slot].path[:])
+    #if #defined(ANDROID_BUILD) {
+        value := AndroidGallery.Asset(TextUntilNul(private_root[:]), path, Model.LIMIT + index * cast(s32)Model.ALBUM_PREVIEWS + slot, TextUntilNul(album.entries[slot].name[:]))
+        if value == "" || ProbeImage(value) != 0 { album.paths[slot][0] = cast(u8)0; return "" }
+        unused CopyCString(AndroidImages.Prepare(value, true), album.paths[slot][:])
+    } else #if !#defined(PLATFORM_WEB) {
+        canonical_bytes: [4096]u8
+        if Canonical(path, canonical_bytes[:]) != path || !Model.Within(TextUntilNul(grant[:]), path) ||
+        Tree.PathStatus(path, false).kind != .File || ProbeImage(path) != 0 { album.paths[slot][0] = cast(u8)0; return "" }
+        unused CopyCString(path, album.paths[slot][:])
+    }
+    return TextUntilNul(album.paths[slot][:])
 }
 
 Asset :: (index: s32, preview: bool = false) -> string {
@@ -309,6 +368,17 @@ GalleryHostService :: (request: string) -> string {
     }
     if request == "count" { return FormatInteger(cast(s64)state.count, response[:]) }
     if request == "can-up" { return ifx depth > 0 then "yes" else "no" }
+    if request.count > 12 && request[:12] == "album-count:" {
+        index := Model.Index(request[12:])
+        if index < 0 || index >= state.count || !state.entries[index].folder { return "0" }
+        LoadAlbum(index)
+        return FormatInteger(cast(s64)albums[index].count, response[:])
+    }
+    if request.count > 12 && request[:12] == "album-thumb:" {
+        encoded := Model.Index(request[12:])
+        if encoded < 0 { return "" }
+        return AlbumAsset(encoded / cast(s32)Model.ALBUM_PREVIEWS, encoded % cast(s32)Model.ALBUM_PREVIEWS)
+    }
     if request.count > 12 && request[:12] == "asset-error:" {
         index := Model.Index(request[12:])
         if index < 0 || index >= state.count { return "" }

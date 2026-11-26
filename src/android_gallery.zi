@@ -174,7 +174,7 @@ Cell :: (env: *JniEnv, cursor: *void, column: s32, output: []u8) -> bool {
     return CopyJavaText(env, value, output) >= 0
 }
 
-List :: (grant: string, location: string, listing: *Model.Listing) -> bool {
+List :: (grant: string, location: string, listing: *Model.Listing, images_only: bool = false) -> bool {
     session: AndroidJniSession
     if AndroidJniAttachCurrent(*session) == 0 { return false }
     defer { AndroidJniDetachCurrent(*session) }
@@ -208,7 +208,7 @@ List :: (grant: string, location: string, listing: *Model.Listing) -> bool {
         if Cell(env, cursor, name_column, name[:]) && Cell(env, cursor, mime_column, mime[:]) && Cell(env, cursor, id_column, document[:]) {
             folder := TextUntilNul(mime[:]) == "vnd.android.document/directory"
             filename := TextUntilNul(name[:])
-            if filename != "" && filename[0] != #char "." && (folder || Model.ImageName(filename)) {
+            if filename != "" && filename[0] != #char "." && ((folder && !images_only) || (!folder && Model.ImageName(filename))) {
                 uri := DocumentUri(env, tree, TextObject(env, TextUntilNul(document[:])))
                 text := ObjectCall(env, uri, "toString", "()Ljava/lang/String;", empty[:])
                 if CopyJavaText(env, text, path[:]) > 0 { unused Model.Add(listing, filename, TextUntilNul(path[:]), folder) }
@@ -248,24 +248,38 @@ Title :: (grant: string, output: []u8) {
     unused Cell(env, cursor, Column(env, cursor, "_display_name"), output)
 }
 
-// Thirty-two private, on-demand cache slots, at most 64 MiB apiece. Neither
+// Private, on-demand LRU slots match the renderer's 96-image cache. Neither
 // originals nor grants are exposed to another app or to account sync.
-cache_uri: [32][1024]u8;
-cache_path: [32][1024]u8;
+CACHE_LIMIT :: 96
+cache_uri: [CACHE_LIMIT][1024]u8;
+cache_path: [CACHE_LIMIT][1024]u8;
+cache_owner: [CACHE_LIMIT]s32;
+cache_touched: [CACHE_LIMIT]s64;
+cache_clock: s64;
 cache_epoch: s64;
 asset_error: s32;
 Forget :: (index: s32) {
-    slot := index % 32
-    {
-        previous := TextUntilNul(cache_path[slot][:])
-        if previous != "" { Images.Forget(previous); unused RemoveFile(previous) }
+    for slot: 0..CACHE_LIMIT - 1 {
+        if cache_uri[slot][0] == cast(u8)0 || cache_owner[slot] != index { continue }
+        {
+            previous := TextUntilNul(cache_path[slot][:])
+            if previous != "" { Images.Forget(previous); unused RemoveFile(previous) }
+        }
+        cache_uri[slot][0] = cast(u8)0; cache_path[slot][0] = cast(u8)0
+        cache_touched[slot] = 0
     }
-    cache_uri[slot][0] = cast(u8)0; cache_path[slot][0] = cast(u8)0
 }
 Asset :: (root: string, uri_text: string, index: s32, filename: string) -> string {
     asset_error = Model.IMAGE_READ_ERROR
-    slot := index % 32
-    if TextUntilNul(cache_uri[slot][:]) == uri_text && PathExists(TextUntilNul(cache_path[slot][:])) { return TextUntilNul(cache_path[slot][:]) }
+    cache_clock += 1
+    slot: s64 = -1
+    for at: 0..CACHE_LIMIT - 1 {
+        if TextUntilNul(cache_uri[at][:]) == uri_text && PathExists(TextUntilNul(cache_path[at][:])) {
+            cache_touched[at] = cache_clock; asset_error = 0
+            return TextUntilNul(cache_path[at][:])
+        }
+        if slot < 0 || cache_touched[at] < cache_touched[slot] { slot = at }
+    }
     session: AndroidJniSession
     if AndroidJniAttachCurrent(*session) == 0 { return "" }
     defer { AndroidJniDetachCurrent(*session) }
@@ -304,6 +318,7 @@ Asset :: (root: string, uri_text: string, index: s32, filename: string) -> strin
     path := TextUntilNul(cache_path[slot][:])
     unused RemoveFile(path)
     cache_uri[slot][0] = cast(u8)0
+    cache_touched[slot] = 0
     file := OpenExclusivePrivate(path)
     if !file.valid { return "" }
     good := false
@@ -328,6 +343,7 @@ Asset :: (root: string, uri_text: string, index: s32, filename: string) -> strin
     good = true
     asset_error = 0
     unused CopyCString(uri_text, cache_uri[slot][:])
+    cache_owner[slot] = index; cache_touched[slot] = cache_clock
     return path
 }
 
@@ -349,11 +365,12 @@ ResetCache :: (root: string) {
         }
         unused CloseDirectory(*cursor)
     }
-    for slot: 0..31 {
+    for slot: 0..CACHE_LIMIT - 1 {
         {
             path := TextUntilNul(cache_path[slot][:])
             if path != "" { unused RemoveFile(path) }
         }
         cache_uri[slot][0] = cast(u8)0; cache_path[slot][0] = cast(u8)0
+        cache_touched[slot] = 0
     }
 }

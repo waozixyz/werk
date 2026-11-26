@@ -130,8 +130,8 @@ build/werk: build/generated/desktop/.complete build/ziran/libziran.a build/liboq
 build/pfp.webp: $(KRYON_DIR)/icons/pfp.webp
 	cp $< $@
 # Launcher artwork for the bundled tools, beside the host like pfp.webp.
-TOOL_ICONS := $(wildcard assets/tools/*.webp)
-build/tools/%.webp: assets/tools/%.webp
+TOOL_ICONS := $(wildcard assets/tools/*.webp assets/tools/*.png)
+build/tools/%: assets/tools/%
 	mkdir -p $(@D)
 	cp $< $@
 gui: build/werk build/pfp.webp $(TOOL_ICONS:assets/%=build/%) apps

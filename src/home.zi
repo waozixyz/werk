@@ -67,7 +67,7 @@ HomeState :: struct {
 }
 home: HomeState;
 
-// Each tool's launcher artwork ships beside the host as tools/<id>.webp. The
+// Each tool's launcher artwork ships beside the host in tools/. The
 // shared Apps screen names it by its portable asset path.
 home_artwork_files: [APP_LIMIT][PATH_LIMIT]u8;
 
@@ -78,7 +78,9 @@ HomeHasArtwork :: (id: string) -> bool {
 HomeArtwork :: (index: s32, output: []u8) -> string {
     if index < 0 || !HomeHasArtwork(AppId(index)) { return "" }
     bytes: Vec(u8)
-    BuilderPrint(*bytes, "assets/tools/%.webp", AppId(index))
+    id := AppId(index)
+    extension := ifx id == "calendar" || id == "taskmgr" then "png" else "webp"
+    BuilderPrint(*bytes, "assets/tools/%.%", id, extension)
     copied := CopyCString(TextView(VecSlice(bytes, 0, bytes.count)), output)
     VecFree(bytes)
     return ifx copied then TextUntilNul(output) else ""
