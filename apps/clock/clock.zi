@@ -1,3 +1,4 @@
+View :: #import "clock_view";
 Text :: #import "kryon/text";
 Button :: #import "kryon/button";
 // Clock: the local time and date, and a stopwatch that keeps running while
@@ -202,63 +203,11 @@ SaveStopwatch :: () {
     unused WriteStore("stopwatch.txt", TextView(buffer[0:used]))
 }
 
-Big :: (key: u64, text: string, area: Rectangle, y: float32, font: s32) {
-    Text.Draw(session, Text.Props.{.key = key, .bounds = Rectangle.{area.x + 16.0, y, area.width - 32.0, cast(float32)(font + 16)},
-            .text = text, .size = font, .align = TextAlign.TextAlignCenter})
-}
+Big :: (key: u64, text: string, area: Rectangle, y: float32, font: s32) { View.Big(key, text, area, y, font) }
 
-Action :: (id: s32, label: string, bounds: Rectangle, accent: bool) -> bool {
-    props := Button.Props.{.key = cast(u64)id, .id = id, .bounds = bounds, .label = label,
-        .tone = ButtonTone.ButtonToneNeutral, .emphasis = ButtonEmphasis.ButtonEmphasisSoft}
-    if accent {
-        props.tone = ButtonTone.ButtonToneAccent
-        props.emphasis = ButtonEmphasis.ButtonEmphasisFilled
-    }
-    return Button.Draw(session, props) != 0
-}
+Action :: (id: s32, label: string, bounds: Rectangle, accent: bool) -> bool { return View.Action(id, label, bounds, accent) }
 
-Draw :: () {
-    session = AppSession()
-    area := AppBounds()
-    width := area.width - 32.0
-    if width > 420.0 {
-        width = 420.0
-    }
-    left := area.x + (area.width - width) * 0.5
-    half := (width - 8.0) / 2.0
-    if Action(1, "Clock", Rectangle.{left, area.y + 16.0, half, 40.0}, view == VIEW_CLOCK) {
-        view = VIEW_CLOCK
-    }
-    if Action(2, "Stopwatch", Rectangle.{left + half + 8.0, area.y + 16.0, half, 40.0}, view == VIEW_STOPWATCH) {
-        view = VIEW_STOPWATCH
-    }
-    middle := area.y + area.height * 0.35
-    text: [64]u8
-    if view == VIEW_CLOCK {
-        Big(cast(u64)10, TimeText(text[:]), area, middle - 40.0, 56)
-        date: [96]u8
-        Big(cast(u64)11, DateText(date[:]), area, middle + 40.0, 18)
-        return
-    }
-    Big(cast(u64)20, StopwatchText(text[:]), area, middle - 40.0, 56)
-    buttons_y := middle + 56.0
-    if Action(21, ifx running then "Stop" else "Start", Rectangle.{left, buttons_y, half, 48.0}, true) {
-        now := AppNow()
-        if running {
-            elapsed += now - started_at
-        } else {
-            started_at = now
-        }
-        running = !running
-        SaveStopwatch()
-    }
-    if Action(22, "Reset", Rectangle.{left + half + 8.0, buttons_y, half, 48.0}, false) {
-        running = false
-        elapsed = 0.0
-        started_at = 0.0
-        SaveStopwatch()
-    }
-}
+Draw :: () { View.Draw() }
 
 #program_export "ClockMain"
 Main :: () -> s32 {
@@ -277,3 +226,7 @@ Main :: () -> s32 {
     Draw()
     return 0
 }
+
+Empty64u8 :: () -> [64]u8 { value: [64]u8; return value }
+
+Empty96u8 :: () -> [96]u8 { value: [96]u8; return value }

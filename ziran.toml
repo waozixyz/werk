@@ -6,7 +6,7 @@ module_roots = ["src", "apps/pass", "apps/calculator", "apps/clock", "apps/calen
 
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "bb0323cef6c7b144eeea5ad1670ccf7a3fbde253"
+ref = "23dece1339d51cf51730be438325605e6ec29c87"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
@@ -54,7 +54,7 @@ ref = "e786fea5ca9769ee88747f7dc3ca2cb75684fe90"
 
 [dependencies.auth]
 git = "https://git.waozi.xyz/waozi/auth.git"
-ref = "89d4e8edb787f2bd4c81d319835c41e0fd9cfddd"
+ref = "53d3eddef0c4edec62d78f741638193a8ebaa419"
 
 [dependencies.crypto]
 git = "https://git.waozi.xyz/ziranlang/crypto.git"
@@ -62,7 +62,7 @@ ref = "b650c1444b99a672d78b5c1a54f7026b345c1dfe"
 
 [dependencies.workbook]
 git = "https://git.waozi.xyz/kryonlabs/workbook.git"
-ref = "c822694957674b839f2d20dc44fd4111fe06b914"
+ref = "cf616da454fd956b54fad5ff5631c5bffe57799f"
 
 [dependencies.taskmgr]
 git = "https://git.waozi.xyz/kryonlabs/taskmgr.git"

@@ -45,7 +45,7 @@ werk_package(MONOCYPHER_DIR monocypher "")
 werk_package(WORKBOOK_DIR workbook "")
 werk_package(TASKMGR_DIR taskmgr "")
 file(GLOB_RECURSE SOURCE_INPUTS CONFIGURE_DEPENDS
-    "${REPO_ROOT}/src/*.zi" "${REPO_ROOT}/apps/gallery/*.zi" "${WORKBOOK_DIR}/src/*.zi" "${TASKMGR_DIR}/src/*.zi" "${KRYON_DIR}/src/*.zi" "${ZIRAN_ROOT}/std/*.zi")
+    "${REPO_ROOT}/src/*.zi" "${REPO_ROOT}/src/*.tsx" "${REPO_ROOT}/apps/gallery/*.zi" "${REPO_ROOT}/apps/gallery/*.tsx" "${WORKBOOK_DIR}/src/*.zi" "${WORKBOOK_DIR}/src/*.tsx" "${TASKMGR_DIR}/src/*.zi" "${KRYON_DIR}/src/*.zi" "${ZIRAN_ROOT}/std/*.zi")
 list(APPEND SOURCE_INPUTS "${REPO_ROOT}/ziran.toml" "${REPO_ROOT}/ziran.lock" "${REPO_ROOT}/scripts/runtime_cache.py")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${SOURCE_INPUTS})
 file(REMOVE_RECURSE "${GENERATED}")

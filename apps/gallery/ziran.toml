@@ -4,8 +4,8 @@ entry = "gallery.zi"
 module_roots = ["."]
 
 [toolchain]
-git = "https://github.com/ziranlang/ziran.git"
-ref = "e0367fa9c5731dcf9bb84ed7f3d294570d8c0bda"
+git = "https://git.waozi.xyz/ziranlang/ziran.git"
+ref = "23dece1339d51cf51730be438325605e6ec29c87"
 
 [dependencies.kryon]
 git = "https://github.com/kryonlabs/kryon.git"

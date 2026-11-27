@@ -98,14 +98,43 @@ opens the window on one tool, as Harmony's Auth entry does.
 ## Tools are separate apps
 
 Each tool is built into its own portable bundle, `build/apps/<tool>.zx`:
-Pass, Calculator and Clock from `apps/<tool>/`, Auth from its own Ziran
-package ([waozixyz/auth](https://github.com/waozixyz/auth)), and Workbook from
-[kryonlabs/workbook](https://github.com/kryonlabs/workbook). All five are
-preinstalled. A tool reaches the host only through Kryon's app context (its
-private files, clipboard, clock, key derivation and device-protected
-secret), and the host checks every call a bundle asks for before it runs.
-Tools never import each other; what two need, such as SHA-256 and PBKDF2,
-comes from a Ziran package (`crypto`).
+Pass, Calculator, Clock, Calendar and Gallery from `apps/<tool>/`, Auth from
+[waozi/auth](https://git.waozi.xyz/waozi/auth), and Workbook from
+[kryonlabs/workbook](https://git.waozi.xyz/kryonlabs/workbook). Task Manager and
+the shared launcher/profile bundles remain separate packages too. Each tool
+reaches the host through Kryon's app context, and `src/apps.zi` checks its
+capabilities before running it. Tools never import each other. Shared domain
+code, such as SHA-256 and PBKDF2, comes from packages such as `crypto`.
+
+## Native TSX screens
+
+The Ziran compiler checks `.tsx` and `.zi` together and emits the same native C,
+Wasm and portable `.zx` targets. TSX owns screen composition, widget props and
+event wiring; Ziran owns persistent state, actions, platform services and buffer
+storage. The TSX components use the existing native Kryon renderer on every
+target. Small typed bindings call the pinned Kryon widgets directly, preserving their
+existing input, drawing and hosted capability contracts.
+
+The `.zi` entry paths and program exports remain stable, except Auth's bundle
+entry is now `auth__auth_app:Main` in `src/auth_app.zi`; its public domain export
+remains `auth`. The host interface needs no new calls. Pass formats and
+`src/migrate.zi` are unchanged. Artwork, fingerprint atlases and Gallery image
+paths keep their original addresses.
+
+| Surface → TSX functions | Complexity | Existing verification |
+|---|---|---|
+| Pass Generate, Profiles, Settings → `apps/pass/pass_view.tsx`: `GenerateForm`, `ProfilesForm`, `SettingsForm`, `Field`, `Fingerprint`, `Draw` | hard | `make core-test pass-state-test lesspass-compat-test`; `scripts/werk_gui_test.py` |
+| Auth list/search, account cards, add/edit/import → Auth `src/auth_view.tsx`: `Draw`, `DrawRow` | hard | Auth `make test`; `scripts/auth_gui_test.py`, `scripts/werk_gui_test.py` |
+| Calculator basic/scientific keypad and display → `apps/calculator/calculator_view.tsx`: `CalculatorScreen`, `CalculatorKey`, `Tab` | routine | `make app-logic-test`; `scripts/werk_gui_test.py` |
+| Clock and persistent stopwatch → `apps/clock/clock_view.tsx`: `Draw`, `Big`, `Action` | routine | `scripts/werk_gui_test.py` |
+| Calendar month/week/agenda, search and event editor → `apps/calendar/calendar_view.tsx`: `DrawMonthView`, `DrawWeekView`, `DrawAgendaView`, `DrawEditor`, `DrawField` | hard | `apps/calendar/calendar_test.zi`; `scripts/calendar_taskmgr_gui_test.py` |
+| Gallery folders/albums, viewer, retry, zoom/pan → `apps/gallery/gallery_view.tsx`: `DrawGrid`, `DrawViewer`, `AlbumCover`, `Picture` | routine | `make gallery-test`; `scripts/gallery_gui_test.py` |
+| Workbook documents and menus → `src/app_view.tsx`: `DrawDocument`, `DrawHostedMenu`; cell editor → `src/editor_view.tsx`: `WorkbookEditor`; grid → `src/grid_view.tsx`: `DrawCellBackground`, `DrawCellLabel` | hard | Workbook local tests; `scripts/workbook_gui_test.py` |
+| Werk navigation, Home, tool container and Profile → `src/werk_view.tsx` | hard | `make gui-smoke gui-test`; `make web-smoke` |
+
+All secrets in verification are public fixtures. Clipboard, storage, derivation,
+clock, imports and images still round-trip through the original host calls;
+GUI tests use private Xvfb and browser tests use private headless Chromium.
 
 ## Build and test
 
@@ -204,10 +233,14 @@ print the generated password instead. Run `pass --help` for all flags.
 
 ```text
 apps/pass/          Pass: LessPass core, settings and profiles, screens, CLI
-auth (package)      Auth: TOTP, otpauth links, exports, accounts and screens (waozixyz/auth)
+auth (package)      Auth: TOTP, imports, accounts and TSX screens (waozi/auth)
 apps/calculator/    Calculator
 apps/clock/         Clock and stopwatch
-src/werk.zi     home screen, profile screen and the bar above a tool
+apps/calendar/      Calendar model and TSX month/week/agenda/editor views
+apps/gallery/       Gallery model and TSX album/viewer screens
+workbook (package)  Spreadsheet engine, document services and TSX views
+src/werk_view.tsx   navigation, Home container and Profile/account screens
+src/werk.zi         shell state, lifecycle, field buffers and actions
 src/apps.zi         loads, checks and runs the app bundles
 src/platform.zi     files, clock, clipboard and secrets per platform
 src/desktop.zi, src/android_main.zi, src/browser.zi   platform main loops

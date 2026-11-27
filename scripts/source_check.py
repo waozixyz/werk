@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reject handwritten application implementations outside Ziran."""
+"""Reject handwritten application implementations outside native Ziran/TSX."""
 from pathlib import Path
 import subprocess
 
@@ -34,4 +34,4 @@ assert controller and controller[1] == (root / "apps-controller.sha256").read_te
 permissions = set(re.findall(r'uses-permission android:name="([^"]+)"', manifest))
 assert permissions <= {"android.permission.USE_BIOMETRIC", "android.permission.USE_FINGERPRINT",
                        "android.permission.INTERNET"}, permissions
-print("All maintained Werkzeug application implementations are Ziran")
+print("All maintained Werkzeug application implementations use native Ziran/TSX")

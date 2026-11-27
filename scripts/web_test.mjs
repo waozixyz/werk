@@ -41,7 +41,7 @@ await new Promise(done => server.listen(0, '127.0.0.1', done));
 const base = `http://127.0.0.1:${server.address().port}/`;
 const environment = {...process.env};
 for (const key of ['DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS']) delete environment[key];
-environment.YUE_DESKTOP_RECOVERY = '0';
+environment.HARMONY_DESKTOP_RECOVERY = '0';
 const browser = spawn(process.env.WERK_WEB_BROWSER || 'chromium', ['--headless=new', '--no-sandbox',
   '--disable-gpu', '--disable-dev-shm-usage', '--no-first-run', '--remote-debugging-port=0',
   '--user-data-dir=' + profile, '--window-size=420,760', 'about:blank'],

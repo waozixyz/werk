@@ -36,7 +36,7 @@ DESKTOP_DIR ?= $(shell xdg-user-dir DESKTOP 2>/dev/null)
 # The tool bundles and Werkzeug's other files.
 LIB_DIR ?= $(HOME)/.local/lib/werk
 WEB_CC ?= $(if $(wildcard $(HOME)/emsdk/upstream/emscripten/emcc),$(HOME)/emsdk/upstream/emscripten/emcc,emcc)
-SOURCES := $(wildcard src/*.zi apps/*/*.zi)
+SOURCES := $(wildcard src/*.zi src/*.tsx apps/*/*.zi apps/*/*.tsx)
 LIBRARY_SOURCES = $(wildcard $(KRYON_DIR)/src/ui/*.zi $(KRYON_DIR)/src/ui/*/module.zi $(KRYON_DIR)/src/backend/*.zi $(KRYON_DIR)/src/backend/*/module.zi $(ZIRAN_ROOT)/std/*.zi)
 ZIRAN_RUNTIME_SOURCES = $(wildcard $(ZIRAN_ROOT)/cmd/zir/*.[ch] $(ZIRAN_ROOT)/include/*.h)
 ENTITY_SOURCES = $(wildcard $(ENTITY_DIR)/src/*.zi $(ENTITY_DIR)/assets/entity/*)
@@ -75,17 +75,17 @@ build/apps/apps.zx: $(APPS_UI_SOURCES) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCE
 		test "$$(sha256sum "$@.new" | cut -d " " -f 1)" = "$$(cat apps-controller.sha256)" && \
 		mv -f "$@.new" "$@"
 .SECONDEXPANSION:
-build/apps/%.zx: $$(wildcard apps/$$*/*.zi apps/$$*/assets/*) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile scripts/ziran.sh
+build/apps/%.zx: $$(wildcard apps/$$*/*.zi apps/$$*/*.tsx apps/$$*/assets/*) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile scripts/ziran.sh
 	mkdir -p $(@D)
 	$(ZIRAN) bundle $(PROJECT) --root . --define KRYON_HOSTED_UI --define WERK_APP \
 		$(if $(wildcard apps/$*/assets),--asset-dir assets=apps/$*/assets) --entry $*:Main -o $@ apps/$*/$*.zi
 
-build/apps/auth.zx: $(wildcard $(AUTH_DIR)/src/*.zi) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile scripts/ziran.sh
+build/apps/auth.zx: $(wildcard $(AUTH_DIR)/src/*.zi $(AUTH_DIR)/src/*.tsx) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile scripts/ziran.sh
 	mkdir -p $(@D)
 	$(ZIRAN) bundle $(PROJECT) --root $(AUTH_DIR) --define KRYON_HOSTED_UI --define WERK_APP \
-		--entry auth__auth:Main -o $@ $(AUTH_DIR)/src/auth.zi
+		--entry auth__auth_app:Main -o $@ $(AUTH_DIR)/src/auth_app.zi
 
-build/apps/workbook.zx: $(wildcard $(WORKBOOK_DIR)/src/*.zi) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile
+build/apps/workbook.zx: $(wildcard $(WORKBOOK_DIR)/src/*.zi $(WORKBOOK_DIR)/src/*.tsx) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile
 	mkdir -p $(@D)
 	$(ZIRAN) bundle $(PROJECT) --root $(WORKBOOK_DIR) \
 		--define KRYON_HOSTED_UI --entry workbook__app:Main -o $@ $(WORKBOOK_DIR)/src/app.zi
@@ -97,7 +97,7 @@ build/apps/taskmgr.zx: $(wildcard $(TASKMGR_DIR)/src/*.zi) $(LIBRARY_SOURCES) $(
 
 # These portable apps use their public package exports. Their UI sources may
 # advance independently; all bundles are emitted by this host's compiler.
-build/apps/gallery.zx: $(wildcard apps/gallery/*.zi) apps/gallery/ziran.toml apps/gallery/ziran.lock ziran.lock Makefile
+build/apps/gallery.zx: $(wildcard apps/gallery/*.zi apps/gallery/*.tsx) apps/gallery/ziran.toml apps/gallery/ziran.lock ziran.lock Makefile
 	mkdir -p $(@D)
 	$(ZIRAN) bundle $(PROJECT) --root . --define KRYON_HOSTED_UI --entry gallery:Main -o $@ apps/gallery/gallery.zi
 
@@ -114,7 +114,7 @@ build/ziran/.toolchain: runtime-cache-force scripts/runtime_cache.py
 build/ziran/libziran.a: ziran.lock $(ZIRAN_RUNTIME_SOURCES) build/ziran/.toolchain
 	env -u DISPLAY -u WAYLAND_DISPLAY -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES $(MAKE) -C $(ZIRAN_ROOT) BUILD_DIR=$(abspath build/ziran) $(abspath $@)
 
-build/generated/desktop/.complete: $(wildcard src/*.zi) $(wildcard $(WORKBOOK_DIR)/src/*.zi) $(wildcard $(TASKMGR_DIR)/src/*.zi) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ENTITY_SOURCES) ziran.toml ziran.lock
+build/generated/desktop/.complete: $(wildcard src/*.zi src/*.tsx) $(wildcard $(WORKBOOK_DIR)/src/*.zi $(WORKBOOK_DIR)/src/*.tsx) $(wildcard $(TASKMGR_DIR)/src/*.zi) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ENTITY_SOURCES) ziran.toml ziran.lock
 	rm -rf $(@D)
 	mkdir -p $(@D)
 	$(ZIRAN) build $(PROJECT) --define PLATFORM_DESKTOP --target=c --entry desktop:main -o $(@D) src/desktop.zi
@@ -129,7 +129,7 @@ build/werk: build/generated/desktop/.complete build/ziran/libziran.a build/liboq
 	mv -f $@.new $@
 # The ZX shell uses its own desktop player and the same released tool payloads.
 .PHONY: zx-shell zx-shell-test
-build/Werkzeug.zx: $(wildcard src/*.zi) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.toml ziran.lock Makefile
+build/Werkzeug.zx: $(wildcard src/*.zi src/*.tsx) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.toml ziran.lock Makefile
 	mkdir -p $(@D)
 	$(ZIRAN) bundle $(PROJECT) --define KRYON_HOSTED_UI --define WERK_HOSTED_SHELL \
 		--entry werk:WerkHostedMain -o $@.new src/werk.zi
@@ -138,7 +138,7 @@ build/generated/zx-config/werk_zx_identity.c: build/Werkzeug.zx
 	mkdir -p $(@D)
 	printf 'const char *werk_zx_shell_sha256(void) { return "%s"; }\n' "$$(sha256sum $< | cut -d ' ' -f 1)" > $@.new
 	mv -f $@.new $@
-build/generated/zx-player/.complete: $(wildcard src/*.zi) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) $(ENTITY_SOURCES) ziran.toml ziran.lock Makefile
+build/generated/zx-player/.complete: $(wildcard src/*.zi src/*.tsx) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) $(ENTITY_SOURCES) ziran.toml ziran.lock Makefile
 	rm -rf $(@D)
 	mkdir -p $(@D)
 	$(ZIRAN) build $(PROJECT) --target=c --define PLATFORM_DESKTOP --define WERK_ZX_PLAYER \
@@ -171,7 +171,7 @@ run: gui
 
 source-check:
 	python3 scripts/source_check.py
-	$(ZIRAN) fmt --check $(SOURCES) tests/*.zi
+	$(ZIRAN) fmt --check $(filter %.zi,$(SOURCES)) tests/*.zi
 core-test ziran-core-test:
 	sh scripts/ziran_core_test.sh "$(ZIRAN)"
 pass-state-test:
@@ -218,7 +218,7 @@ build/web-runtime/libziran.a: Makefile ziran.lock build/web-runtime/.toolchain
 	env -u DISPLAY -u WAYLAND_DISPLAY -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES $(MAKE) -C $(ZIRAN_ROOT) BOOTSTRAP=0 BUILD_DIR=$(abspath build/web-runtime) \
 		GEN_ZI2C=$(ZIRAN_ROOT)/build/bin/zi2c BOOTSTRAP_BIN=$(ZIRAN_ROOT)/build/bootstrap/bin/zi2c \
 		CC=$(WEB_CC) AR=$(WEB_AR) OBJCOPY=true CFLAGS=-O2 $(abspath $@)
-build/generated/browser/.complete: $(wildcard src/*.zi) $(wildcard $(WORKBOOK_DIR)/src/*.zi) $(wildcard $(TASKMGR_DIR)/src/*.zi) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) ziran.toml ziran.lock
+build/generated/browser/.complete: $(wildcard src/*.zi src/*.tsx) $(wildcard $(WORKBOOK_DIR)/src/*.zi $(WORKBOOK_DIR)/src/*.tsx) $(wildcard $(TASKMGR_DIR)/src/*.zi) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) ziran.toml ziran.lock
 	rm -rf $(@D)
 	mkdir -p $(@D)
 	$(ZIRAN) build $(PROJECT) --define PLATFORM_WEB --target-os web --target-cpu wasm32 --target=c -o $(@D) src/browser.zi

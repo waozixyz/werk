@@ -1,12 +1,5 @@
-Layout :: #import "kryon/layout";
-Toggle :: #import "kryon/toggle";
+View :: #import "werk_view";
 TextField :: #import "kryon/text_field";
-Scroll :: #import "kryon/scroll";
-Box :: #import "kryon/box";
-Text :: #import "kryon/text";
-Button :: #import "kryon/button";
-#import "kryon/text_align"
-#import "kryon/control_props"
 #import "kryon/tree"
 #import "kryon/session"
 #import "kryon/drawing_props"
@@ -44,12 +37,10 @@ Button :: #import "kryon/button";
         #import "android_fields"
     }
 }
-Back :: #import "mingcute/mingcute_regular_left";
 
 SCREEN_HOME :: 0
 SCREEN_APP :: 1
 SCREEN_PROFILE :: 2
-BAR_HEIGHT :: 56.0
 
 FieldState :: struct {
     cursor: s32
@@ -65,7 +56,6 @@ open_app: s32 = -1;
 // Mini mode, from a page's ?mini or the desktop's --mini, keeps only the
 // tools: Home is their tiles alone, and nothing leads to Profile.
 mini: bool;
-name_field: FieldState;
 code_field: FieldState;
 code_text: [32]u8;
 node_field: FieldState;
@@ -140,29 +130,6 @@ WerkKeyboard :: () -> bool {
     return keyboard_wanted
 }
 
-Label :: (session: Session, key: u64, text: string, bounds: Rectangle, font: s32) {
-    Text.Draw(session, Text.Props.{.key = key, .bounds = bounds, .text = text, .size = font,
-            .wrap = Text.Wrap.TextWrapEllipsis})
-}
-
-Action :: (session: Session, id: s32, label: string, bounds: Rectangle, selected: bool) -> bool {
-    props := Button.Props.{.key = cast(u64)id, .id = id, .bounds = bounds, .label = label,
-        .tone = ButtonTone.ButtonToneNeutral, .emphasis = ButtonEmphasis.ButtonEmphasisSoft}
-    if selected {
-        props.tone = ButtonTone.ButtonToneAccent
-        props.emphasis = ButtonEmphasis.ButtonEmphasisFilled
-    }
-    return Button.Draw(session, props) != 0
-}
-
-#if !#defined(WERK_HOSTED_SHELL) {
-    WerkProfileButton :: (session: Session, bounds: Rectangle, label: string) -> bool {
-        avatar := Button.Props.{.key = cast(u64)12, .id = 12, .label = label, .bounds = bounds,
-            .image = ProfileImage(Rectangle.{}), .tone = ButtonTone.ButtonToneNeutral,
-            .emphasis = ButtonEmphasis.ButtonEmphasisSoft}
-        return Button.Draw(session, avatar) != 0
-    }
-}
 
 OpenHome :: () {
     if screen == SCREEN_APP && !SaveApp(open_app) {
@@ -170,7 +137,6 @@ OpenHome :: () {
     }
     if screen == SCREEN_PROFILE {
         if !entity_account && !SaveApp(EntityAppIndex()) { return }
-        name_field.focused = false
         code_field.focused = false
         node_field.focused = false
         ForgetKeyFields()
@@ -183,80 +149,91 @@ OpenHome :: () {
     choosing_picture = false
 }
 
-TopBar :: (session: Session, viewport: Rectangle) {
-    bar := Rectangle.{viewport.x, viewport.y, viewport.width, BAR_HEIGHT}
-    title := "Werkzeug"
-    left := bar.x + 16.0
-    if screen != SCREEN_HOME {
-        back := Button.Props.{.key = cast(u64)10, .id = 10, .label = "Home",
-            .bounds = Rectangle.{bar.x + 8.0, bar.y + 8.0, 40.0, 40.0},
-            .icon_shape = Back.Shape, .icon_only = true,
-            .tone = ButtonTone.ButtonToneNeutral, .emphasis = ButtonEmphasis.ButtonEmphasisSoft}
-        if Button.Draw(session, back) != 0 {
-            if screen == SCREEN_PROFILE && !entity_account && EntityAppBack() { return }
-            if screen == SCREEN_PROFILE && entity_account {
-                entity_account = false
-                entity_reload = true
-                return
-            }
-            OpenHome()
-            return
-        }
-        left = bar.x + 56.0
-        title = ifx screen == SCREEN_APP then AppName(open_app) else "Profile"
-        if screen == SCREEN_PROFILE && entity_account { title = "Account" }
+GoBack :: () {
+    if screen == SCREEN_PROFILE && !entity_account && EntityAppBack() { return }
+    if screen == SCREEN_PROFILE && entity_account {
+        entity_account = false
+        entity_reload = true
+        return
     }
-    // The profile button shows the account's username beside its picture.
-    profile_width: float32 = 0.0
-    if screen == SCREEN_HOME {
-        profile_width = 150.0
-    }
-    // Auth draws its search field in the title area beside Back.
-    if screen != SCREEN_APP || AppId(open_app) != "auth" {
-        Label(session, cast(u64)11, title, Rectangle.{left, bar.y + 16.0,
-                bar.width - left - profile_width - 24.0, 26.0}, 20)
-    }
-    if screen == SCREEN_HOME {
-        username := ""
-        #if !#defined(PLATFORM_WEB) {
-            username = WerkAccountUsername()
-        }
-        bounds := Rectangle.{bar.x + bar.width - profile_width - 8.0, bar.y + 8.0, profile_width, 40.0}
-        label := ifx username == "" then "Profile" else username
-        if WerkProfileButton(session, bounds, label) {
-            #if #defined(PLATFORM_WEB) {
-                // Home already saved the tool that was closed. The shared
-                // library controller has no tool records to save here.
-                BrowserOpenProfile()
-                return
-            }
-            screen = SCREEN_PROFILE
-            entity_account = false
-            entity_reload = true
-        }
+    OpenHome()
+}
+
+OpenProfile :: () {
+    #if #defined(PLATFORM_WEB) {
+        // Home already saved the closed tool. The shared controller has no tool records.
+        BrowserOpenProfile()
+    } else {
+        screen = SCREEN_PROFILE
+        entity_account = false
+        entity_reload = true
     }
 }
 
-Home :: (session: Session, area: Rectangle, input: TextField.Input, key: s32, modifiers: s32) {
+ProfileButtonLabel :: () -> string {
+    #if !#defined(PLATFORM_WEB) {
+        username := WerkAccountUsername()
+        if username != "" { return username }
+    }
+    return "Profile"
+}
+
+#if !#defined(WERK_HOSTED_SHELL) {
+    // Also used by the native player to render the hosted shell's profile button.
+    WerkProfileButton :: (session: Session, bounds: Rectangle, label: string) -> bool {
+        return View.DrawProfileButton(session, bounds, label, ProfileImage(Rectangle.{}))
+    }
+}
+
+DrawAvatar :: (session: Session, bounds: Rectangle, label: string) -> bool {
+    return WerkProfileButton(session, bounds, label)
+}
+
+AuthOpen :: () -> bool { return screen == SCREEN_APP && AppId(open_app) == "auth" }
+
+RunHome :: (session: Session, area: Rectangle, input: TextField.Input, key: s32, modifiers: s32) -> bool {
+    opened: s32 = -1
     if mini {
-        opened := MiniHome(session, area)
-        if opened >= 0 {
-            open_app = opened
-            screen = SCREEN_APP
-        }
-        return
+        opened = MiniHome(session, area)
+    } else {
+        if !SharedHome(session, area, ProfileDark(), open_app, input, key, modifiers) { return false }
+        opened = SharedHomeOpened()
     }
-    if SharedHome(session, area, ProfileDark(), open_app, input, key, modifiers) {
-        opened := SharedHomeOpened()
-        if opened >= 0 {
-            open_app = opened
-            screen = SCREEN_APP
-        }
-        keyboard_wanted = SharedHomeKeyboard()
-        return
+    if opened >= 0 {
+        open_app = opened
+        screen = SCREEN_APP
     }
-    Label(session, cast(u64)20, "Apps are unavailable.",
-        Rectangle.{area.x + 16.0, area.y + 16.0, area.width - 32.0, 28.0}, 16)
+    if !mini { keyboard_wanted = SharedHomeKeyboard() }
+    return true
+}
+
+PrepareEntity :: () -> s32 {
+    index := EntityAppIndex()
+    if entity_reload {
+        ReloadApp(index)
+        entity_reload = false
+    }
+    return index
+}
+
+RunTool :: (index: s32, session: Session, area: Rectangle, input: TextField.Input, key: s32, modifiers: s32) -> bool {
+    return RunApp(index, AppView.{.session = session, .bounds = area, .dark = ProfileDark(),
+            .key = key, .modifiers = modifiers, .input = input})
+}
+
+UpdateToolKeyboard :: () { keyboard_wanted = AppWantsKeyboard() }
+
+HandleEntityReply :: (index: s32) {
+    if AppFrameReply(index) == "account" {
+        unused CopyCString(ProfileNode(), node_text[:])
+        entity_account = true
+        profile_scroll = 0
+        profile_content_height = 760
+    }
+}
+
+UpdateAccountKeyboard :: () {
+    keyboard_wanted = code_field.focused || account_key_field.focused || passphrase_field.focused
 }
 
 // Applies a text field's edit to a terminated buffer.
@@ -306,61 +283,11 @@ ApplyEdit :: (buffer: []u8, edit: TextField.Edit) {
     }
 }
 
-#if !#defined(WERK_HOSTED_SHELL) {
-    NameField :: (session: Session, bounds: Rectangle, input: TextField.Input) {
-        #if #defined(ANDROID_BUILD) {
-            if name_field.focused {
-                AndroidFieldRead(30, profile.name[:], *name_field.cursor, *name_field.anchor)
-            }
-        }
-        props := TextField.Props.{.key = cast(u64)30, .focus_id = 30, .bounds = bounds,
-            .label = "Name", .placeholder = "Your name", .value = ProfileName(),
-            .cursor = name_field.cursor, .anchor = name_field.anchor, .scroll_x = name_field.scroll_x,
-            .focused = name_field.focused, .max_bytes = 160, .max_codepoints = PROFILE_NAME_LIMIT}
-        if name_field.focused {
-            props.input = input
-        }
-        #if #defined(ANDROID_BUILD) {
-            // The input method edits the name through Android's EditText.
-            if name_field.focused {
-                props.input = TextField.Input.{}
-            }
-        }
-        result := TextField.Draw(session, props)
-        if result.focused {
-            focused_top = bounds.y
-            focused_bottom = bounds.y + bounds.height
-        }
-        ApplyEdit(profile.name[:], result.edit)
-        name_field.cursor = result.cursor
-        name_field.anchor = result.anchor
-        name_field.scroll_x = result.scroll_x
-        #if #defined(ANDROID_BUILD) {
-            if result.focused {
-                AndroidFieldSubmit(30, profile.name[:], name_field.cursor, name_field.anchor)
-            }
-        }
-        was_focused := name_field.focused
-        name_field.focused = result.focused && !result.escaped
-        if was_focused && (!name_field.focused || result.committed) {
-            name_field.focused = false
-            unused SaveProfile()
-        }
-    }
-}
-
-Heading :: (session: Session, key: u64, text: string, x: float32, y: float32, width: float32) {
-    Label(session, key, text, Rectangle.{x, y, width, 24.0}, 16)
-}
-
 // Scrolls the field drawn focused last frame just into view, once when it
 // gains focus and again whenever the visible height changes, as when the
 // keyboard opens; scrolling by hand while typing is left alone.
 RevealFocusedField :: (area: Rectangle) {
     field: s32 = 0
-    if name_field.focused {
-        field = 30
-    }
     if code_field.focused {
         field = 31
     }
@@ -388,138 +315,43 @@ RevealFocusedField :: (area: Rectangle) {
     profile_height = area.height
 }
 
-ProfileScreen :: (session: Session, area: Rectangle, input: TextField.Input, key: s32, modifiers: s32) {
-    if entity_account {
-        width := area.width - 32.0
-        scroll := Scroll.Draw(session, Scroll.Props.{.key = cast(u64)40,
-                .bounds = Rectangle.{area.x + 16.0, area.y, width, area.height},
-                .content_height = profile_content_height, .scroll_offset = profile_scroll})
-        profile_scroll = scroll.scroll_offset
-        if scroll.opened {
-            bottom := SyncSection(session, scroll.content.x, scroll.content.y + 16.0, scroll.content.width - 12.0, input)
-            height := cast(s32)(bottom - scroll.content.y + 16.0)
-            if height < 0 { height = 0 }
-            profile_content_height = height
-            unused End(session)
-        }
-        keyboard_wanted = code_field.focused || account_key_field.focused || passphrase_field.focused
-        return
-    }
-    index := EntityAppIndex()
-    if entity_reload { ReloadApp(index); entity_reload = false }
-    container := Layout.Group(session, Layout.Props.{.key = cast(u64)69, .bounds = area})
-    if !container.opened { return }
-    ran := index >= 0 && RunApp(index, AppView.{.session = session, .bounds = area,
-            .dark = ProfileDark(), .key = key, .modifiers = modifiers, .input = input})
-    unused End(session)
-    if !ran {
-        Label(session, cast(u64)40, "Entity could not be loaded", area, 16)
-        return
-    }
-    keyboard_wanted = AppWantsKeyboard()
-    if AppFrameReply(index) == "account" {
-        unused CopyCString(ProfileNode(), node_text[:])
-        entity_account = true
-        profile_scroll = 0
-        profile_content_height = 760
-    }
+AccountFieldProps :: (state: *FieldState, value: string, capacity: s32, input: TextField.Input) -> TextField.Props {
+    props := TextField.Props.{.value = value, .cursor = state.cursor, .anchor = state.anchor,
+        .scroll_x = state.scroll_x, .focused = state.focused, .max_bytes = capacity, .max_codepoints = capacity}
+    if state.focused { props.input = input }
+    return props
 }
 
-Note :: (session: Session, key: u64, text: string, x: float32, y: float32, width: float32) {
-    Text.Draw(session, Text.Props.{.key = key, .bounds = Rectangle.{x, y, width, 40.0}, .text = text, .size = 14,
-            .wrap = Text.Wrap.TextWrapAuto})
-}
-
-CodeText :: () -> string {
-    return TextUntilNul(code_text[:])
-}
-
-CodeField :: (session: Session, bounds: Rectangle, input: TextField.Input, buffer: []u8) {
-    edit: TextField.Edit
-    focused := false
-    finished := false
+CodeFieldProps :: (input: TextField.Input) -> TextField.Props {
     #if #defined(ANDROID_BUILD) {
         if code_field.focused {
-            AndroidFieldRead(31, buffer, *code_field.cursor, *code_field.anchor)
+            AndroidFieldRead(31, code_text[:], *code_field.cursor, *code_field.anchor)
         }
+        // Android edits the code through its platform text input.
+        input = TextField.Input.{}
     }
-    {
-        props := TextField.Props.{.key = cast(u64)31, .focus_id = 31, .bounds = bounds,
-            .label = "Code", .placeholder = "Code from your other device", .value = CodeText(),
-            .cursor = code_field.cursor, .anchor = code_field.anchor, .scroll_x = code_field.scroll_x,
-            .focused = code_field.focused, .max_bytes = 20, .max_codepoints = 20}
-        if code_field.focused {
-            props.input = input
-        }
-        #if #defined(ANDROID_BUILD) {
-            if code_field.focused {
-                props.input = TextField.Input.{}
-            }
-        }
-        result := TextField.Draw(session, props)
-        if result.focused {
-            focused_top = bounds.y
-            focused_bottom = bounds.y + bounds.height
-        }
-        code_field.cursor = result.cursor
-        code_field.anchor = result.anchor
-        code_field.scroll_x = result.scroll_x
-        focused = result.focused
-        finished = result.escaped || result.committed
-        edit = result.edit
-    }
-    ApplyEdit(buffer, edit)
-    #if #defined(ANDROID_BUILD) {
-        if focused {
-            AndroidFieldSubmit(31, buffer, code_field.cursor, code_field.anchor)
-        }
-    }
-    code_field.focused = focused && !finished
+    return AccountFieldProps(*code_field, TextUntilNul(code_text[:]), 20, input)
 }
 
-NodeField :: (session: Session, bounds: Rectangle, input: TextField.Input) {
-    edit: TextField.Edit
-    focused := false
-    finished := false
-    snapshot: [256]u8
-    #if #defined(ANDROID_BUILD) {
-        if node_field.focused {
-            AndroidFieldRead(32, node_text[:], *node_field.cursor, *node_field.anchor)
-        }
+UpdateFieldFocus :: (state: *FieldState, bounds: Rectangle, result: TextField.Result) {
+    if result.focused {
+        focused_top = bounds.y
+        focused_bottom = bounds.y + bounds.height
     }
-    {
-        snapshot = node_text
-        props := TextField.Props.{.key = cast(u64)32, .focus_id = 32, .bounds = bounds,
-            .label = "Node", .placeholder = "https://your-node.example", .value = TextUntilNul(snapshot[:]),
-            .cursor = node_field.cursor, .anchor = node_field.anchor, .scroll_x = node_field.scroll_x,
-            .focused = node_field.focused, .max_bytes = 255, .max_codepoints = 255}
-        if node_field.focused {
-            props.input = input
-        }
-        #if #defined(ANDROID_BUILD) {
-            if node_field.focused {
-                props.input = TextField.Input.{}
-            }
-        }
-        result := TextField.Draw(session, props)
+    state.cursor = result.cursor
+    state.anchor = result.anchor
+    state.scroll_x = result.scroll_x
+    state.focused = result.focused && !result.escaped && !result.committed
+}
+
+ApplyCodeField :: (bounds: Rectangle, result: TextField.Result) {
+    UpdateFieldFocus(*code_field, bounds, result)
+    ApplyEdit(code_text[:], result.edit)
+    #if #defined(ANDROID_BUILD) {
         if result.focused {
-            focused_top = bounds.y
-            focused_bottom = bounds.y + bounds.height
-        }
-        edit = result.edit
-        node_field.cursor = result.cursor
-        node_field.anchor = result.anchor
-        node_field.scroll_x = result.scroll_x
-        focused = result.focused
-        finished = result.escaped || result.committed
-    }
-    ApplyEdit(node_text[:], edit)
-    #if #defined(ANDROID_BUILD) {
-        if focused {
-            AndroidFieldSubmit(32, node_text[:], node_field.cursor, node_field.anchor)
+            AndroidFieldSubmit(31, code_text[:], code_field.cursor, code_field.anchor)
         }
     }
-    node_field.focused = focused && !finished
 }
 
 ForgetKeyFields :: () {
@@ -536,44 +368,21 @@ ForgetKeyFields :: () {
     passphrase_field = FieldState.{}
 }
 
-// A field whose value shows as dots, for the account key and passphrase.
-SecretField :: (session: Session, bounds: Rectangle, input: TextField.Input, id: s32, state: *FieldState,
-    label: string, placeholder: string, buffer: []u8) {
-    edit: TextField.Edit
-    focused := false
-    finished := false
-    index: s64 = 0
-    while index < buffer.count {
+SecretFieldProps :: (id: s32, input: TextField.Input) -> TextField.Props {
+    state := ifx id == 33 then *account_key_field else *passphrase_field
+    buffer := ifx id == 33 then account_key_text[:] else passphrase_text[:]
+    for index: 0..buffer.count - 1 {
         secret_snapshot[index] = buffer[index]
-        index += 1
     }
     secret_snapshot[buffer.count - 1] = cast(u8)0
-    {
-        props := TextField.Props.{.key = cast(u64)id, .focus_id = id, .bounds = bounds, .label = label,
-            .placeholder = placeholder, .value = TextUntilNul(secret_snapshot[:]), .cursor = state.cursor,
-            .anchor = state.anchor,
-            .scroll_x = state.scroll_x, .focused = state.focused, .max_bytes = cast(s32)buffer.count - 1,
-            .max_codepoints = cast(s32)buffer.count - 1, .secure = true}
-        if buffer[0] != cast(u8)0 {
-            props.display_value = "••••••••"
-        }
-        if state.focused {
-            props.input = input
-        }
-        result := TextField.Draw(session, props)
-        if result.focused {
-            focused_top = bounds.y
-            focused_bottom = bounds.y + bounds.height
-        }
-        state.cursor = result.cursor
-        state.anchor = result.anchor
-        state.scroll_x = result.scroll_x
-        focused = result.focused
-        finished = result.escaped || result.committed
-        edit = result.edit
-    }
-    ApplyEdit(buffer, edit)
-    state.focused = focused && !finished
+    return AccountFieldProps(state, TextUntilNul(secret_snapshot[:]), cast(s32)buffer.count - 1, input)
+}
+
+ApplySecretField :: (id: s32, bounds: Rectangle, result: TextField.Result) {
+    state := ifx id == 33 then *account_key_field else *passphrase_field
+    buffer := ifx id == 33 then account_key_text[:] else passphrase_text[:]
+    UpdateFieldFocus(state, bounds, result)
+    ApplyEdit(buffer, result.edit)
 }
 
 SaveNode :: () -> bool {
@@ -599,164 +408,155 @@ SaveNode :: () -> bool {
     return true
 }
 
-// The account that syncs Auth: create one, connect to one, or connect
-// another device to it.
-SyncSection :: (session: Session, x: float32, y: float32, width: float32, input: TextField.Input) -> float32 {
-    Heading(session, cast(u64)46, "Account", x, y, width)
-    y += 32.0
+AccountSyncAvailable :: () -> bool {
     #if #defined(PLATFORM_WEB) {
-        Note(session, cast(u64)47, "Sync Auth between your devices in the desktop and Android apps.", x, y, width)
-        return y + 48.0
+        return false
     } else {
-        half := (width - 8.0) / 2.0
-        phase := LinkPhaseNow()
-        if !AccountReady() {
-            Note(session, cast(u64)47,
-                "Connect your devices with an account.",
-                x, y, width)
-            y += 48.0
-            if phase == LinkPhase.LinkJoining {
-                Label(session, cast(u64)48, LinkStatus(), Rectangle.{x, y, width, 20.0}, 14)
-                if Action(session, 72, "Cancel", Rectangle.{x, y + 28.0, width, 40.0}, false) {
-                    LinkCancel()
-                }
-                return y + 76.0
-            }
-            if Action(session, 70, "Create account", Rectangle.{x, y, width, 40.0}, false) {
-                if !SaveNode() || !CreateAccount() {
-                    Label(session, cast(u64)48, "Could not create the account", Rectangle.{x, y + 104.0, width, 20.0}, 14)
-                } else {
-                    SyncNow()
-                }
-            }
-            y += 56.0
-            Label(session, cast(u64)49, "Or connect to the account on another device:", Rectangle.{x, y, width, 20.0}, 14)
-            y += 24.0
-            CodeField(session, Rectangle.{x, y, width - 120.0, 40.0}, input, code_text[:])
-            if Action(session, 71, "Connect", Rectangle.{x + width - 112.0, y, 112.0, 40.0}, false) {
-                code_field.focused = false
-                if SaveNode() {
-                    LinkJoin(TextUntilNul(code_text[:]))
-                }
-            }
-            y += 48.0
-            if phase == LinkPhase.LinkFailed {
-                Label(session, cast(u64)48, LinkStatus(), Rectangle.{x, y, width, 20.0}, 14)
-                y += 28.0
-            }
-            // Phones connect with a code; their text fields hold less than a key.
-            #if !#defined(ANDROID_BUILD) {
-                y += 8.0
-                Note(session, cast(u64)84, "Or sign in with an account key:", x, y,
-                    width)
-                y += 40.0
-                SecretField(session, Rectangle.{x, y, width, 40.0}, input, 33, *account_key_field, "Account key",
-                    "Paste the account key", account_key_text[:])
-                y += 48.0
-                SecretField(session, Rectangle.{x, y, width, 40.0}, input, 34, *passphrase_field, "Passphrase",
-                    "Its passphrase, if it has one", passphrase_text[:])
-                y += 48.0
-                if Action(session, 85, "Sign in with key", Rectangle.{x, y, width, 40.0}, false) {
-                    account_key_field.focused = false
-                    passphrase_field.focused = false
-                    problem := "Enter an HTTPS node address first"
-                    if SaveNode() {
-                        problem = UseAccountKey(TextUntilNul(account_key_text[:]), TextUntilNul(passphrase_text[:]))
-                    }
-                    unused CopyCString(problem, account_key_status[:])
-                    if problem == "" {
-                        ForgetKeyFields()
-                        SyncNow()
-                    }
-                }
-                y += 48.0
-                if account_key_status[0] != cast(u8)0 {
-                    Label(session, cast(u64)86, TextUntilNul(account_key_status[:]), Rectangle.{x, y, width, 20.0}, 14)
-                }
-            }
-            return y + 48.0
-        }
-        Label(session, cast(u64)80, AccountServer(), Rectangle.{x, y, width, 24.0}, 14)
-        y += 32.0
-        enabled := AccountSyncEnabled()
-        Label(session, cast(u64)83, "Sync", Rectangle.{x, y + 8.0, width - 80.0, 24.0}, 14)
-        toggle := Toggle.Draw(session, Toggle.Props.{.key = cast(u64)81, .id = 81,
-                .bounds = Rectangle.{x + width - 64.0, y, 64.0, 40.0}, .label = "Sync", .value = enabled})
-        if toggle.changed && SetAccountSyncEnabled(toggle.value) {
-            if !toggle.value {
-                CancelSyncNow()
-                LinkCancel()
-            } else {
-                SyncNow()
-            }
-        }
-        y += 48.0
-        if !AccountSyncEnabled() {
-            Note(session, cast(u64)82, "Sync is off. Your account and records stay on this device.", x, y, width)
-            y += 48.0
-        }
-        status := ifx SyncStatus() == "" then "Sync is on" else SyncStatus()
-        if AccountSyncEnabled() {
-            Label(session, cast(u64)47, status, Rectangle.{x, y, width, 20.0}, 14)
-            y += 28.0
-        }
-        if AccountSyncEnabled() && Action(session, 73, "Sync now", Rectangle.{x, y, half, 40.0}, false) {
-            SyncNow()
-        }
-        if AccountSyncEnabled() && Action(session, 74, "Connect a device", Rectangle.{x + half + 8.0, y, half, 40.0},
-            phase == LinkPhase.LinkShowing) {
-            if phase == LinkPhase.LinkShowing {
-                LinkCancel()
-            } else {
-                LinkShow()
-            }
-        }
-        y += 56.0
-        if phase == LinkPhase.LinkShowing {
-            shown: [16]u8
-            Text.Draw(session, Text.Props.{.key = cast(u64)75, .bounds = Rectangle.{x, y, width, 40.0},
-                    .text = LinkCodeText(shown[:]), .size = 28, .align = TextAlign.TextAlignCenter})
-            y += 48.0
-            Note(session, cast(u64)76,
-                "On your other device, open Profile, then Account, and enter this code. It works for 10 minutes.",
-                x, y, width)
-            y += 48.0
-        } else if phase != LinkPhase.LinkIdle {
-            Label(session, cast(u64)76, LinkStatus(), Rectangle.{x, y, width, 20.0}, 14)
-            y += 28.0
-        }
-        if Action(session, 77, ifx forget_pending then "Tap again to forget account here" else "Forget account on this device",
-            Rectangle.{x, y, width, 40.0}, false) {
-            if forget_pending {
-                CancelSyncNow()
-                LinkCancel()
-                ForgetSync()
-                unused ForgetAccount()
-                forget_pending = false
-            } else {
-                forget_pending = true
-            }
-        }
-        return y + 48.0
+        return true
     }
 }
 
-AppScreen :: (session: Session, area: Rectangle, key: s32, modifiers: s32, input: TextField.Input) {
-    view := AppView.{.session = session, .bounds = area, .dark = ProfileDark(), .key = key,
-        .modifiers = modifiers, .input = input}
-    // The app's widgets live in their own container, so their keys never
-    // meet the host's.
-    container := Layout.Group(session, Layout.Props.{.key = cast(u64)69, .bounds = area})
-    if !container.opened {
-        return
+AccountKeyAvailable :: () -> bool {
+    #if #defined(ANDROID_BUILD) {
+        return false
+    } else {
+        return AccountSyncAvailable()
     }
-    ran := RunApp(open_app, view)
-    unused End(session)
-    if !ran {
-        Label(session, cast(u64)70, "This app stopped. Go back and open it again.",
-            Rectangle.{area.x + 16.0, area.y + 16.0, area.width - 32.0, 24.0}, 16)
+}
+
+AccountScreenState :: struct {
+    ready: bool
+    joining: bool
+    failed: bool
+    showing: bool
+    idle: bool
+}
+
+ReadAccountScreen :: () -> AccountScreenState {
+    #if !#defined(PLATFORM_WEB) {
+        phase := LinkPhaseNow()
+        return AccountScreenState.{.ready = AccountReady(), .joining = phase == LinkPhase.LinkJoining,
+            .failed = phase == LinkPhase.LinkFailed, .showing = phase == LinkPhase.LinkShowing,
+            .idle = phase == LinkPhase.LinkIdle}
+    } else {
+        return AccountScreenState.{}
     }
-    keyboard_wanted = AppWantsKeyboard()
+}
+
+AccountLinkStatus :: () -> string {
+    #if !#defined(PLATFORM_WEB) {
+        return LinkStatus()
+    } else {
+        return ""
+    }
+}
+
+AccountLinkCode :: struct { bytes: [16]u8 }
+ReadAccountLinkCode :: () -> AccountLinkCode {
+    code: AccountLinkCode
+    #if !#defined(PLATFORM_WEB) {
+        unused LinkCodeText(code.bytes[:])
+    }
+    return code
+}
+
+AccountServerName :: () -> string {
+    #if !#defined(PLATFORM_WEB) {
+        return AccountServer()
+    } else {
+        return ""
+    }
+}
+
+AccountSyncOn :: () -> bool {
+    #if !#defined(PLATFORM_WEB) {
+        return AccountSyncEnabled()
+    } else {
+        return false
+    }
+}
+
+AccountSyncStatus :: () -> string {
+    #if !#defined(PLATFORM_WEB) {
+        return SyncStatus()
+    } else {
+        return ""
+    }
+}
+
+CancelAccountLink :: () {
+    #if !#defined(PLATFORM_WEB) {
+        LinkCancel()
+    }
+}
+
+CreateSyncAccount :: () -> bool {
+    #if !#defined(PLATFORM_WEB) {
+        if !SaveNode() || !CreateAccount() { return false }
+        SyncNow()
+        return true
+    } else { return false }
+}
+
+ConnectAccount :: () {
+    #if !#defined(PLATFORM_WEB) {
+        code_field.focused = false
+        if SaveNode() { LinkJoin(TextUntilNul(code_text[:])) }
+    }
+}
+
+SignInWithKey :: () {
+    #if !#defined(PLATFORM_WEB) && !#defined(ANDROID_BUILD) {
+        account_key_field.focused = false
+        passphrase_field.focused = false
+        problem := "Enter an HTTPS node address first"
+        if SaveNode() {
+            problem = UseAccountKey(TextUntilNul(account_key_text[:]), TextUntilNul(passphrase_text[:]))
+        }
+        unused CopyCString(problem, account_key_status[:])
+        if problem == "" {
+            ForgetKeyFields()
+            SyncNow()
+        }
+    }
+}
+
+ChangeAccountSync :: (enabled: bool) {
+    #if !#defined(PLATFORM_WEB) {
+        if !SetAccountSyncEnabled(enabled) { return }
+        if enabled {
+            SyncNow()
+        } else {
+            CancelSyncNow()
+            LinkCancel()
+        }
+    }
+}
+
+SyncAccountNow :: () {
+    #if !#defined(PLATFORM_WEB) {
+        SyncNow()
+    }
+}
+
+ShowAccountLink :: () {
+    #if !#defined(PLATFORM_WEB) {
+        LinkShow()
+    }
+}
+
+ConfirmForgetAccount :: () {
+    #if !#defined(PLATFORM_WEB) {
+        if forget_pending {
+            CancelSyncNow()
+            LinkCancel()
+            ForgetSync()
+            unused ForgetAccount()
+            forget_pending = false
+        } else {
+            forget_pending = true
+        }
+    }
 }
 
 #if #defined(WERK_HOSTED_SHELL) {
@@ -815,22 +615,6 @@ WerkDraw :: (session: Session, viewport: Rectangle, key: s32, modifiers: s32, in
     } else {
         packed = ThemePalette().background
     }
-    background := Box.Props.{.key = cast(u64)1, .bounds = viewport, .fill = ColorFromPacked(packed)}
-    Box.Draw(session, background)
-    keyboard_wanted = false
-    content := viewport
-    // Mini Home is the tool tiles alone, without the bar.
-    if !mini || screen != SCREEN_HOME {
-        TopBar(session, viewport)
-        content = Rectangle.{viewport.x, viewport.y + BAR_HEIGHT, viewport.width, viewport.height - BAR_HEIGHT}
-    }
-    if screen == SCREEN_HOME {
-        Home(session, content, input, key, modifiers)
-    } else if screen == SCREEN_PROFILE {
-        ProfileScreen(session, content, input, key, modifiers)
-    } else if screen == SCREEN_APP && open_app >= 0 {
-        if AppId(open_app) == "auth" { content = viewport }
-        AppScreen(session, content, key, modifiers, input)
-    }
+    View.DrawShell(session, viewport, key, modifiers, input, ColorFromPacked(packed))
     return 0
 }

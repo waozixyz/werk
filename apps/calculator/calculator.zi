@@ -1,3 +1,4 @@
+View :: #import "calculator_view";
 Box :: #import "kryon/box";
 Text :: #import "kryon/text";
 Button :: #import "kryon/button";
@@ -335,107 +336,11 @@ Press :: (key: Key) {
     }
 }
 
-Tab :: (session: Session, id: s32, label: string, bounds: Rectangle, active: bool) -> bool {
-    props := Button.Props.{.key = cast(u64)id, .id = id, .bounds = bounds, .label = label,
-        .tone = ButtonTone.ButtonToneNeutral, .emphasis = ButtonEmphasis.ButtonEmphasisSoft}
-    if active {
-        props.tone = ButtonTone.ButtonToneAccent
-        props.emphasis = ButtonEmphasis.ButtonEmphasisFilled
-    }
-    return Button.Draw(session, props) != 0
-}
 
-DrawKey :: (session: Session, index: s32, key: Key, bounds: Rectangle) {
-    props := Button.Props.{.key = cast(u64)(100 + index), .id = 100 + index, .bounds = bounds,
-        .label = key.label,
-        .tone = cast(ButtonTone)(ifx key.accent then ButtonToneAccent else ButtonToneNeutral),
-        .emphasis = cast(ButtonEmphasis)(ifx key.accent then ButtonEmphasisFilled else ButtonEmphasisSoft)}
-    // Delete is an icon on a key as wide as the others.
-    if key.action == ACTION_DELETE {
-        props.icon_shape = DeleteBack.Shape
-        props.label = ""
-    }
-    if Button.Draw(session, props) != 0 {
-        Press(key)
-    }
-}
 
-Draw :: () {
-    session := AppSession()
-    area := AppBounds()
-    gap: float32 = 8.0
-    width := area.width - 32.0
-    if width > 460.0 {
-        width = 460.0
-    }
-    left := area.x + (area.width - width) * 0.5
-    top := area.y + 12.0
-    half := (width - gap) / 2.0
-    if Tab(session, 1, "Basic", Rectangle.{left, top, half, 36.0}, !scientific) && scientific {
-        scientific = false
-        SaveSettings()
-    }
-    if Tab(session, 2, "Scientific", Rectangle.{left + half + gap, top, half, 36.0}, scientific) && !scientific {
-        scientific = true
-        SaveSettings()
-    }
-    top += 36.0 + gap
-    display_height: float32 = ifx scientific then 104.0 else 112.0
-    display := Rectangle.{left, top, width, display_height}
-    Box.Draw(session, Box.Props.{.key = cast(u64)3, .bounds = display, .radius = 12.0})
-    shown := ExpressionText()
-    if shown == "" {
-        shown = "0"
-    }
-    font: s32 = 32
-    if shown.count > 18 {
-        font = 24
-    }
-    if shown.count > 28 {
-        font = 18
-    }
-    Text.Draw(session, Text.Props.{.key = cast(u64)4,
-            .bounds = Rectangle.{left + 16.0, top + 14.0, width - 32.0, 48.0},
-            .text = shown, .size = font, .align = TextAlign.TextAlignEnd, .wrap = Text.Wrap.TextWrapEllipsis})
-    Text.Draw(session, Text.Props.{.key = cast(u64)5,
-            .bounds = Rectangle.{left + 16.0, top + display_height - 36.0, width - 32.0, 24.0},
-            .text = TextUntilNul(result_text[:]), .size = 16, .align = TextAlign.TextAlignEnd})
-    if scientific {
-        // The angle unit, switched by tapping it.
-        unit := Button.Props.{.key = cast(u64)6, .id = 6, .bounds = Rectangle.{left + 10.0, top + display_height - 38.0, 64.0, 28.0},
-            .label = ifx degrees then "DEG" else "RAD", .size = ControlSize.ControlSizeSmall,
-            .tone = ButtonTone.ButtonToneNeutral, .emphasis = ButtonEmphasis.ButtonEmphasisSoft}
-        if Button.Draw(session, unit) != 0 {
-            degrees = !degrees
-            SaveSettings()
-        }
-    }
-    pad_top := top + display_height + gap * 2.0
-    columns: s32 = ifx scientific then 5 else 4
-    rows: s32 = ifx scientific then 8 else 5
-    key_width := (width - gap * cast(float32)(columns - 1)) / cast(float32)columns
-    key_height := (area.y + area.height - 16.0 - pad_top - gap * cast(float32)(rows - 1)) / cast(float32)rows
-    if key_height > 72.0 {
-        key_height = 72.0
-    }
-    if key_height < 34.0 {
-        key_height = 34.0
-    }
-    count: s32 = ifx scientific then SCIENTIFIC_KEYS else BASIC_KEYS
-    index: s32 = 0
-    while index < count {
-        key := ifx scientific then ScientificKey(index) else BasicKey(index)
-        column := cast(float32)(index % columns)
-        row := cast(float32)(index / columns)
-        bounds := Rectangle.{left + column * (key_width + gap), pad_top + row * (key_height + gap),
-            key_width, key_height}
-        if scientific && index == SCIENTIFIC_KEYS - 1 {
-            bounds.width = key_width * 2.0 + gap
-        }
-        DrawKey(session, index, key, bounds)
-        index += 1
-    }
-}
+
+
+Draw :: () { View.CalculatorScreen() }
 
 #program_export "CalculatorMain"
 Main :: () -> s32 {

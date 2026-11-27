@@ -73,6 +73,8 @@ for tool, name in (("", "Werkzeug"), ("pass", "Pass"), ("auth", "Auth"),
         wm_class = command("xprop", "-id", window, "WM_CLASS")
         assert values["StartupWMClass"] in wm_class, wm_class
         picture = work / ((tool or "werkzeug") + ".png")
+        # Auth uses its search field in place of a visible app heading.
+        labels = ("Search accounts", "No accounts yet.") if tool == "auth" else (name,)
         deadline = time.monotonic() + 15
         text = ""
         while time.monotonic() < deadline:
@@ -80,8 +82,8 @@ for tool, name in (("", "Werkzeug"), ("pass", "Pass"), ("auth", "Auth"),
             time.sleep(.3)
             command("import", "-window", window, str(picture))
             text = command("tesseract", str(picture), "stdout", "--psm", "11")
-            if name in text: break
-        assert name in text, f"{name} did not render its direct tool screen: {text}"
+            if all(label in text for label in labels): break
+        assert all(label in text for label in labels), f"{name} did not render its direct tool screen: {text}"
         assert "unavailable" not in text.lower(), text
         print(f"Installed {name} entry opened the correct screen and window identity", flush=True)
     finally:
