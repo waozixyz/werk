@@ -1,0 +1,92 @@
+// The hosted shell owns its screens. Its native launcher supplies the
+// existing account, profile and Apps catalogue operations by capability.
+#import "kryon/session"
+#import "kryon/geometry"
+#import "std/c_string"
+#import "std/byte_text_linux"
+#import "std/text_buffer"
+TextField :: #import "kryon/text_field";
+
+host_api :: #system_library "host_api";
+WerkHostFrame :: () #foreign host_api;
+WerkHostTitle :: (title: string) #reads #foreign host_api;
+WerkHostBackground :: () -> u32 #foreign host_api;
+WerkHostHome :: (session: Session, bounds: Rectangle, dark: bool, selected: s32,
+    input: TextField.Input, key: s32, modifiers: s32) -> s32 #foreign host_api;
+WerkHostHomeKeyboard :: () -> bool #foreign host_api;
+WerkHostMiniHome :: (session: Session, bounds: Rectangle) -> s32 #foreign host_api;
+WerkHostProfileButton :: (session: Session, bounds: Rectangle, label: string) -> bool #reads #foreign host_api;
+WerkHostProfileDark :: () -> bool #foreign host_api;
+WerkHostProfileNode :: () -> string #foreign host_api;
+WerkHostSaveProfile :: () -> bool #foreign host_api;
+WerkHostSaveNode :: (value: string) -> bool #reads #foreign host_api;
+WerkHostAccountUsername :: () -> string #foreign host_api;
+WerkHostAccountReady :: () -> bool #foreign host_api;
+WerkHostAccountServer :: () -> string #foreign host_api;
+WerkHostAccountSyncEnabled :: () -> bool #foreign host_api;
+WerkHostSetAccountSyncEnabled :: (enabled: bool) -> bool #foreign host_api;
+WerkHostCreateAccount :: () -> bool #foreign host_api;
+WerkHostUseAccountKey :: (value: string, passphrase: string) -> string #reads #foreign host_api;
+WerkHostForgetAccount :: () -> bool #foreign host_api;
+WerkHostSyncStatus :: () -> string #foreign host_api;
+WerkHostSyncNow :: () #foreign host_api;
+WerkHostCancelSync :: () #foreign host_api;
+WerkHostForgetSync :: () #foreign host_api;
+WerkHostLinkPhase :: () -> s32 #foreign host_api;
+WerkHostLinkStatus :: () -> string #foreign host_api;
+WerkHostLinkCode :: () -> string #foreign host_api;
+WerkHostLinkJoin :: (code: string) #reads #foreign host_api;
+WerkHostLinkShow :: () #foreign host_api;
+WerkHostLinkCancel :: () #foreign host_api;
+
+LinkPhase :: enum {
+    LinkIdle :: 0
+    LinkShowing :: 1
+    LinkJoining :: 2
+    LinkDone :: 3
+    LinkFailed :: 4
+}
+
+home_opened: s32;
+
+SharedHome :: (session: Session, bounds: Rectangle, dark: bool, selected: s32,
+    input: TextField.Input, key: s32, modifiers: s32) -> bool {
+    home_opened = WerkHostHome(session, bounds, dark, selected, input, key, modifiers)
+    return home_opened >= -1
+}
+SharedHomeOpened :: () -> s32 { return home_opened }
+SharedHomeKeyboard :: () -> bool { return WerkHostHomeKeyboard() }
+MiniHome :: (session: Session, bounds: Rectangle) -> s32 { return WerkHostMiniHome(session, bounds) }
+
+WerkProfileButton :: (session: Session, bounds: Rectangle, label: string) -> bool {
+    return WerkHostProfileButton(session, bounds, label)
+}
+ProfileDark :: () -> bool { return WerkHostProfileDark() }
+ProfileNode :: () -> string { return WerkHostProfileNode() }
+SaveProfile :: () -> bool { return WerkHostSaveProfile() }
+WerkAccountUsername :: () -> string { return WerkHostAccountUsername() }
+AccountReady :: () -> bool { return WerkHostAccountReady() }
+AccountServer :: () -> string { return WerkHostAccountServer() }
+AccountSyncEnabled :: () -> bool { return WerkHostAccountSyncEnabled() }
+SetAccountSyncEnabled :: (enabled: bool) -> bool { return WerkHostSetAccountSyncEnabled(enabled) }
+CreateAccount :: () -> bool { return WerkHostCreateAccount() }
+UseAccountKey :: (value: string, passphrase: string) -> string { return WerkHostUseAccountKey(value, passphrase) }
+ForgetAccount :: () -> bool { return WerkHostForgetAccount() }
+SyncStatus :: () -> string { return WerkHostSyncStatus() }
+SyncNow :: () { WerkHostSyncNow() }
+CancelSyncNow :: () { WerkHostCancelSync() }
+ForgetSync :: () { WerkHostForgetSync() }
+LinkPhaseNow :: () -> LinkPhase { return cast(LinkPhase)WerkHostLinkPhase() }
+LinkStatus :: () -> string { return WerkHostLinkStatus() }
+LinkCodeText :: (output: []u8) -> string {
+    if !CopyCString(WerkHostLinkCode(), output) { return "" }
+    return TextUntilNul(output)
+}
+LinkJoin :: (code: string) { WerkHostLinkJoin(code) }
+LinkShow :: () { WerkHostLinkShow() }
+LinkCancel :: () { WerkHostLinkCancel() }
+
+WerkSaveNode :: (value: string) -> bool { return WerkHostSaveNode(value) }
+WerkPlatformFrame :: () { WerkHostFrame() }
+WerkPlatformTitle :: (title: string) { WerkHostTitle(title) }
+WerkPlatformBackground :: () -> u32 { return WerkHostBackground() }

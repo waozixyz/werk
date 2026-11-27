@@ -23,7 +23,9 @@ for key, folder in (("HOME", "home"), ("XDG_RUNTIME_DIR", "runtime"),
     path = private_root / folder
     path.mkdir(mode=0o700)
     environment[key] = str(path)
-for key in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "SESSION_MANAGER"):
+for key in ("DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY",
+            "DBUS_SESSION_BUS_ADDRESS", "SESSION_MANAGER", "ICEAUTHORITY",
+            "XDG_SESSION_ID", "KRYON_CAPTURE_PATH"):
     environment.pop(key, None)
 environment["YUE_DESKTOP_RECOVERY"] = "0"
 environment["HARMONY_DESKTOP_RECOVERY"] = "0"

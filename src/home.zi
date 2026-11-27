@@ -36,7 +36,7 @@ Rules :: #import "apps/protocol";
     }
 }
 
-AppsControllerSha256 :: "7a9599b7e728333c237b2bf23cdf9fb985f4a3c82f9cc0ba4dd16434ac876c12";
+AppsControllerSha256 :: "ad0e5e3bdb9a6048f795a3223dbfe7c24c77b3a7794fbf3af7f0b38721de3acb";
 
 HomePreference :: struct {
     title: [256]u8
@@ -325,9 +325,16 @@ HomeCards :: (context: *void, indices: []s32, bounds: Rectangle,
     home.controller.app.session = home.session
     home.controller.app.bounds = bounds
     home.controller.app.input = input
-    WidgetHostBegin(home.controller.app.session, HomeAssetAllowed, HomeAssetResolve)
-    ran := Controller.AppControllerRun(*home.controller, APP_FRAME)
-    WidgetHostEnd()
+    ran: bool
+    #if #defined(WERK_ZX_PLAYER) {
+        parent := WidgetHostEnter(home.controller.app.session, HomeAssetAllowed, HomeAssetResolve)
+        ran = Controller.AppControllerRun(*home.controller, APP_FRAME)
+        WidgetHostLeave(parent)
+    } else {
+        WidgetHostBegin(home.controller.app.session, HomeAssetAllowed, HomeAssetResolve)
+        ran = Controller.AppControllerRun(*home.controller, APP_FRAME)
+        WidgetHostEnd()
+    }
     return ran
 }
 

@@ -1,0 +1,77 @@
+// The shell chooses which tool to show. Its native launcher owns the
+// catalogue, exact bundle bytes, storage and per-app service grants.
+#import "app_view"
+#import "kryon/app_context"
+Child :: #import "kryon/nested_app";
+Bundle :: #import "std/bundle_guest";
+
+host_api :: #system_library "host_api";
+WerkToolCountHost :: () -> s32 #foreign host_api;
+WerkToolIdHost :: (index: s32) -> string #foreign host_api;
+WerkToolNameHost :: (index: s32) -> string #foreign host_api;
+WerkToolBundleHost :: (index: s32) -> string #foreign host_api;
+WerkEntityIndexHost :: () -> s32 #foreign host_api;
+
+APP_LIMIT :: 16
+
+#scope_file
+tools: [APP_LIMIT]u64;
+failed: [APP_LIMIT]bool;
+count: s32;
+keyboard: bool;
+
+ValidTool :: (index: s32) -> bool { return index >= 0 && index < count }
+
+Tool :: (index: s32) -> u64 {
+    if !ValidTool(index) { return cast(u64)0 }
+    if tools[index] == cast(u64)0 {
+        tools[index] = Bundle.Open(WerkToolBundleHost(index), WerkToolIdHost(index))
+    } else if failed[index] {
+        if !Bundle.Restart(tools[index]) { return cast(u64)0 }
+        failed[index] = false
+    }
+    return tools[index]
+}
+
+#scope_export
+LoadApps :: () {
+    available := WerkToolCountHost()
+    if available >= 0 && available <= APP_LIMIT { count = available }
+}
+
+AppCount :: () -> s32 { return count }
+AppId :: (index: s32) -> string { return ifx ValidTool(index) then WerkToolIdHost(index) else "" }
+AppName :: (index: s32) -> string { return ifx ValidTool(index) then WerkToolNameHost(index) else "" }
+EntityAppIndex :: () -> s32 { return WerkEntityIndexHost() }
+
+EntityAppBack :: () -> bool {
+    tool := Tool(EntityAppIndex())
+    return tool != cast(u64)0 && Child.Command(tool, "back") && Child.Reply(tool) == "handled"
+}
+
+AppFrameReply :: (index: s32) -> string {
+    if !ValidTool(index) || tools[index] == cast(u64)0 { return "" }
+    return Child.Reply(tools[index])
+}
+
+ReloadApp :: (index: s32) {
+    tool := Tool(index)
+    if tool != cast(u64)0 { unused Child.Command(tool, "reload") }
+}
+
+RunApp :: (index: s32, view: AppView) -> bool {
+    keyboard = false
+    tool := Tool(index)
+    if tool == cast(u64)0 { return false }
+    ran := Child.Frame(tool, view.bounds, view.dark, view.key, view.modifiers, view.input, AppAreaInput())
+    failed[index] = !ran
+    if ran { keyboard = Child.Keyboard(tool) }
+    return ran
+}
+
+AppWantsKeyboard :: () -> bool { return keyboard }
+
+SaveApp :: (index: s32) -> bool {
+    if !ValidTool(index) || tools[index] == cast(u64)0 { return true }
+    return Child.Save(tools[index])
+}

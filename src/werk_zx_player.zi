@@ -1,0 +1,381 @@
+Desktop :: #import "kryon/desktop_zx";
+Window :: #import "kryon/desktop_runtime";
+Nested :: #import "kryon/nested_app_host";
+#import "kryon/hosted_values"
+#import "kryon/app_files"
+#import "kryon/widget_codec"
+#import "kryon/widget_host"
+#import "kryon/tree"
+#import "kryon/session"
+#import "kryon/geometry"
+#import "std/bundle_host"
+#import "std/byte_text_linux"
+#import "std/c_string"
+#import "std/text_buffer"
+#import "std/vec"
+#import "apps"
+#import "home"
+#import "werk"
+#import "profile"
+#import "node_url"
+#import "platform"
+#import "files"
+#import "account"
+#import "sync"
+#import "device_link"
+#import "entity_management"
+using HostValueKind;
+
+libc :: #system_library "c";
+glib :: #system_library "glib-2.0";
+ShellDigest :: () -> *u8 #reads #foreign libc "werk_zx_shell_sha256";
+ChecksumData :: (kind: s32, bytes: *u8, count: usize) -> *u8 #foreign glib "g_compute_checksum_for_data";
+ChecksumFree :: (digest: *u8) #foreign glib "g_free";
+MemoryFile :: (name: *u8, flags: u32) -> s32 #foreign libc "memfd_create";
+WriteFd :: (fd: s32, bytes: *u8, count: usize) -> s64 #foreign libc "write";
+SealFd :: (fd: s32, operation: s32, seals: s32) -> s32 #foreign libc "fcntl";
+CloseFd :: (fd: s32) -> s32 #foreign libc "close";
+
+// The desktop player opens the bundle again. A sealed in-memory copy keeps
+// the checked bytes identical through both opens and throughout the session.
+VerifiedFd :: (bytes: string) -> s32 {
+    data := cast(*TextDescriptor)(*bytes)
+    digest := ChecksumData(2, data.data, cast(usize)bytes.count) // G_CHECKSUM_SHA256
+    if digest == null { return -1 }
+    matches := TextFromCString(digest) == TextFromCString(ShellDigest())
+    ChecksumFree(digest)
+    if !matches { return -1 }
+    label: [16]u8
+    unused CopyCString("Werkzeug.zx", label[:])
+    fd := MemoryFile(*label[0], 3) // MFD_CLOEXEC | MFD_ALLOW_SEALING
+    if fd < 0 { return -1 }
+    written: s64 = 0
+    while written < bytes.count {
+        count := WriteFd(fd, *data.data[written], cast(usize)(bytes.count - written))
+        if count <= 0 { break }
+        written += count
+    }
+    // F_ADD_SEALS with F_SEAL_SEAL, F_SEAL_SHRINK, F_SEAL_GROW and F_SEAL_WRITE.
+    if written == bytes.count && SealFd(fd, 1033, 15) == 0 { return fd }
+    unused CloseFd(fd)
+    return -1
+}
+
+owner: Nested.NestedAppHost;
+rect: WidgetRectangleCodec;
+wire_session: WidgetSessionCodec;
+field_input: WidgetTextFieldInputCodec;
+link_display: [16]u8;
+
+TextResult :: (value: string) -> HostValue {
+    return HostValue.{.kind = cast(s32)HostString, .type_name = HostTextData("string"),
+        .data = HostTextData(value), .length = cast(usize)value.count}
+}
+
+BooleanResult :: (value: bool) -> HostValue { return HostScalar("bool", ifx value then 1 else 0) }
+IntResult :: (value: s32) -> HostValue { return HostScalar("s32", cast(s64)value) }
+IntArgument :: (value: HostValue) -> bool { return HostScalarValid(value, "s32", cast(s32)HostInteger) }
+BoolArgument :: (value: HostValue) -> bool { return HostScalarValid(value, "bool", cast(s32)HostInteger) }
+TextArgument :: (value: HostValue, limit: usize) -> bool {
+    return HostScalarValid(value, "string", cast(s32)HostString) && value.length <= limit
+}
+
+ValidApp :: (index: s32) -> bool { return index >= 0 && index < AppCount() }
+
+// Only allow the known tool payload and the services already granted to it
+// by the native Werkzeug host.
+GrantChild :: (context: *void, identity: string, bytes: string, grant: *Nested.ChildAppGrant) -> bool {
+    unused context
+    for index: cast(s32)0..AppCount() - 1 {
+        app := *apps[index]
+        if AppId(index) == identity && app.bytes == bytes {
+            grant.* = .{.services = ChildService, .allows = AppServiceAllowed,
+                .asset_allowed = ChildAssetAllowed, .asset_resolve = ChildAssetResolve, .context = cast(*void)app}
+            return true
+        }
+    }
+    return false
+}
+
+ChildAssetAllowed :: (context: *void, path: string) -> bool { return AppAssetAllowed(cast(*App)context, path) }
+ChildAssetResolve :: (context: *void, path: string) -> string { unused context; return AppAssetResolve(path) }
+
+ChildService :: (context: *void, module: *u8, function: *u8, arguments: *HostValue,
+    count: s32, result: *HostValue) -> s32 {
+    app := cast(*App)context
+    session := WidgetHostFrameSession()
+    if SessionValid(session) {
+        app.portable.session = session
+        app.portable.bounds = TreeCurrentParentBounds(session)
+    }
+    defer { app.portable.session = .{}; app.portable.bounds = .{} }
+    return AppCall(context, module, function, arguments, count, result)
+}
+
+SavePlayerNode :: (value: string) -> bool {
+    origin := NodeOrigin(value)
+    if origin == "" { return false }
+    previous := profile.node
+    if !CopyCString(origin, profile.node[:]) || !SaveProfile() {
+        profile.node = previous
+        return false
+    }
+    return true
+}
+
+HomeFrame :: struct {
+    session: Session
+    bounds: Rectangle
+    valid: bool
+}
+
+HomeBounds :: (args: *HostValue) -> HomeFrame {
+    if !WidgetValidSession(args[0]) || !WidgetValidRectangle(args[1]) { return .{} }
+    session := WidgetDecodeSession(args[0], *wire_session)
+    active := WidgetHostFrameSession()
+    if !SessionValid(active) || active.slot != session.slot || active.epoch != session.epoch { return .{} }
+    bounds := RectangleIntersection(TreeCurrentParentBounds(active), WidgetDecodeRectangle(args[1], *rect))
+    return .{active, bounds, bounds.width > 0.0 && bounds.height > 0.0}
+}
+
+HomeCall :: (name: string, args: *HostValue, count: s32, result: *HostValue) -> s32 {
+    if (name == "WerkHostHome" && count != 7) || (name == "WerkHostMiniHome" && count != 2) ||
+    (name == "WerkHostProfileButton" && count != 3) { return 0 }
+    frame := HomeBounds(args)
+    if !frame.valid { return 0 }
+    session := frame.session
+    bounds := frame.bounds
+    if name == "WerkHostMiniHome" {
+        result.* = IntResult(MiniHome(session, bounds))
+        return 1
+    }
+    if name == "WerkHostProfileButton" {
+        if !TextArgument(args[2], 256) { return 0 }
+        result.* = BooleanResult(WerkProfileButton(session, bounds, HostValueText(args[2])))
+        return 1
+    }
+    if !BoolArgument(args[2]) || !IntArgument(args[3]) || !WidgetValidTextFieldInput(args[4]) ||
+    !IntArgument(args[5]) || !IntArgument(args[6]) { return 0 }
+    selected := cast(s32)args[3].integer
+    if selected != -1 && !ValidApp(selected) { return 0 }
+    drawn := SharedHome(session, bounds, args[2].integer != 0, selected,
+        WidgetDecodeTextFieldInput(args[4], *field_input), cast(s32)args[5].integer, cast(s32)args[6].integer)
+    result.* = IntResult(ifx drawn then SharedHomeOpened() else -2)
+    return 1
+}
+
+ToolCall :: (name: string, args: *HostValue, count: s32, result: *HostValue) -> s32 {
+    if count != 1 || !IntArgument(args[0]) { return 0 }
+    index := cast(s32)args[0].integer
+    if !ValidApp(index) { return 0 }
+    value := apps[index].bytes
+    if name == "WerkToolIdHost" { value = AppId(index) }
+    if name == "WerkToolNameHost" { value = AppName(index) }
+    result.* = TextResult(value)
+    return 1
+}
+
+ShellCall :: (context: *void, module: *u8, function: *u8, args: *HostValue,
+    count: s32, result: *HostValue) -> s32 {
+    unused context
+    unused module
+    name := TextFromCString(function)
+    if name == "WerkHostHome" || name == "WerkHostMiniHome" || name == "WerkHostProfileButton" {
+        return HomeCall(name, args, count, result)
+    }
+    if name == "WerkToolIdHost" || name == "WerkToolNameHost" || name == "WerkToolBundleHost" {
+        return ToolCall(name, args, count, result)
+    }
+    if name == "WerkHostTitle" && count == 1 && TextArgument(args[0], 64) {
+        unused Window.DesktopSetTitle(HostValueText(args[0]))
+        return 1
+    }
+    if name == "WerkHostSaveNode" && count == 1 && TextArgument(args[0], 255) {
+        result.* = BooleanResult(SavePlayerNode(HostValueText(args[0])))
+        return 1
+    }
+    if name == "WerkHostSetAccountSyncEnabled" && count == 1 && BoolArgument(args[0]) {
+        result.* = BooleanResult(SetAccountSyncEnabled(args[0].integer != 0))
+        return 1
+    }
+    if name == "WerkHostUseAccountKey" && count == 2 && TextArgument(args[0], 17663) && TextArgument(args[1], 511) {
+        result.* = TextResult(UseAccountKey(HostValueText(args[0]), HostValueText(args[1])))
+        return 1
+    }
+    if name == "WerkHostLinkJoin" && count == 1 && TextArgument(args[0], 31) {
+        LinkJoin(HostValueText(args[0]))
+        return 1
+    }
+    if count != 0 { return 0 }
+    if name == "WerkHostFrame" {
+        ApplyTheme()
+        ClipboardTick()
+        WerkManagementPump()
+        SyncFrame()
+        LinkFrame()
+        return 1
+    }
+    if name == "WerkHostBackground" {
+        result.* = HostScalar("u32", cast(s64)ThemePalette().background)
+        return 1
+    }
+    if name == "WerkHostHomeKeyboard" {
+        result.* = BooleanResult(SharedHomeKeyboard())
+        return 1
+    }
+    if name == "WerkHostProfileDark" {
+        result.* = BooleanResult(ProfileDark())
+        return 1
+    }
+    if name == "WerkHostProfileNode" {
+        result.* = TextResult(ProfileNode())
+        return 1
+    }
+    if name == "WerkHostSaveProfile" {
+        result.* = BooleanResult(SaveProfile())
+        return 1
+    }
+    if name == "WerkHostAccountUsername" {
+        result.* = TextResult(WerkAccountUsername())
+        return 1
+    }
+    if name == "WerkHostAccountReady" {
+        result.* = BooleanResult(AccountReady())
+        return 1
+    }
+    if name == "WerkHostAccountServer" {
+        result.* = TextResult(AccountServer())
+        return 1
+    }
+    if name == "WerkHostAccountSyncEnabled" {
+        result.* = BooleanResult(AccountSyncEnabled())
+        return 1
+    }
+    if name == "WerkHostCreateAccount" {
+        result.* = BooleanResult(CreateAccount())
+        return 1
+    }
+    if name == "WerkHostForgetAccount" {
+        result.* = BooleanResult(ForgetAccount())
+        return 1
+    }
+    if name == "WerkHostSyncStatus" {
+        result.* = TextResult(SyncStatus())
+        return 1
+    }
+    if name == "WerkHostLinkPhase" {
+        result.* = IntResult(cast(s32)LinkPhaseNow())
+        return 1
+    }
+    if name == "WerkHostLinkStatus" {
+        result.* = TextResult(LinkStatus())
+        return 1
+    }
+    if name == "WerkHostLinkCode" {
+        result.* = TextResult(LinkCodeText(link_display[:]))
+        return 1
+    }
+    if name == "WerkToolCountHost" {
+        result.* = IntResult(AppCount())
+        return 1
+    }
+    if name == "WerkEntityIndexHost" {
+        result.* = IntResult(EntityAppIndex())
+        return 1
+    }
+    if name == "WerkHostSyncNow" { SyncNow(); return 1 }
+    if name == "WerkHostCancelSync" { CancelSyncNow(); return 1 }
+    if name == "WerkHostForgetSync" { ForgetSync(); return 1 }
+    if name == "WerkHostLinkShow" { LinkShow(); return 1 }
+    if name == "WerkHostLinkCancel" { LinkCancel(); return 1 }
+    return 0
+}
+
+ShellCapability :: (module: string, name: string) -> bool {
+    if module == "werk_child_apps" {
+        return name == "WerkToolCountHost" ||
+        name == "WerkToolIdHost" ||
+        name == "WerkToolNameHost" ||
+        name == "WerkToolBundleHost" ||
+        name == "WerkEntityIndexHost"
+    }
+    if module == "werk_hosted_platform" {
+        return name == "WerkHostFrame" ||
+        name == "WerkHostTitle" ||
+        name == "WerkHostBackground" ||
+        name == "WerkHostHome" ||
+        name == "WerkHostHomeKeyboard" ||
+        name == "WerkHostMiniHome" ||
+        name == "WerkHostProfileButton" ||
+        name == "WerkHostProfileDark" ||
+        name == "WerkHostProfileNode" ||
+        name == "WerkHostSaveProfile" ||
+        name == "WerkHostSaveNode" ||
+        name == "WerkHostAccountUsername" ||
+        name == "WerkHostAccountReady" ||
+        name == "WerkHostAccountServer" ||
+        name == "WerkHostAccountSyncEnabled" ||
+        name == "WerkHostSetAccountSyncEnabled" ||
+        name == "WerkHostCreateAccount" ||
+        name == "WerkHostUseAccountKey" ||
+        name == "WerkHostForgetAccount" ||
+        name == "WerkHostSyncStatus" ||
+        name == "WerkHostSyncNow" ||
+        name == "WerkHostCancelSync" ||
+        name == "WerkHostForgetSync" ||
+        name == "WerkHostLinkPhase" ||
+        name == "WerkHostLinkStatus" ||
+        name == "WerkHostLinkCode" ||
+        name == "WerkHostLinkJoin" ||
+        name == "WerkHostLinkShow" ||
+        name == "WerkHostLinkCancel"
+    }
+    return false
+}
+
+#program_export
+main :: (argc: s32, argv: **u8) -> s32 {
+    check := argc == 3 && TextFromCString(argv[1]) == "--check"
+    if argc < 1 || argc > 3 || (argc == 3 && !check) {
+        print("usage: werk-zx-player [--check] [Werkzeug.zx]\n")
+        return 2
+    }
+    asset: [PATH_LIMIT]u8
+    path := ifx argc == 1 then AssetPath(asset[:], "Werkzeug.zx") else TextFromCString(argv[argc - 1])
+    bytes, found := ReadBundle(path)
+    if !found { return 1 }
+    fd := VerifiedFd(bytes)
+    AppFileFree(bytes)
+    if fd < 0 {
+        print("Werkzeug: the shell bundle does not match this player\n")
+        return 1
+    }
+    defer { unused CloseFd(fd) }
+    file: Vec(u8)
+    BuilderPrint(*file, "/proc/self/fd/%", fd)
+    sealed_path := BuilderFinish(file)
+    defer { AppFileFree(sealed_path) }
+    name: [128]u8
+    if !CopyCString(sealed_path, name[:]) { return 1 }
+    bundle := OpenBundle(*name[0])
+    if bundle == null { return 1 }
+    defer { CloseBundle(bundle) }
+    owner.policy = GrantChild
+    defer { Nested.CloseNestedApps(*owner) }
+    bindings: [64]HostBinding
+    count := Nested.CollectNestedAppBindings(*owner, bundle, bindings[:])
+    if count < 0 { return 1 }
+    index: u64
+    while index < BundleCapabilities(bundle) {
+        mod := BundleCapabilityModuleName(bundle, index)
+        function := BundleCapabilityFunctionName(bundle, index)
+        if ShellCapability(TextFromCString(mod), TextFromCString(function)) {
+            if count >= cast(s32)bindings.count { return 1 }
+            bindings[count] = .{mod, function, ShellCall, null}
+            count += 1
+        }
+        index += cast(u64)1
+    }
+    if !check { WerkStart() }
+    return Desktop.RunWithBindings(sealed_path, .{.check = check}, bindings[:count])
+}

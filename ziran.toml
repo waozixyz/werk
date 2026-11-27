@@ -5,16 +5,16 @@ entry = "src/desktop.zi"
 module_roots = ["src", "apps/pass", "apps/calculator", "apps/clock", "apps/calendar", "apps/gallery"]
 
 [toolchain]
-git = "https://github.com/ziranlang/ziran.git"
-ref = "e0367fa9c5731dcf9bb84ed7f3d294570d8c0bda"
+git = "https://git.waozi.xyz/ziranlang/ziran.git"
+ref = "bb0323cef6c7b144eeea5ad1670ccf7a3fbde253"
 
 [dependencies.kryon]
-git = "https://github.com/kryonlabs/kryon.git"
-ref = "43e6ea3d76ded207e2be93ff82b2a609c3cfeb91"
+git = "https://git.waozi.xyz/kryonlabs/kryon.git"
+ref = "3fc33496121382cc31a53a8c3178e0f2c90977fb"
 
 [dependencies.apps]
 git = "https://git.waozi.xyz/waozi/apps.git"
-ref = "c18e70b434456823a5d332255d78b48064f12de3"
+ref = "b0823b8067321ceb3c476a01e60d0d1c57a9b446"
 
 [install]
 bin = "werk"
@@ -27,8 +27,8 @@ backend = "desktop"
 host = "src/desktop.zi"
 
 [dependencies.mingcute]
-git = "https://github.com/kryonlabs/mingcute.git"
-ref = "master"
+git = "https://git.waozi.xyz/kryonlabs/mingcute.git"
+ref = "9cc6872f75447c3a24c16764f9829d0f58751cb0"
 
 [dependencies.mesh_client]
 git = "https://git.waozi.xyz/ziranlang/mesh-client.git"
@@ -45,25 +45,25 @@ source = true
 
 [dependencies.monocypher]
 git = "https://github.com/LoupVaillant/Monocypher.git"
-ref = "master"
+ref = "e65d27722a43e9ed88da1987f3ad5675503c8cad"
 source = true
 
 [dependencies.entity]
 git = "https://git.waozi.xyz/waozi/entity.git"
-ref = "4e6b403d5daad43e1f1c09a36e2a69baacb68982"
+ref = "e786fea5ca9769ee88747f7dc3ca2cb75684fe90"
 
 [dependencies.auth]
 git = "https://git.waozi.xyz/waozi/auth.git"
-ref = "2d0918765e1fbe536fa219d7a6701b540acc2695"
+ref = "89d4e8edb787f2bd4c81d319835c41e0fd9cfddd"
 
 [dependencies.crypto]
-git = "https://github.com/ziranlang/crypto.git"
-ref = "master"
+git = "https://git.waozi.xyz/ziranlang/crypto.git"
+ref = "b650c1444b99a672d78b5c1a54f7026b345c1dfe"
 
 [dependencies.workbook]
 git = "https://git.waozi.xyz/kryonlabs/workbook.git"
-ref = "beda2d582965c391b21d5824cc0e5204f4318617"
+ref = "c822694957674b839f2d20dc44fd4111fe06b914"
 
 [dependencies.taskmgr]
 git = "https://git.waozi.xyz/kryonlabs/taskmgr.git"
-ref = "7c23f286b27f031d2a446b015dc9b90ae87fa67d"
+ref = "05dd1a6130cff5c50928afc4a008150e8b367396"

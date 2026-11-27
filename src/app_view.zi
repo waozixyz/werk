@@ -1,0 +1,13 @@
+TextField :: #import "kryon/text_field";
+#import "kryon/session"
+#import "kryon/geometry"
+
+// What the running app sees this frame.
+AppView :: struct {
+    session: Session
+    bounds: Rectangle
+    dark: bool
+    key: s32
+    modifiers: s32
+    input: TextField.Input
+}

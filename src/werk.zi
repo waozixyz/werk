@@ -7,37 +7,42 @@ Text :: #import "kryon/text";
 Button :: #import "kryon/button";
 #import "kryon/text_align"
 #import "kryon/control_props"
-#import "kryon/tree_input"
 #import "kryon/tree"
 #import "kryon/session"
 #import "kryon/drawing_props"
 #import "kryon/geometry"
-// Werkzeug's own screens: the home screen of apps, the profile, and the bar
-// above the app that is open.
 #import "std/byte_text_linux"
 #import "std/text_buffer"
 #import "std/c_string"
-#import "kryon/key_input"
-#import "kryon/ScrollDevice"
-#import "kryon/Theme"
-#import "apps"
-#import "home"
-#import "entity_management"
-#import "profile"
-#import "platform"
-#import "migrate"
+#import "app_view"
 #import "node_url"
-#if #defined(PLATFORM_WEB) {
-    #import "browser_storage"
-    #import "entity_host"
-}
-#if #defined(ANDROID_BUILD) {
-    #import "android_fields"
-}
-#if !#defined(PLATFORM_WEB) {
-    #import "account"
-    #import "sync"
-    #import "device_link"
+#if #defined(WERK_HOSTED_SHELL) {
+    #import "werk_child_apps"
+    #import "werk_hosted_platform"
+    #import "kryon/app_context"
+    #import "kryon/app_protocol"
+} else {
+    #import "kryon/tree_input"
+    #import "kryon/key_input"
+    #import "kryon/ScrollDevice"
+    #import "kryon/Theme"
+    #import "apps"
+    #import "home"
+    #import "entity_management"
+    #import "profile"
+    #import "platform"
+    #import "migrate"
+    #if #defined(PLATFORM_WEB) {
+        #import "browser_storage"
+        #import "entity_host"
+    } else {
+        #import "account"
+        #import "sync"
+        #import "device_link"
+    }
+    #if #defined(ANDROID_BUILD) {
+        #import "android_fields"
+    }
 }
 Back :: #import "mingcute/mingcute_regular_left";
 
@@ -88,14 +93,16 @@ profile_height: float32;
 typed: [256]u8;
 keyboard_wanted: bool;
 WerkStart :: () {
-    MigratePassData()
-    LoadProfile()
-    #if #defined(PLATFORM_WEB) {
-        WerkSharedBrowserProfile()
+    #if !#defined(WERK_HOSTED_SHELL) {
+        MigratePassData()
+        LoadProfile()
+        #if #defined(PLATFORM_WEB) {
+            WerkSharedBrowserProfile()
+        }
     }
     unused CopyCString(ProfileNode(), node_text[:])
     LoadApps()
-    #if !#defined(PLATFORM_WEB) {
+    #if !#defined(PLATFORM_WEB) && !#defined(WERK_HOSTED_SHELL) {
         LoadAccount()
     }
 }
@@ -146,6 +153,15 @@ Action :: (session: Session, id: s32, label: string, bounds: Rectangle, selected
         props.emphasis = ButtonEmphasis.ButtonEmphasisFilled
     }
     return Button.Draw(session, props) != 0
+}
+
+#if !#defined(WERK_HOSTED_SHELL) {
+    WerkProfileButton :: (session: Session, bounds: Rectangle, label: string) -> bool {
+        avatar := Button.Props.{.key = cast(u64)12, .id = 12, .label = label, .bounds = bounds,
+            .image = ProfileImage(Rectangle.{}), .tone = ButtonTone.ButtonToneNeutral,
+            .emphasis = ButtonEmphasis.ButtonEmphasisSoft}
+        return Button.Draw(session, avatar) != 0
+    }
 }
 
 OpenHome :: () {
@@ -205,12 +221,9 @@ TopBar :: (session: Session, viewport: Rectangle) {
         #if !#defined(PLATFORM_WEB) {
             username = WerkAccountUsername()
         }
-        avatar := Button.Props.{.key = cast(u64)12, .id = 12,
-            .label = ifx username == "" then "Profile" else username,
-            .bounds = Rectangle.{bar.x + bar.width - profile_width - 8.0, bar.y + 8.0, profile_width, 40.0},
-            .image = ProfileImage(Rectangle.{}),
-            .tone = ButtonTone.ButtonToneNeutral, .emphasis = ButtonEmphasis.ButtonEmphasisSoft}
-        if Button.Draw(session, avatar) != 0 {
+        bounds := Rectangle.{bar.x + bar.width - profile_width - 8.0, bar.y + 8.0, profile_width, 40.0}
+        label := ifx username == "" then "Profile" else username
+        if WerkProfileButton(session, bounds, label) {
             #if #defined(PLATFORM_WEB) {
                 // Home already saved the tool that was closed. The shared
                 // library controller has no tool records to save here.
@@ -293,44 +306,46 @@ ApplyEdit :: (buffer: []u8, edit: TextField.Edit) {
     }
 }
 
-NameField :: (session: Session, bounds: Rectangle, input: TextField.Input) {
-    #if #defined(ANDROID_BUILD) {
-        if name_field.focused {
-            AndroidFieldRead(30, profile.name[:], *name_field.cursor, *name_field.anchor)
+#if !#defined(WERK_HOSTED_SHELL) {
+    NameField :: (session: Session, bounds: Rectangle, input: TextField.Input) {
+        #if #defined(ANDROID_BUILD) {
+            if name_field.focused {
+                AndroidFieldRead(30, profile.name[:], *name_field.cursor, *name_field.anchor)
+            }
         }
-    }
-    props := TextField.Props.{.key = cast(u64)30, .focus_id = 30, .bounds = bounds,
-        .label = "Name", .placeholder = "Your name", .value = ProfileName(),
-        .cursor = name_field.cursor, .anchor = name_field.anchor, .scroll_x = name_field.scroll_x,
-        .focused = name_field.focused, .max_bytes = 160, .max_codepoints = PROFILE_NAME_LIMIT}
-    if name_field.focused {
-        props.input = input
-    }
-    #if #defined(ANDROID_BUILD) {
-        // The input method edits the name through Android's EditText.
+        props := TextField.Props.{.key = cast(u64)30, .focus_id = 30, .bounds = bounds,
+            .label = "Name", .placeholder = "Your name", .value = ProfileName(),
+            .cursor = name_field.cursor, .anchor = name_field.anchor, .scroll_x = name_field.scroll_x,
+            .focused = name_field.focused, .max_bytes = 160, .max_codepoints = PROFILE_NAME_LIMIT}
         if name_field.focused {
-            props.input = TextField.Input.{}
+            props.input = input
         }
-    }
-    result := TextField.Draw(session, props)
-    if result.focused {
-        focused_top = bounds.y
-        focused_bottom = bounds.y + bounds.height
-    }
-    ApplyEdit(profile.name[:], result.edit)
-    name_field.cursor = result.cursor
-    name_field.anchor = result.anchor
-    name_field.scroll_x = result.scroll_x
-    #if #defined(ANDROID_BUILD) {
+        #if #defined(ANDROID_BUILD) {
+            // The input method edits the name through Android's EditText.
+            if name_field.focused {
+                props.input = TextField.Input.{}
+            }
+        }
+        result := TextField.Draw(session, props)
         if result.focused {
-            AndroidFieldSubmit(30, profile.name[:], name_field.cursor, name_field.anchor)
+            focused_top = bounds.y
+            focused_bottom = bounds.y + bounds.height
         }
-    }
-    was_focused := name_field.focused
-    name_field.focused = result.focused && !result.escaped
-    if was_focused && (!name_field.focused || result.committed) {
-        name_field.focused = false
-        unused SaveProfile()
+        ApplyEdit(profile.name[:], result.edit)
+        name_field.cursor = result.cursor
+        name_field.anchor = result.anchor
+        name_field.scroll_x = result.scroll_x
+        #if #defined(ANDROID_BUILD) {
+            if result.focused {
+                AndroidFieldSubmit(30, profile.name[:], name_field.cursor, name_field.anchor)
+            }
+        }
+        was_focused := name_field.focused
+        name_field.focused = result.focused && !result.escaped
+        if was_focused && (!name_field.focused || result.committed) {
+            name_field.focused = false
+            unused SaveProfile()
+        }
     }
 }
 
@@ -568,12 +583,17 @@ SaveNode :: () -> bool {
     if node_error {
         return false
     }
-    previous := profile.node
-    unused CopyCString(value, profile.node[:])
-    if !SaveProfile() {
-        profile.node = previous
-        node_error = true
-        return false
+    #if #defined(WERK_HOSTED_SHELL) {
+        node_error = !WerkSaveNode(value)
+        if node_error { return false }
+    } else {
+        previous := profile.node
+        unused CopyCString(value, profile.node[:])
+        if !SaveProfile() {
+            profile.node = previous
+            node_error = true
+            return false
+        }
     }
     node_field.focused = false
     return true
@@ -739,24 +759,63 @@ AppScreen :: (session: Session, area: Rectangle, key: s32, modifiers: s32, input
     keyboard_wanted = AppWantsKeyboard()
 }
 
-#program_export
-WerkFrame :: (session: Session, viewport: Rectangle) -> s32 {
-    ApplyTheme()
-    ClipboardTick()
-    WerkManagementPump()
-    #if !#defined(PLATFORM_WEB) {
-        SyncFrame()
-        LinkFrame()
+#if #defined(WERK_HOSTED_SHELL) {
+    started: bool;
+
+    #program_export
+    WerkHostedMain :: () -> s32 {
+        mode := AppMode()
+        if mode == APP_IDENTIFY {
+            AppIdentity("werkzeug")
+            AppDescribe("Werkzeug", "")
+            return APP_PROTOCOL
+        }
+        if mode == APP_SAVE {
+            saved := SaveApp(open_app) && SaveApp(EntityAppIndex())
+            return ifx saved then 0 else 1
+        }
+        if mode != APP_FRAME { return 1 }
+        if !started {
+            WerkStart()
+            started = true
+        }
+        WerkPlatformFrame()
+        session := AppSession()
+        viewport := AppBounds()
+        result := WerkDraw(session, viewport, AppKey(), AppModifiers(), AppFieldInput())
+        AppKeyboard(WerkKeyboard())
+        WerkPlatformTitle(WerkWindowTitle())
+        return result
     }
-    key := KeyboardTake(session)
-    modifiers := KeyboardModifiers(session)
-    text := TypedTextTake(session, typed[:])
-    input := TextFieldInputFor(key, modifiers, text)
-    pointer := PointerSample(session)
-    BeginScrollFrame(session, Vector2.{pointer.x, pointer.y}, pointer.pressed, pointer.down,
-        pointer.released, PointerWheelTake(session, viewport), SteadyClock())
-    background := Box.Props.{.key = cast(u64)1, .bounds = viewport,
-        .fill = ColorFromPacked(ThemePalette().background)}
+} else {
+    #program_export
+    WerkFrame :: (session: Session, viewport: Rectangle) -> s32 {
+        ApplyTheme()
+        ClipboardTick()
+        WerkManagementPump()
+        #if !#defined(PLATFORM_WEB) {
+            SyncFrame()
+            LinkFrame()
+        }
+        key := KeyboardTake(session)
+        modifiers := KeyboardModifiers(session)
+        text := TypedTextTake(session, typed[:])
+        input := TextFieldInputFor(key, modifiers, text)
+        pointer := PointerSample(session)
+        BeginScrollFrame(session, Vector2.{pointer.x, pointer.y}, pointer.pressed, pointer.down,
+            pointer.released, PointerWheelTake(session, viewport), SteadyClock())
+        return WerkDraw(session, viewport, key, modifiers, input)
+    }
+}
+
+WerkDraw :: (session: Session, viewport: Rectangle, key: s32, modifiers: s32, input: TextField.Input) -> s32 {
+    packed: u32
+    #if #defined(WERK_HOSTED_SHELL) {
+        packed = WerkPlatformBackground()
+    } else {
+        packed = ThemePalette().background
+    }
+    background := Box.Props.{.key = cast(u64)1, .bounds = viewport, .fill = ColorFromPacked(packed)}
     Box.Draw(session, background)
     keyboard_wanted = false
     content := viewport

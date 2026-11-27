@@ -32,11 +32,15 @@ profile.mkdir()
 (profile / "settings.txt").write_text("theme_mode=1\n")
 
 
-def command(*arguments):
-    return subprocess.check_output(arguments, env=environment, text=True, timeout=20)
+def command(*arguments, timeout=20):
+    return subprocess.check_output(arguments, env=environment, text=True, timeout=timeout)
 
 
-def capture(name):
+def recognize(picture, *options):
+    return command("tesseract", str(picture), "stdout", "--psm", "11", *options, timeout=75)
+
+
+def capture_variants(name):
     time.sleep(.3)
     picture = work / (name + ".png")
     command("import", "-window", window, str(picture))
@@ -46,8 +50,11 @@ def capture(name):
         labels.resize((source.width * 3, source.height * 3)).save(work / "labels.png")
         source.resize((source.width * 3, source.height * 3)).save(work / "full-text.png")
     # Keep both views: thresholding can erase thin strokes at narrow sizes.
-    return "\n".join(command("tesseract", str(work / target), "stdout", "--psm", "11")
-                     for target in ("labels.png", "full-text.png"))
+    return work / "labels.png", work / "full-text.png"
+
+
+def capture(name):
+    return "\n".join(recognize(picture) for picture in capture_variants(name))
 
 
 def click(x, y):
@@ -55,16 +62,14 @@ def click(x, y):
     # XTEST updates the private display's physical button state. XSendEvent
     # (--window) cannot represent a held press to the native SDL sampler.
     command("xdotool", "mousedown", "1")
-    time.sleep(.12)  # Keep the press visible to the native frame sampler.
+    time.sleep(.2)  # Keep the press visible to the native frame sampler.
     command("xdotool", "mouseup", "1")
     time.sleep(.2)
 
 
 def word_position(word):
-    capture("control")
-    for target in ("labels.png", "full-text.png"):
-        text = command("tesseract", str(work / target), "stdout", "--psm", "11",
-                       "-c", "tessedit_create_tsv=1")
+    for picture in capture_variants("control"):
+        text = recognize(picture, "-c", "tessedit_create_tsv=1")
         for item in csv.DictReader(io.StringIO(text), delimiter="\t"):
             if item["text"].strip() == word:
                 return ((int(item["left"]) + int(item["width"]) // 2) // 3,
@@ -124,7 +129,8 @@ try:
     pictures = work / "cache/werk/apps/entity/assets/entity"
     expected_pictures = {"abstract-amber.webp", "abstract-jade.webp", "abstract-violet.webp",
                          "flowers.webp", "pfp.webp", "wurm-base.webp", "wurm-reward-skins.webp",
-                         "wurm-skins.webp", "wurm-special-skins.webp"}
+                         "wurm-skins.webp", "wurm-special-skins.webp", "jungle-tiger.png",
+                         "jungle-toucan.png", "wurm.png"}
     expected_pictures.update(f"shovey-{index}.png" for index in range(8))
     assert {path.name for path in pictures.glob("*")} == expected_pictures, "Entity's bundled picture resources were not extracted"
     picture_diagnostics = []
@@ -138,7 +144,21 @@ try:
         'fixture_only': True, 'bundle': 'entity',
         'extraction_path': 'assets/entity', 'decoded': picture_diagnostics,
     }, indent=2) + '\n')
-    for name in ("Auth", "Calculator", "Clock", "Calendar", "Workbook", "Gallery", "Pass"):
+    click_word("Calculator")
+    expect_title("Calculator")
+    type_text("37+58")
+    key("Return")
+    result = capture("calculator-result")
+    assert re.search(r"^\s*95\s*$", result, re.M), result
+    click(28, 28)
+    expect_title("Werkzeug")
+    click_word("Calculator")
+    expect_title("Calculator")
+    reopened = capture("calculator-reopened")
+    assert re.search(r"^\s*95\s*$", reopened, re.M), reopened
+    click(28, 28)
+    expect_title("Werkzeug")
+    for name in ("Auth", "Clock", "Calendar", "Workbook", "Gallery", "Pass"):
         click_word(name)
         expect_title(name)
         assert "stopped" not in capture(name.lower()).lower(), name + " failed to run"
@@ -187,6 +207,8 @@ try:
     # Save sits directly to the right of Cancel on the same row.
     cancel = word_position("Cancel")
     click(310, cancel[1])
+    text = capture("properties-saved")
+    assert "Properties" not in text, text
     saved = json.loads(preferences.read_text())
     clock = next(item for item in saved["apps"] if item["id"] == "clock")
     assert clock["title"] == "Timepiece" and clock["icon"] == "auth", clock
@@ -201,6 +223,8 @@ try:
                                env=environment, capture_output=True, text=True, timeout=5)
         if found.returncode == 0:
             window = found.stdout.splitlines()[0]
+            command("xdotool", "windowsize", "--sync", window, "420", "760")
+            command("xdotool", "windowfocus", "--sync", window)
             if "Timepiece" in capture("restarted"):
                 break
         assert time.monotonic() < deadline, "Launcher preferences did not survive restart"

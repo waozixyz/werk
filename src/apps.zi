@@ -2,6 +2,7 @@ TextField :: #import "kryon/text_field";
 #import "kryon/tree_input"
 #import "kryon/session"
 #import "kryon/geometry"
+#import "app_view"
 // Runs the Werkzeug apps. Each app is its own bundle: the host checks every
 // capability it asks for, answers its calls and draws its widgets into the
 // host's session. An app's files, assets and secret belong to it alone.
@@ -73,16 +74,6 @@ App :: struct {
     started: bool
     spreadsheet: Spreadsheet.Context
     taskmgr: TaskMgr.Context
-}
-
-// What the running app sees this frame.
-AppView :: struct {
-    session: Session
-    bounds: Rectangle
-    dark: bool
-    key: s32
-    modifiers: s32
-    input: TextField.Input
 }
 
 apps: [APP_LIMIT]App;
@@ -502,25 +493,26 @@ AppAssetResolve :: (path: string) -> string {
     return path
 }
 
-AssetAllowed :: (path: string) -> bool {
+AppAssetAllowed :: (app: *App, path: string) -> bool {
     // Widgets without an image ask with an empty path.
     if path == "" {
         return true
     }
-    if running < 0 {
-        return false
-    }
-    if apps[running].bundled && TextUntilNul(apps[running].id[:]) == "gallery" {
+    if app.bundled && TextUntilNul(app.id[:]) == "gallery" {
         return Gallery.GalleryAssetAllowed(path)
     }
-    documents := TextUntilNul(apps[running].document_root[:])
+    documents := TextUntilNul(app.document_root[:])
     if documents != "" && path.count > documents.count + 1 &&
     path[:documents.count] == documents && path[documents.count] == cast(u8)47 {
         return AppFileNameValid(path[documents.count + 1:])
     }
-    folder := TextUntilNul(apps[running].asset_folder[:])
+    folder := TextUntilNul(app.asset_folder[:])
     return folder != "" && path.count > folder.count + 1 && path[0:folder.count] == folder &&
     path[folder.count] == cast(u8)47
+}
+
+AssetAllowed :: (path: string) -> bool {
+    return path == "" || (running >= 0 && AppAssetAllowed(*apps[running], path))
 }
 
 // Unpacks the bundle's assets/ files into the app's cache folder, so the

@@ -26,7 +26,6 @@ AUTH_DIR = $(shell $(PACKAGE_ZIRAN) pkg path auth $(LOCK_FLAGS))
 CRYPTO_DIR = $(shell $(PACKAGE_ZIRAN) pkg path crypto $(LOCK_FLAGS))
 # Qualified entries retain each package's import aliases while using the
 # consumer's locked compiler, UI library and runtime.
-PACKAGE_ID = $(shell python3 -c 'import json; print(json.load(open("ziran.lock"))["root"]["dependencies"]["$(1)"])')
 LIBOQS_FLAGS := -DCMAKE_BUILD_TYPE=MinSizeRel -DBUILD_SHARED_LIBS=OFF -DOQS_BUILD_ONLY_LIB=ON \
 	-DOQS_USE_OPENSSL=OFF -DOQS_DIST_BUILD=OFF -DOQS_OPT_TARGET=generic '-DOQS_MINIMAL_BUILD=SIG_ml_dsa_44;KEM_ml_kem_768'
 MONOCYPHER_SOURCES = $(MONOCYPHER_DIR)/src/monocypher.c $(MONOCYPHER_DIR)/src/optional/monocypher-ed25519.c
@@ -71,9 +70,10 @@ portable-apps: $(PORTABLE_BUNDLES)
 # reviewed payload must match both the build pin and the native host pin.
 build/apps/apps.zx: $(APPS_UI_SOURCES) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock apps-controller.sha256 Makefile scripts/ziran.sh
 	mkdir -p $(@D)
-	python3 '$(APPS_DIR)/scripts/build-ui.py' --project $(CURDIR) --output $(abspath $(@D)) \
-		--compiler $(if $(findstring /,$(ZIRAN)),$(abspath $(ZIRAN)),$(ZIRAN))
-	test "$$(cat $(@D)/apps.sha256)" = "$$(cat apps-controller.sha256)"
+	@$(ZIRAN) bundle $(PROJECT) --root $(APPS_DIR)/ui --define KRYON_HOSTED_UI \
+			--entry apps__apps:Main -o "$@.new" $(APPS_DIR)/ui/apps.zi && \
+		test "$$(sha256sum "$@.new" | cut -d " " -f 1)" = "$$(cat apps-controller.sha256)" && \
+		mv -f "$@.new" "$@"
 .SECONDEXPANSION:
 build/apps/%.zx: $$(wildcard apps/$$*/*.zi apps/$$*/assets/*) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile scripts/ziran.sh
 	mkdir -p $(@D)
@@ -82,18 +82,18 @@ build/apps/%.zx: $$(wildcard apps/$$*/*.zi apps/$$*/assets/*) $(CRYPTO_SOURCES) 
 
 build/apps/auth.zx: $(wildcard $(AUTH_DIR)/src/*.zi) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile scripts/ziran.sh
 	mkdir -p $(@D)
-	$(ZIRAN) bundle $(PROJECT) --root $(AUTH_DIR)/src --define KRYON_HOSTED_UI --define WERK_APP \
-		--entry $(call PACKAGE_ID,auth)_auth:Main -o $@ $(AUTH_DIR)/src/auth.zi
+	$(ZIRAN) bundle $(PROJECT) --root $(AUTH_DIR) --define KRYON_HOSTED_UI --define WERK_APP \
+		--entry auth__auth:Main -o $@ $(AUTH_DIR)/src/auth.zi
 
 build/apps/workbook.zx: $(wildcard $(WORKBOOK_DIR)/src/*.zi) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile
 	mkdir -p $(@D)
-	$(ZIRAN) bundle $(PROJECT) --root $(WORKBOOK_DIR)/src \
-		--define KRYON_HOSTED_UI --entry $(call PACKAGE_ID,workbook)_app:Main -o $@ $(WORKBOOK_DIR)/src/app.zi
+	$(ZIRAN) bundle $(PROJECT) --root $(WORKBOOK_DIR) \
+		--define KRYON_HOSTED_UI --entry workbook__app:Main -o $@ $(WORKBOOK_DIR)/src/app.zi
 
 build/apps/taskmgr.zx: $(wildcard $(TASKMGR_DIR)/src/*.zi) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile
 	mkdir -p $(@D)
-	$(ZIRAN) bundle $(PROJECT) --root $(TASKMGR_DIR)/src \
-		--define KRYON_HOSTED_UI --entry $(call PACKAGE_ID,taskmgr)_hosted:Main -o $@ $(TASKMGR_DIR)/src/hosted.zi
+	$(ZIRAN) bundle $(PROJECT) --root $(TASKMGR_DIR) \
+		--define KRYON_HOSTED_UI --entry taskmgr__hosted:Main -o $@ $(TASKMGR_DIR)/src/hosted.zi
 
 # These portable apps use their public package exports. Their UI sources may
 # advance independently; all bundles are emitted by this host's compiler.
@@ -103,8 +103,8 @@ build/apps/gallery.zx: $(wildcard apps/gallery/*.zi) apps/gallery/ziran.toml app
 
 build/apps/entity.zx: $(ENTITY_SOURCES) ziran.lock Makefile
 	mkdir -p $(@D)
-	$(ZIRAN) bundle $(PROJECT) --root $(ENTITY_DIR)/src --define KRYON_HOSTED_UI \
-		--asset-dir assets=$(ENTITY_DIR)/assets --entry $(call PACKAGE_ID,entity)_entity:Main -o $@ $(ENTITY_DIR)/src/entity.zi
+	$(ZIRAN) bundle $(PROJECT) --root $(ENTITY_DIR) --define KRYON_HOSTED_UI \
+		--asset-dir assets=$(ENTITY_DIR)/assets --entry entity__entity:Main -o $@ $(ENTITY_DIR)/src/entity.zi
 
 # The portable bundle runtime the host links, built from the locked Ziran.
 .PHONY: runtime-cache-force
@@ -127,10 +127,41 @@ build/werk: build/generated/desktop/.complete build/ziran/libziran.a build/liboq
 		build/generated/desktop/*.c $(MONOCYPHER_SOURCES) build/ziran/libziran.a build/liboqs/lib/liboqs.a \
 		$(shell pkg-config --libs sdl2 cairo freetype2 fontconfig pangocairo gtk+-3.0) -lX11 -l:libcurl.so.4 -lm -lpthread -o $@.new
 	mv -f $@.new $@
+# The ZX shell uses its own desktop player and the same released tool payloads.
+.PHONY: zx-shell zx-shell-test
+build/Werkzeug.zx: $(wildcard src/*.zi) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.toml ziran.lock Makefile
+	mkdir -p $(@D)
+	$(ZIRAN) bundle $(PROJECT) --define KRYON_HOSTED_UI --define WERK_HOSTED_SHELL \
+		--entry werk:WerkHostedMain -o $@.new src/werk.zi
+	mv -f $@.new $@
+build/generated/zx-config/werk_zx_identity.c: build/Werkzeug.zx
+	mkdir -p $(@D)
+	printf 'const char *werk_zx_shell_sha256(void) { return "%s"; }\n' "$$(sha256sum $< | cut -d ' ' -f 1)" > $@.new
+	mv -f $@.new $@
+build/generated/zx-player/.complete: $(wildcard src/*.zi) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) $(ENTITY_SOURCES) ziran.toml ziran.lock Makefile
+	rm -rf $(@D)
+	mkdir -p $(@D)
+	$(ZIRAN) build $(PROJECT) --target=c --define PLATFORM_DESKTOP --define WERK_ZX_PLAYER \
+		--entry werk_zx_player:main -o $(@D) src/werk_zx_player.zi
+	touch $@
+build/werk-zx-player: build/Werkzeug.zx build/generated/zx-config/werk_zx_identity.c build/generated/zx-player/.complete build/ziran/libziran.a build/liboqs/lib/liboqs.a Makefile
+	$(CC) $(CFLAGS) -Ibuild/generated/zx-player -I$(MONOCYPHER_DIR)/src -I$(MONOCYPHER_DIR)/src/optional \
+		build/generated/zx-player/*.c build/generated/zx-config/werk_zx_identity.c $(MONOCYPHER_SOURCES) build/ziran/libziran.a build/liboqs/lib/liboqs.a \
+		$(shell pkg-config --libs sdl2 cairo freetype2 fontconfig pangocairo gtk+-3.0 glib-2.0 x11) \
+		$(shell pkg-config --libs opus 2>/dev/null || printf '%s' '-l:libopus.so.0') -l:libcurl.so.4 -lm -ldl -lpthread -o $@.new
+	mv -f $@.new $@
+zx-shell-test: zx-shell
+	build/werk-zx-player --check build/Werkzeug.zx
+	! build/werk-zx-player --check build/apps/apps.zx
+	WERK_TEST_BINARY="$(abspath build/werk-zx-player)" WERK_TEST_ASSETS="$(abspath build)" \
+		WERK_APPS_TEST_OUTPUT="$(abspath build/zx-apps-gui-test)" KRYON_APP_DATA="$(abspath build/zx-apps-gui-test/kryon-data)" \
+		python3 scripts/private-display.py python3 scripts/apps_gui_test.py
+
 build/pfp.webp: $(KRYON_DIR)/icons/pfp.webp
 	cp $< $@
 # Launcher artwork for the bundled tools, beside the host like pfp.webp.
 TOOL_ICONS := $(wildcard assets/tools/*.webp assets/tools/*.png)
+zx-shell: build/Werkzeug.zx build/werk-zx-player build/pfp.webp $(TOOL_ICONS:assets/%=build/%) apps
 build/tools/%: assets/tools/%
 	mkdir -p $(@D)
 	cp $< $@
@@ -266,7 +297,7 @@ install-cli: cli
 	mkdir -p $(BIN_DIR)
 	install -m 0755 pass $(BIN_DIR)/pass
 install-gui: gui
-	mkdir -p "$(BIN_DIR)" "$(DATA_DIR)/applications" "$(DATA_DIR)/icons/hicolor/512x512/apps" "$(DATA_DIR)/mime/packages"
+	mkdir -p "$(BIN_DIR)" "$(DATA_DIR)/applications" "$(DATA_DIR)/icons/hicolor/512x512/apps"
 	install -d -m 0700 "$(LIB_DIR)" "$(LIB_DIR)/apps"
 	install -m 0755 build/werk "$(BIN_DIR)/werk.new"
 	mv -f "$(BIN_DIR)/werk.new" "$(BIN_DIR)/werk"
@@ -275,8 +306,6 @@ install-gui: gui
 	install -d -m 0755 "$(LIB_DIR)/tools"
 	install -m 0644 $(TOOL_ICONS) "$(LIB_DIR)/tools/"
 	python3 scripts/install-launchers.py --data-dir "$(DATA_DIR)" --bin-dir "$(BIN_DIR)" $(if $(filter-out $(HOME),$(DESKTOP_DIR)),--desktop-dir "$(DESKTOP_DIR)")
-	install -m 0644 packaging/linux/werk-bundle.xml "$(DATA_DIR)/mime/packages/werk-bundle.xml"
-	@if command -v update-mime-database >/dev/null; then update-mime-database "$(DATA_DIR)/mime"; fi
 	@if command -v update-desktop-database >/dev/null; then update-desktop-database "$(DATA_DIR)/applications"; fi
 uninstall-cli:
 	rm -f $(BIN_DIR)/pass
