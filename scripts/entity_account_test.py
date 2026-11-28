@@ -12,7 +12,7 @@ import threading
 from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
-ZIRAN = os.environ.get('ZIRAN_BIN', str(ROOT / 'scripts/ziran.sh'))
+ZIRAN = os.environ.get('ZIRAN_BIN', 'ziran')
 ENV = {key: value for key, value in os.environ.items()
        if key not in ('DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS')}
 
@@ -25,11 +25,12 @@ output = ROOT / 'build/entity-account-test'
 output.mkdir(parents=True, exist_ok=True)
 generated = output / 'generated'
 shutil.rmtree(generated, ignore_errors=True)
-subprocess.run([ZIRAN, 'build', '--project', '--root', str(ROOT), '--define', 'PLATFORM_DESKTOP',
+subprocess.run([ZIRAN, 'build', '--project', '--root', str(ROOT),
+                '--module-path', str(ROOT / 'tests'), '--define', 'PLATFORM_DESKTOP',
                 '--bind-host', 'entity_account_test', '--target=c',
                 '--entry', 'entity_account_test:Check', '-o', str(generated),
                 'tests/entity_account_test.zi'], cwd=ROOT, env=ENV, check=True)
-(generated / 'main.c').write_text('#include "tests/entity_account_test.h"\n#include <stdio.h>\n#include <string.h>\n'
+(generated / 'main.c').write_text('#include "entity_account_test.h"\n#include <stdio.h>\n#include <string.h>\n'
     'int main(void) { int result = Check(); if (result) fprintf(stderr, "Entity account fixture %d failed\\n", result); return result != 0; }\n')
 executable = output / 'test'
 desktop_libraries = shlex.split(subprocess.check_output(
@@ -81,7 +82,7 @@ class PictureNode(BaseHTTPRequestHandler):
 
     def do_POST(self):
         assert self.path == '/api/v1/sync/login'
-        assert self.headers.get('X-Daochi-User') and self.headers.get('X-Daochi-Signature')
+        assert self.headers.get('X-Mesh-User') and self.headers.get('X-Mesh-Signature')
         body = self.rfile.read(int(self.headers['Content-Length']))
         assert isinstance(json.loads(body), dict)
         requests.append('login')

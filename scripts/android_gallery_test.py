@@ -203,6 +203,9 @@ label("Album")
 assert pixels("red-thumbnail", "red") > 500, "Local PNG thumbnail was not rendered"
 assert pixels("blue-thumbnail", "blue") > 500, "Local JPEG thumbnail was not rendered"
 click("a.png")
+# The grid thumbnails also contain the fixture colors; wait for the viewer
+# controls before measuring its initial fitted image.
+label("Zoom in")
 assert pixels("red-viewer", "red") > 5000, "Selected local image was not rendered"
 yellow = pixels("fit-marker", "yellow")
 click("in")

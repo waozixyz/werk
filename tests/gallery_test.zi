@@ -110,8 +110,9 @@ Check :: () -> s32 {
     Host.GalleryHostService("name:3") != "z.JPG" || Host.GalleryHostService("name:4") != "été.png" { return 16 }
     if Host.GalleryHostService("asset:0") != "" || Host.GalleryHostService("asset:999") != "" || Host.GalleryHostService("name:-1") != "" { return 17 }
     if Host.GalleryAssetAllowed("/etc/passwd") || Host.GalleryAssetAllowed(Env("WERK_GALLERY_TEST_OUTSIDE")) { return 18 }
-    photo := Host.GalleryHostService("asset:1")
-    if photo == "" || !Host.GalleryAssetAllowed(photo) { return 19 }
+    photo: [Model.PATH_CAPACITY]u8
+    unused CopyCString(Host.GalleryHostService("asset:1"), photo[:])
+    if TextUntilNul(photo[:]) == "" || !Host.GalleryAssetAllowed(TextUntilNul(photo[:])) { return 19 }
     if Host.GalleryHostService("can-up") != "no" { return 20 }
     unused Host.GalleryHostService("up")
     if Host.GalleryHostService("count") != "5" { return 21 }
@@ -129,7 +130,7 @@ Check :: () -> s32 {
     if Host.GalleryHostService("asset:0") == "" { return 46 }
     unused CopyCString(TextUntilNul(original_private[:]), Host.private_root[:])
     // Previously issued paths no longer belong to the current listing.
-    if Host.GalleryAssetAllowed(photo) { return 23 }
+    if Host.GalleryAssetAllowed(TextUntilNul(photo[:])) { return 23 }
     unused Host.GalleryHostService("up")
     if Host.GalleryHostService("count") != "5" { return 24 }
     unused Host.GalleryHostService("refresh")

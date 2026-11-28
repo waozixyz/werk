@@ -111,7 +111,7 @@ def makeApps = tasks.register('makeApps', Exec) {
 }
 def kryonSource = providers.environmentVariable('KRYON_DIR').orElse(providers.exec {
     workingDir rootProject.file('..')
-    commandLine (System.getenv('WERK_ZIRAN_COMMAND') ?: rootProject.file('../scripts/ziran.sh').absolutePath), 'pkg', 'path', 'kryon'
+    commandLine (System.getenv('WERK_ZIRAN_COMMAND') ?: 'ziran'), 'pkg', 'path', 'kryon'
 }.standardOutput.asText.map { it.trim() })
 // Entity owns the account policy; Kryon supplies the shared Android consent UI.
 apply from: new File(kryonSource.get(), 'templates/android-account-handoff.gradle')

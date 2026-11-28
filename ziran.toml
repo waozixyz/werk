@@ -6,20 +6,21 @@ module_roots = ["src", "apps/pass", "apps/calculator", "apps/clock", "apps/calen
 
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "23dece1339d51cf51730be438325605e6ec29c87"
+ref = "fe57aa00fe91541afd347d3be0aad7fcf8d3044f"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "3fc33496121382cc31a53a8c3178e0f2c90977fb"
+ref = "289f3daba4214dfa33dadd6981ea2339cbcd0757"
 
 [dependencies.apps]
 git = "https://git.waozi.xyz/waozi/apps.git"
-ref = "b0823b8067321ceb3c476a01e60d0d1c57a9b446"
+ref = "34b108efcecfde4fc52e5bb2f8af5629ba6b068d"
 
 [install]
 bin = "werk"
 
 [tool.kryon]
+entry = "src/werk_view.tsx"
 default_profile = "desktop"
 
 [tool.kryon.profiles.desktop]
@@ -32,11 +33,11 @@ ref = "9cc6872f75447c3a24c16764f9829d0f58751cb0"
 
 [dependencies.mesh_client]
 git = "https://git.waozi.xyz/ziranlang/mesh-client.git"
-ref = "d99d9e9802061f726773a0f89d15ec4ed3366957"
+ref = "84ce51938ece21e1cf531beecd3b10f48c890bf9"
 
 [dependencies.oqs]
-git = "https://github.com/ziranlang/oqs.git"
-ref = "master"
+git = "https://git.waozi.xyz/ziranlang/oqs.git"
+ref = "22d2ddbdc236796953c905a05a2cebf5ab1b4ff3"
 
 [dependencies.liboqs]
 git = "https://github.com/open-quantum-safe/liboqs.git"
@@ -50,11 +51,11 @@ source = true
 
 [dependencies.entity]
 git = "https://git.waozi.xyz/waozi/entity.git"
-ref = "e786fea5ca9769ee88747f7dc3ca2cb75684fe90"
+ref = "2827f09d736c1aa60dba48826958ee1f055c48bb"
 
 [dependencies.auth]
 git = "https://git.waozi.xyz/waozi/auth.git"
-ref = "53d3eddef0c4edec62d78f741638193a8ebaa419"
+ref = "76259a39d4ad24c2e2849b516346aa61ddb60684"
 
 [dependencies.crypto]
 git = "https://git.waozi.xyz/ziranlang/crypto.git"
@@ -62,8 +63,8 @@ ref = "b650c1444b99a672d78b5c1a54f7026b345c1dfe"
 
 [dependencies.workbook]
 git = "https://git.waozi.xyz/kryonlabs/workbook.git"
-ref = "cf616da454fd956b54fad5ff5631c5bffe57799f"
+ref = "0f2c45e21500445247c7abb8a28309135d7f65fa"
 
 [dependencies.taskmgr]
 git = "https://git.waozi.xyz/kryonlabs/taskmgr.git"
-ref = "05dd1a6130cff5c50928afc4a008150e8b367396"
+ref = "8ea55aebce455eda4e7d3d91f231c0c7fe36aefa"

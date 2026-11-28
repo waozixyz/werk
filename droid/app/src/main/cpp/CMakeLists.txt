@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
 project(Werkzeug C ASM)
 get_filename_component(REPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../../.." ABSOLUTE)
-set(ZIRAN "${REPO_ROOT}/scripts/ziran.sh")
+set(ZIRAN ziran)
 if(DEFINED ENV{WERK_ZIRAN_COMMAND} AND NOT "$ENV{WERK_ZIRAN_COMMAND}" STREQUAL "")
-    get_filename_component(ZIRAN "$ENV{WERK_ZIRAN_COMMAND}" ABSOLUTE BASE_DIR "${REPO_ROOT}")
+    set(ZIRAN "$ENV{WERK_ZIRAN_COMMAND}")
 endif()
 set(GENERATED "${CMAKE_BINARY_DIR}/ziran")
 set(DEFINES --define ANDROID_BUILD --target-os android)
@@ -45,7 +45,7 @@ werk_package(MONOCYPHER_DIR monocypher "")
 werk_package(WORKBOOK_DIR workbook "")
 werk_package(TASKMGR_DIR taskmgr "")
 file(GLOB_RECURSE SOURCE_INPUTS CONFIGURE_DEPENDS
-    "${REPO_ROOT}/src/*.zi" "${REPO_ROOT}/src/*.tsx" "${REPO_ROOT}/apps/gallery/*.zi" "${REPO_ROOT}/apps/gallery/*.tsx" "${WORKBOOK_DIR}/src/*.zi" "${WORKBOOK_DIR}/src/*.tsx" "${TASKMGR_DIR}/src/*.zi" "${KRYON_DIR}/src/*.zi" "${ZIRAN_ROOT}/std/*.zi")
+    "${REPO_ROOT}/src/*.zi" "${REPO_ROOT}/src/*.tsx" "${REPO_ROOT}/apps/gallery/*.zi" "${REPO_ROOT}/apps/gallery/*.tsx" "${WORKBOOK_DIR}/src/*.zi" "${WORKBOOK_DIR}/src/*.tsx" "${TASKMGR_DIR}/src/*.zi" "${TASKMGR_DIR}/src/*.ts" "${TASKMGR_DIR}/src/*.tsx" "${KRYON_DIR}/src/*.zi" "${KRYON_DIR}/src/*.ts" "${KRYON_DIR}/src/*.tsx" "${ZIRAN_ROOT}/std/*.zi")
 list(APPEND SOURCE_INPUTS "${REPO_ROOT}/ziran.toml" "${REPO_ROOT}/ziran.lock" "${REPO_ROOT}/scripts/runtime_cache.py")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${SOURCE_INPUTS})
 file(REMOVE_RECURSE "${GENERATED}")
@@ -56,11 +56,7 @@ execute_process(COMMAND "${ZIRAN}" build --project ${LOCK_FLAGS} ${DEFINES}
     WORKING_DIRECTORY "${REPO_ROOT}" COMMAND_ERROR_IS_FATAL ANY)
 file(GLOB GENERATED_SOURCES CONFIGURE_DEPENDS "${GENERATED}/*.c")
 # Kryon's Android glue compiles its thread configurator with the same zi2c.
-foreach(candidate "${ZIRAN_ROOT}/build/bin/zi2c" "${REPO_ROOT}/build/ziran-bootstrap/build/bin/zi2c")
-    if(NOT ZI2C_BIN AND EXISTS "${candidate}")
-        set(ZI2C_BIN "${candidate}")
-    endif()
-endforeach()
+set(ZI2C_BIN "${ZIRAN_ROOT}/build/bin/zi2c")
 include("${KRYON_DIR}/cmake/KryonAndroid.cmake")
 kryon_android_codecs("${WEBP_DIR}" "${AVIF_DIR}" "${AOM_DIR}")
 # The portable runtime that runs the app bundles, built from the locked Ziran
@@ -69,7 +65,7 @@ set(BUNDLE_RUNTIME_DIR "${CMAKE_BINARY_DIR}/bundle-runtime")
 # Use the host's installed GNU Make, including an SDK-provided executable.
 # All code generators run on the host; only runtime objects target the ABI.
 find_program(WERK_MAKE_COMMAND NAMES make gmake REQUIRED)
-execute_process(COMMAND "${WERK_MAKE_COMMAND}" -j4 -C "${ZIRAN_ROOT}"
+execute_process(COMMAND "${WERK_MAKE_COMMAND}" -j1 -C "${ZIRAN_ROOT}"
     "BUILD_DIR=${BUNDLE_RUNTIME_DIR}"
     "CC=${CMAKE_C_COMPILER} --target=${CMAKE_C_COMPILER_TARGET} --sysroot=${CMAKE_SYSROOT}"
     "AR=${CMAKE_AR}" "OBJCOPY=${CMAKE_OBJCOPY}"

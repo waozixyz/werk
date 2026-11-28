@@ -78,9 +78,12 @@ def start():
                 with Image.open(output / "startup.png") as source:
                     labels = source.convert("L").point(lambda value: 0 if value < 140 else 255)
                     labels.resize((source.width * 3, source.height * 3)).save(output / "startup-labels.png")
-                text = command("tesseract", str(output / "startup-labels.png"), "stdout", "--psm", "11")
-                if all(name in text for name in ("Pass", "Auth", "Calculator", "Clock")):
-                    return
+                # Thresholding can merge the small dashboard label's letters;
+                # keep the original reading, as click_word does for controls.
+                for picture in ("startup.png", "startup-labels.png"):
+                    text = command("tesseract", str(output / picture), "stdout", "--psm", "11")
+                    if all(name in text for name in ("Pass", "Auth", "Calculator", "Clock")):
+                        return
             raise AssertionError("Werkzeug did not finish drawing its home screen")
         time.sleep(0.1)
     raise AssertionError("Werkzeug did not show its window")

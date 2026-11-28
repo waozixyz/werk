@@ -2,8 +2,10 @@ import * as Model from "calculator";
 import * as Arithmetic from "arithmetic";
 import * as Context from "kryon/app_context";
 import * as NativeButton from "kryon/button";
-import * as Box from "kryon/box";
-import * as Text from "kryon/text";
+import { Box } from "kryon/tsx/box";
+import * as NativeText from "kryon/text";
+import { Text } from "kryon/tsx/text";
+import { Button } from "kryon/tsx/button";
 import * as DeleteBack from "mingcute/mingcute_regular_delete_back";
 import { Session } from "kryon/session";
 import { Rectangle } from "kryon/geometry";
@@ -13,9 +15,9 @@ import { TextUntilNul } from "std/text_buffer";
 
 interface TabProps { session: Session; id: s32; label: string; bounds: Rectangle; active: boolean; }
 function Tab(p: TabProps): boolean {
-    return NativeButton.Draw(p.session, {key: u64(p.id), id: p.id, bounds: p.bounds, label: p.label,
+    return <Button session={p.session} props={{key: u64(p.id), id: p.id, bounds: p.bounds, label: p.label,
         tone: p.active ? ButtonTone.ButtonToneAccent : ButtonTone.ButtonToneNeutral,
-        emphasis: p.active ? ButtonEmphasis.ButtonEmphasisFilled : ButtonEmphasis.ButtonEmphasisSoft}) !== s32(0);
+        emphasis: p.active ? ButtonEmphasis.ButtonEmphasisFilled : ButtonEmphasis.ButtonEmphasisSoft}}/>;
 }
 interface KeyProps { session: Session; index: s32; value: Model.Key; bounds: Rectangle; }
 function CalculatorKey(p: KeyProps): void {
@@ -24,7 +26,7 @@ function CalculatorKey(p: KeyProps): void {
         tone: p.value.accent ? ButtonTone.ButtonToneAccent : ButtonTone.ButtonToneNeutral,
         emphasis: p.value.accent ? ButtonEmphasis.ButtonEmphasisFilled : ButtonEmphasis.ButtonEmphasisSoft};
     if (p.value.action === Model.ACTION_DELETE) { props.icon_shape = DeleteBack.Shape; props.label = ""; }
-    if (NativeButton.Draw(p.session, props) !== s32(0)) { Model.Press(p.value); }
+    if (<Button session={p.session} props={props}/>) { Model.Press(p.value); }
 }
 
 export function CalculatorScreen(): void {
@@ -44,20 +46,22 @@ export function CalculatorScreen(): void {
     }
     top += float32(36) + gap;
     const displayHeight = Model.scientific ? float32(104) : float32(112);
-    <RenderBox session={session} props={{key: u64(3), bounds: {x: left, y: top, width: width, height: displayHeight}, radius: float32(12)}}/>;
-    let shown = Model.ExpressionText();
-    if (shown === "") { shown = "0"; }
-    let font = s32(32);
-    if (shown.count > s64(18)) { font = s32(24); }
-    if (shown.count > s64(28)) { font = s32(18); }
-    <RenderText session={session} props={{key: u64(4), bounds: {x: left + float32(16), y: top + float32(14), width: width - float32(32), height: float32(48)},
-        text: shown, size: font, align: TextAlign.TextAlignEnd, wrap: Text.Wrap.TextWrapEllipsis}}/>;
-    <RenderText session={session} props={{key: u64(5), bounds: {x: left + float32(16), y: top + displayHeight - float32(36), width: width - float32(32), height: float32(24)},
-        text: TextUntilNul(Model.result_text[:]), size: s32(16), align: TextAlign.TextAlignEnd}}/>;
+    <Box session={session} props={{key: u64(3), bounds: {x: left, y: top, width: width, height: displayHeight}, radius: float32(12)}}/>;
+    {
+        let shown = Model.ExpressionText();
+        if (shown === "") { shown = "0"; }
+        let font = s32(32);
+        if (shown.count > s64(18)) { font = s32(24); }
+        if (shown.count > s64(28)) { font = s32(18); }
+        <Text session={session} props={{key: u64(4), bounds: {x: left + float32(16), y: top + float32(14), width: width - float32(32), height: float32(48)},
+            text: shown, size: font, align: TextAlign.TextAlignEnd, wrap: NativeText.Wrap.TextWrapEllipsis}}/>;
+        <Text session={session} props={{key: u64(5), bounds: {x: left + float32(16), y: top + displayHeight - float32(36), width: width - float32(32), height: float32(24)},
+            text: TextUntilNul(nativeSlice(Model.result_text)), size: s32(16), align: TextAlign.TextAlignEnd}}/>;
+    }
     if (Model.scientific) {
-        if (NativeButton.Draw(session, {key: u64(6), id: s32(6), bounds: {x: left + float32(10), y: top + displayHeight - float32(38), width: float32(64), height: float32(28)},
+        if (<Button session={session} props={{key: u64(6), id: s32(6), bounds: {x: left + float32(10), y: top + displayHeight - float32(38), width: float32(64), height: float32(28)},
             label: Arithmetic.degrees ? "DEG" : "RAD", size: ControlSize.ControlSizeSmall,
-            tone: ButtonTone.ButtonToneNeutral, emphasis: ButtonEmphasis.ButtonEmphasisSoft}) !== s32(0)) {
+            tone: ButtonTone.ButtonToneNeutral, emphasis: ButtonEmphasis.ButtonEmphasisSoft}}/>) {
             Arithmetic.degrees = !Arithmetic.degrees; Model.SaveSettings();
         }
     }
@@ -78,9 +82,3 @@ export function CalculatorScreen(): void {
         <CalculatorKey session={session} index={index} value={value} bounds={bounds}/>;
     }
 }
-
-interface RenderTextProps { session: Session; props: Text.Props; }
-function RenderText(widget: RenderTextProps): void { Text.Draw(widget.session, widget.props); }
-
-interface RenderBoxProps { session: Session; props: Box.Props; }
-function RenderBox(widget: RenderBoxProps): void { Box.Draw(widget.session, widget.props); }

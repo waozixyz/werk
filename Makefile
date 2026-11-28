@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := all
-ZIRAN ?= ./scripts/ziran.sh
+ZIRAN ?= ziran
 # Gradle invokes make again for portable bundles. Inherited environment
 # variables otherwise export these shell-derived paths while resolving them.
 unexport ZIRAN_ROOT KRYON_DIR MINGCUTE_DIR LIBOQS_DIR MONOCYPHER_DIR QRCODE_DIR WORKBOOK_DIR TASKMGR_DIR ENTITY_DIR APPS_DIR AUTH_DIR CRYPTO_DIR
@@ -9,21 +9,21 @@ LOCK_FLAGS := $(if $(wildcard ziran.local.toml),,--locked)
 # Package resolution may build its compiler. Do not pass this make's target
 # overrides or jobserver descriptors to that independent package build.
 PACKAGE_ZIRAN = env -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES $(ZIRAN)
-ZIRAN_ROOT = $(shell $(PACKAGE_ZIRAN) pkg path ziran $(LOCK_FLAGS))
-KRYON_DIR = $(shell $(PACKAGE_ZIRAN) pkg path kryon $(LOCK_FLAGS))
-MINGCUTE_DIR = $(shell $(PACKAGE_ZIRAN) pkg path mingcute $(LOCK_FLAGS))
+ZIRAN_ROOT := $(shell $(PACKAGE_ZIRAN) pkg path ziran $(LOCK_FLAGS))
+KRYON_DIR := $(shell $(PACKAGE_ZIRAN) pkg path kryon $(LOCK_FLAGS))
+MINGCUTE_DIR := $(shell $(PACKAGE_ZIRAN) pkg path mingcute $(LOCK_FLAGS))
 # Account sync: ML-DSA-44 account keys from liboqs, and Ed25519, X25519,
 # BLAKE2b and XChaCha20-Poly1305 from Monocypher.
-LIBOQS_DIR = $(shell $(PACKAGE_ZIRAN) pkg path liboqs $(LOCK_FLAGS))
-MONOCYPHER_DIR = $(shell $(PACKAGE_ZIRAN) pkg path monocypher $(LOCK_FLAGS))
-QRCODE_DIR = $(shell $(PACKAGE_ZIRAN) pkg path qrcode $(LOCK_FLAGS))
-WORKBOOK_DIR = $(shell $(PACKAGE_ZIRAN) pkg path workbook $(LOCK_FLAGS))
-TASKMGR_DIR = $(shell $(PACKAGE_ZIRAN) pkg path taskmgr $(LOCK_FLAGS))
-ENTITY_DIR = $(shell $(PACKAGE_ZIRAN) pkg path entity $(LOCK_FLAGS))
-APPS_DIR = $(shell $(PACKAGE_ZIRAN) pkg path apps $(LOCK_FLAGS))
+LIBOQS_DIR := $(shell $(PACKAGE_ZIRAN) pkg path liboqs $(LOCK_FLAGS))
+MONOCYPHER_DIR := $(shell $(PACKAGE_ZIRAN) pkg path monocypher $(LOCK_FLAGS))
+QRCODE_DIR := $(shell $(PACKAGE_ZIRAN) pkg path qrcode $(LOCK_FLAGS))
+WORKBOOK_DIR := $(shell $(PACKAGE_ZIRAN) pkg path workbook $(LOCK_FLAGS))
+TASKMGR_DIR := $(shell $(PACKAGE_ZIRAN) pkg path taskmgr $(LOCK_FLAGS))
+ENTITY_DIR := $(shell $(PACKAGE_ZIRAN) pkg path entity $(LOCK_FLAGS))
+APPS_DIR := $(shell $(PACKAGE_ZIRAN) pkg path apps $(LOCK_FLAGS))
 # Auth is its own package; SHA-256 and PBKDF2 come from the crypto package.
-AUTH_DIR = $(shell $(PACKAGE_ZIRAN) pkg path auth $(LOCK_FLAGS))
-CRYPTO_DIR = $(shell $(PACKAGE_ZIRAN) pkg path crypto $(LOCK_FLAGS))
+AUTH_DIR := $(shell $(PACKAGE_ZIRAN) pkg path auth $(LOCK_FLAGS))
+CRYPTO_DIR := $(shell $(PACKAGE_ZIRAN) pkg path crypto $(LOCK_FLAGS))
 # Qualified entries retain each package's import aliases while using the
 # consumer's locked compiler, UI library and runtime.
 LIBOQS_FLAGS := -DCMAKE_BUILD_TYPE=MinSizeRel -DBUILD_SHARED_LIBS=OFF -DOQS_BUILD_ONLY_LIB=ON \
@@ -36,10 +36,10 @@ DESKTOP_DIR ?= $(shell xdg-user-dir DESKTOP 2>/dev/null)
 # The tool bundles and Werkzeug's other files.
 LIB_DIR ?= $(HOME)/.local/lib/werk
 WEB_CC ?= $(if $(wildcard $(HOME)/emsdk/upstream/emscripten/emcc),$(HOME)/emsdk/upstream/emscripten/emcc,emcc)
-SOURCES := $(wildcard src/*.zi src/*.tsx apps/*/*.zi apps/*/*.tsx)
-LIBRARY_SOURCES = $(wildcard $(KRYON_DIR)/src/ui/*.zi $(KRYON_DIR)/src/ui/*/module.zi $(KRYON_DIR)/src/backend/*.zi $(KRYON_DIR)/src/backend/*/module.zi $(ZIRAN_ROOT)/std/*.zi)
+SOURCES := $(wildcard src/*.zi src/*.ts src/*.tsx apps/*/*.zi apps/*/*.ts apps/*/*.tsx)
+LIBRARY_SOURCES = $(wildcard $(KRYON_DIR)/src/ui/*.zi $(KRYON_DIR)/src/ui/*/*.zi $(KRYON_DIR)/src/tsx/*.zi $(KRYON_DIR)/src/tsx/*.ts $(KRYON_DIR)/src/tsx/*.tsx $(KRYON_DIR)/src/backend/*.zi $(KRYON_DIR)/src/backend/*/*.zi $(ZIRAN_ROOT)/std/*.zi $(ZIRAN_ROOT)/std/*/*.zi)
 ZIRAN_RUNTIME_SOURCES = $(wildcard $(ZIRAN_ROOT)/cmd/zir/*.[ch] $(ZIRAN_ROOT)/include/*.h)
-ENTITY_SOURCES = $(wildcard $(ENTITY_DIR)/src/*.zi $(ENTITY_DIR)/assets/entity/*)
+ENTITY_SOURCES = $(wildcard $(ENTITY_DIR)/src/*.zi $(ENTITY_DIR)/src/*.ts $(ENTITY_DIR)/src/*.tsx $(ENTITY_DIR)/assets/entity/*)
 CFLAGS := -std=c99 -O2 -Wno-unused-variable -I$(ZIRAN_ROOT)/include
 PROJECT := --project $(LOCK_FLAGS)
 ANDROID_ABIS ?= armeabi-v7a,arm64-v8a
@@ -63,24 +63,24 @@ APPS := pass calculator clock calendar gallery
 PORTABLE_BUNDLES := $(APPS:%=build/apps/%.zx) build/apps/auth.zx build/apps/entity.zx build/apps/apps.zx build/apps/workbook.zx build/apps/taskmgr.zx
 APP_BUNDLES := $(PORTABLE_BUNDLES)
 CRYPTO_SOURCES = $(wildcard $(CRYPTO_DIR)/src/*.zi)
-APPS_UI_SOURCES = $(wildcard $(APPS_DIR)/src/*.zi $(APPS_DIR)/ui/*.zi $(APPS_DIR)/ui/locales/*.json)
+APPS_UI_SOURCES = $(wildcard $(APPS_DIR)/src/*.zi $(APPS_DIR)/src/*.ts $(APPS_DIR)/src/*.tsx $(APPS_DIR)/ui/*.zi $(APPS_DIR)/ui/*.ts $(APPS_DIR)/ui/*.tsx $(APPS_DIR)/ui/locales/*.json)
 apps: $(APP_BUNDLES)
 portable-apps: $(PORTABLE_BUNDLES)
 # Compile the shared screen with the host's compiler and UI library. The
 # reviewed payload must match both the build pin and the native host pin.
-build/apps/apps.zx: $(APPS_UI_SOURCES) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock apps-controller.sha256 Makefile scripts/ziran.sh
+build/apps/apps.zx: $(APPS_UI_SOURCES) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock apps-controller.sha256 Makefile
 	mkdir -p $(@D)
 	@$(ZIRAN) bundle $(PROJECT) --root $(APPS_DIR)/ui --define KRYON_HOSTED_UI \
 			--entry apps__apps:Main -o "$@.new" $(APPS_DIR)/ui/apps.zi && \
 		test "$$(sha256sum "$@.new" | cut -d " " -f 1)" = "$$(cat apps-controller.sha256)" && \
 		mv -f "$@.new" "$@"
 .SECONDEXPANSION:
-build/apps/%.zx: $$(wildcard apps/$$*/*.zi apps/$$*/*.tsx apps/$$*/assets/*) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile scripts/ziran.sh
+build/apps/%.zx: $$(wildcard apps/$$*/*.zi apps/$$*/*.tsx apps/$$*/assets/*) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile
 	mkdir -p $(@D)
 	$(ZIRAN) bundle $(PROJECT) --root . --define KRYON_HOSTED_UI --define WERK_APP \
 		$(if $(wildcard apps/$*/assets),--asset-dir assets=apps/$*/assets) --entry $*:Main -o $@ apps/$*/$*.zi
 
-build/apps/auth.zx: $(wildcard $(AUTH_DIR)/src/*.zi $(AUTH_DIR)/src/*.tsx) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile scripts/ziran.sh
+build/apps/auth.zx: $(wildcard $(AUTH_DIR)/src/*.zi $(AUTH_DIR)/src/*.tsx) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile
 	mkdir -p $(@D)
 	$(ZIRAN) bundle $(PROJECT) --root $(AUTH_DIR) --define KRYON_HOSTED_UI --define WERK_APP \
 		--entry auth__auth_app:Main -o $@ $(AUTH_DIR)/src/auth_app.zi
@@ -90,7 +90,7 @@ build/apps/workbook.zx: $(wildcard $(WORKBOOK_DIR)/src/*.zi $(WORKBOOK_DIR)/src/
 	$(ZIRAN) bundle $(PROJECT) --root $(WORKBOOK_DIR) \
 		--define KRYON_HOSTED_UI --entry workbook__app:Main -o $@ $(WORKBOOK_DIR)/src/app.zi
 
-build/apps/taskmgr.zx: $(wildcard $(TASKMGR_DIR)/src/*.zi) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile
+build/apps/taskmgr.zx: $(wildcard $(TASKMGR_DIR)/src/*.zi $(TASKMGR_DIR)/src/*.ts $(TASKMGR_DIR)/src/*.tsx) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.lock Makefile
 	mkdir -p $(@D)
 	$(ZIRAN) bundle $(PROJECT) --root $(TASKMGR_DIR) \
 		--define KRYON_HOSTED_UI --entry taskmgr__hosted:Main -o $@ $(TASKMGR_DIR)/src/hosted.zi
@@ -104,7 +104,7 @@ build/apps/gallery.zx: $(wildcard apps/gallery/*.zi apps/gallery/*.tsx) apps/gal
 build/apps/entity.zx: $(ENTITY_SOURCES) ziran.lock Makefile
 	mkdir -p $(@D)
 	$(ZIRAN) bundle $(PROJECT) --root $(ENTITY_DIR) --define KRYON_HOSTED_UI \
-		--asset-dir assets=$(ENTITY_DIR)/assets --entry entity__entity:Main -o $@ $(ENTITY_DIR)/src/entity.zi
+		--asset-dir assets=$(ENTITY_DIR)/assets --entry entity__entity_ui:main -o $@ $(ENTITY_DIR)/src/entity_ui.tsx
 
 # The portable bundle runtime the host links, built from the locked Ziran.
 .PHONY: runtime-cache-force
@@ -114,7 +114,7 @@ build/ziran/.toolchain: runtime-cache-force scripts/runtime_cache.py
 build/ziran/libziran.a: ziran.lock $(ZIRAN_RUNTIME_SOURCES) build/ziran/.toolchain
 	env -u DISPLAY -u WAYLAND_DISPLAY -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES $(MAKE) -C $(ZIRAN_ROOT) BUILD_DIR=$(abspath build/ziran) $(abspath $@)
 
-build/generated/desktop/.complete: $(wildcard src/*.zi src/*.tsx) $(wildcard $(WORKBOOK_DIR)/src/*.zi $(WORKBOOK_DIR)/src/*.tsx) $(wildcard $(TASKMGR_DIR)/src/*.zi) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ENTITY_SOURCES) ziran.toml ziran.lock
+build/generated/desktop/.complete: $(wildcard src/*.zi src/*.tsx) $(wildcard $(WORKBOOK_DIR)/src/*.zi $(WORKBOOK_DIR)/src/*.tsx) $(wildcard $(TASKMGR_DIR)/src/*.zi $(TASKMGR_DIR)/src/*.ts $(TASKMGR_DIR)/src/*.tsx) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ENTITY_SOURCES) ziran.toml ziran.lock
 	rm -rf $(@D)
 	mkdir -p $(@D)
 	$(ZIRAN) build $(PROJECT) --define PLATFORM_DESKTOP --target=c --entry desktop:main -o $(@D) src/desktop.zi
@@ -218,7 +218,7 @@ build/web-runtime/libziran.a: Makefile ziran.lock build/web-runtime/.toolchain
 	env -u DISPLAY -u WAYLAND_DISPLAY -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES $(MAKE) -C $(ZIRAN_ROOT) BOOTSTRAP=0 BUILD_DIR=$(abspath build/web-runtime) \
 		GEN_ZI2C=$(ZIRAN_ROOT)/build/bin/zi2c BOOTSTRAP_BIN=$(ZIRAN_ROOT)/build/bootstrap/bin/zi2c \
 		CC=$(WEB_CC) AR=$(WEB_AR) OBJCOPY=true CFLAGS=-O2 $(abspath $@)
-build/generated/browser/.complete: $(wildcard src/*.zi src/*.tsx) $(wildcard $(WORKBOOK_DIR)/src/*.zi $(WORKBOOK_DIR)/src/*.tsx) $(wildcard $(TASKMGR_DIR)/src/*.zi) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) ziran.toml ziran.lock
+build/generated/browser/.complete: $(wildcard src/*.zi src/*.tsx) $(wildcard $(WORKBOOK_DIR)/src/*.zi $(WORKBOOK_DIR)/src/*.tsx) $(wildcard $(TASKMGR_DIR)/src/*.zi $(TASKMGR_DIR)/src/*.ts $(TASKMGR_DIR)/src/*.tsx) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) ziran.toml ziran.lock
 	rm -rf $(@D)
 	mkdir -p $(@D)
 	$(ZIRAN) build $(PROJECT) --define PLATFORM_WEB --target-os web --target-cpu wasm32 --target=c -o $(@D) src/browser.zi
@@ -322,8 +322,8 @@ package-appimage: gui
 gallery-test:
 	rm -rf build/gallery-test-generated
 	mkdir -p build/gallery-test-generated
-	$(ZIRAN) build $(PROJECT) --root . --target=c --entry gallery_test:Check -o build/gallery-test-generated tests/gallery_test.zi
-	printf '%s\n' '#include "tests/gallery_test.h"' 'int main(void) { return Check(); }' > build/gallery-test-generated/main.c
+	$(ZIRAN) build $(PROJECT) --root . --module-path tests --target=c --entry gallery_test:Check -o build/gallery-test-generated tests/gallery_test.zi
+	printf '%s\n' '#include "gallery_test.h"' 'int main(void) { return Check(); }' > build/gallery-test-generated/main.c
 	$(CC) -std=c11 -O2 -I$(ZIRAN_ROOT)/include -Ibuild/gallery-test-generated $$(find build/gallery-test-generated -name '*.c' -print) -o build/gallery-test
 	python3 scripts/gallery_gui_test.py --behavioral-only
 gallery-gui-test: gui gallery-test

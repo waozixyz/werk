@@ -162,7 +162,8 @@ try:
         input=b"name=Fixture Person\ntheme_mode=1\n")
     launch_home(adb, output, package, "launch")
     alive(); dismiss_other_apps_not_responding(); shot("launch")
-    find_label("Profile")
+    # Home shows the retained profile name in its avatar control.
+    find_label("Fixture Person")
     size = shell("wm", "size").strip().split()[-1]
     width, height = map(int, size.split("x"))
     # Werkzeug scales by the screen density, as Android's dp do.
@@ -219,7 +220,7 @@ try:
     shot("persisted")
     print("Android: second profile, restart and private permissions verified", flush=True)
     # The shared Profile retains existing names and edits appearance.
-    tap_label("Profile"); time.sleep(0.8); alive()
+    tap_label("Fixture Person"); time.sleep(0.8); alive()
     settings = shell("run-as", package, "cat", "files/profile/settings.txt")
     assert "name=Fixture Person\n" in settings, "Profile lost the retained name"
     tap(*scroll_to_label("Dark")); time.sleep(0.5)

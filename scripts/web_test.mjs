@@ -42,8 +42,11 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 const environment = {...process.env};
 for (const key of ['DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS']) delete environment[key];
 environment.HARMONY_DESKTOP_RECOVERY = '0';
+// Each navigation must reload the Wasm app; retaining prior pages also keeps
+// their Wasm heaps alive through this multi-tool persistence test.
 const browser = spawn(process.env.WERK_WEB_BROWSER || 'chromium', ['--headless=new', '--no-sandbox',
-  '--disable-gpu', '--disable-dev-shm-usage', '--no-first-run', '--remote-debugging-port=0',
+  '--enable-unsafe-swiftshader', '--enable-webgl', '--use-gl=angle',
+  '--use-angle=swiftshader', '--disable-features=BackForwardCache', '--disable-dev-shm-usage', '--no-first-run', '--remote-debugging-port=0',
   '--user-data-dir=' + profile, '--window-size=420,760', 'about:blank'],
   {env: environment, detached: true, stdio: ['ignore', 'ignore', 'pipe']});
 let diagnostics = '';
@@ -157,10 +160,11 @@ try {
   const click = async (x, y) => {
     await command('Input.dispatchMouseEvent', {type: 'mouseMoved', x, y});
     await command('Input.dispatchMouseEvent', {type: 'mousePressed', x, y, button: 'left', clickCount: 1});
-    // Let the canvas observe the press before releasing, as a real click does.
-    await delay(80);
+    // Software WebGL under a single-CPU budget can take more than 80 ms
+    // per frame; hold the press long enough for the canvas to observe it.
+    await delay(500);
     await command('Input.dispatchMouseEvent', {type: 'mouseReleased', x, y, button: 'left', clickCount: 1});
-    await delay(350);
+    await delay(1000);
   };
   const clickText = async label => {
     await screenshot('control');
@@ -201,7 +205,13 @@ try {
   const painted = `(() => {
     const canvas = document.querySelector('canvas');
     if (!canvas || !canvas.width) return false;
-    const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, Math.min(canvas.height, 200)).data;
+    // Read a copy without claiming the app canvas's rendering context.
+    const snapshot = document.createElement('canvas');
+    snapshot.width = canvas.width;
+    snapshot.height = Math.min(canvas.height, 200);
+    const context = snapshot.getContext('2d');
+    context.drawImage(canvas, 0, 0);
+    const pixels = context.getImageData(0, 0, snapshot.width, snapshot.height).data;
     for (let i = 4; i < pixels.length; i += 4)
       if (pixels[i] !== pixels[0] || pixels[i + 1] !== pixels[1] || pixels[i + 2] !== pixels[2]) return true;
     return false;
@@ -241,10 +251,9 @@ try {
   `});
   await command('Emulation.setDeviceMetricsOverride', {width: 420, height: 760, deviceScaleFactor: 1, mobile: false});
   await open('', 'home');
-  const timezoneReadsBefore = await evaluate('window.__timezoneReads');
-  await click(330, 92); // Shared List view.
   await clickText('Clock');
   await expectText('home-clock', 'Clock');
+  const timezoneReadsBefore = await evaluate('window.__timezoneReads');
   await delay(1200);
   const timezoneReads = (await evaluate('window.__timezoneReads')) - timezoneReadsBefore;
   if (timezoneReads > 6) throw Error(`Clock read the time zone ${timezoneReads} times in 1.2 seconds`);

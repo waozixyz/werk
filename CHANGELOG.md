@@ -5,6 +5,7 @@
 - Add a customizable widget dashboard with a profile picture and name, a fixed bottom navigation dock, Widget/Pinned/Hidden choices for every tool, drag and arrow reordering, and private saved layouts.
 
 - Compose the Werkzeug tools and shell in native TSX, retaining their portable bundles, host capabilities, private data formats and artwork paths.
+- Align the published tool packages on one Kryon revision and use the ordinary Ziran launcher for locked builds.
 - Match Calendar and Task Manager to the shared clay artwork, use matching Linux launcher icons for every tool, and show photo collages on Gallery folders.
 - Replace Auth's title with account search and rank codes by copy frequency and recency, keeping usage history on this device.
 - `.zx` files open with Ziran's ZX Runner by default. Werkzeug no longer installs its own definition of the `.zx` file type, which Ziran's `make install-user` now provides, and stays an "Open with" choice for it.

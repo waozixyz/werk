@@ -89,8 +89,6 @@ ApplyEdit :: (buffer: []u8, edit: TextField.Edit) -> bool {
     return true
 }
 
-Field :: (index: s32, label: string, buffer: []u8, bounds: Rectangle, secure: bool) { View.Field(index, label, buffer, bounds, secure) }
-
 // The number of characters in UTF-8 text.
 Codepoints :: (text: string) -> s32 {
     count: s32 = 0

@@ -1,5 +1,6 @@
 // Kryon owns NativeActivity lifecycle, touch input and software presentation.
 #import "kryon/android_run"
+App :: #import "kryon/app";
 #import "kryon/session"
 #import "kryon/android_jni"
 #import "kryon/geometry"
@@ -46,8 +47,15 @@ WerkAndroidFrame :: (session: Session, viewport: Rectangle) -> s32 {
     return status
 }
 
-#program_export
-main :: () -> s32 { return AndroidRunMain() }
+WerkAndroidDraw :: (frame: App.Frame) {
+    session := Session.{frame.slot, frame.epoch}
+    if WerkAndroidFrame(session, frame.viewport) != 0 {
+        AndroidJniFinishActivity()
+    }
+}
+
+#program_export "AndroidProgramMain"
+main :: () -> s32 { return App.Run(App.Window.{"Werkzeug", 420, 760}, WerkAndroidDraw) }
 
 // Retain the existing save-on-exit behavior around Kryon's lifecycle owner.
 android_entry :: #system_library "android_entry";
