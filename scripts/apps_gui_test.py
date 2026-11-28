@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the shared Apps controller and native tool navigation."""
+"""Verify the configurable dashboard and native tool navigation."""
 import csv
 import hashlib
 import io
@@ -29,7 +29,7 @@ for name in ("HOME", "WERK_DATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE
     Path(environment[name]).mkdir(parents=True)
 profile = Path(environment["WERK_DATA"]) / "profile"
 profile.mkdir()
-(profile / "settings.txt").write_text("theme_mode=1\n")
+(profile / "settings.txt").write_text("name=Fixture Person\ntheme_mode=1\n")
 
 
 def command(*arguments, timeout=20):
@@ -124,7 +124,8 @@ try:
         if all(name in home for name in ("Pass", "Auth", "Calculator", "Clock", "Calendar", "Workbook", "Gallery", "Task")):
             break
         assert app.poll() is None, "Werkzeug exited while loading Apps"
-        assert time.monotonic() < deadline, "Shared Apps controller did not render: " + home
+        assert time.monotonic() < deadline, "Home dashboard did not render: " + home
+    assert "Pinned tools" not in home, home
     assert not re.search(r"\d[\d.]*\s*(?:kB|MB)\b", home, re.I), home
     pictures = work / "cache/werk/apps/entity/assets/entity"
     expected_pictures = {"abstract-amber.webp", "abstract-jade.webp", "abstract-violet.webp",
@@ -172,48 +173,61 @@ try:
     for width, height in ((360, 640), (720, 520)):
         command("xdotool", "windowsize", "--sync", window, str(width), str(height))
         text = capture(f"home-{width}")
-        assert all(name in text for name in ("Pass", "Auth", "Calculator", "Clock", "Workbook")), text
+        assert all(name in text for name in ("Pass", "Clock", "Calendar", "Edit")), text
+        _, nav_y = word_position("Calculator")
+        assert nav_y > height - 80, "Navigation is not anchored to the bottom"
+        if width == 720:
+            command("xdotool", "mousemove", "--window", window, "200", "200")
+            command("xdotool", "click", "--repeat", "4", "--delay", "100", "5")
+            time.sleep(.3)
+            assert abs(word_position("Calculator")[1] - nav_y) <= 2, "Navigation scrolled with widgets"
+            command("xdotool", "click", "--repeat", "8", "--delay", "50", "4")
     command("xdotool", "windowsize", "--sync", window, "420", "760")
     time.sleep(.3)
-    click(330, 92)  # Shared List view control, beside the search field.
-    preferences = Path(environment["WERK_DATA"]) / "profile/apps.json"
-    assert json.loads(preferences.read_text())["list"] is True
-    text = capture("list")
-    assert all(name in text for name in ("Pass", "Auth", "Calculator", "Clock", "Workbook")), text
-    assert not re.search(r"\d[\d.]*\s*(?:kB|MB)\b", text, re.I), text
-    click(100, 92)
-    type_text("clock")
-    text = capture("search")
-    assert "Clock" in text and "Calculator" not in text and "Workbook" not in text, text
-    click(278, 92)  # Clear search is part of the shared field.
-    assert "Calculator" in capture("search-cleared")
-    click(382, 372)  # Clock's options at the end of its list row.
-    text = capture("options")
-    assert all(label in text for label in ("Open", "Pin", "Properties")), text
-    click_word("Pin")
-    capture("pinned")
+    preferences = profile / "home.json"
+    original_apps = (profile / "apps.json").read_bytes() if (profile / "apps.json").exists() else None
+
+    def mode(tool, x):
+        _, y = word_position(tool)
+        click(x, y + 18)
+
+    # A cancelled draft must leave both the screen and storage unchanged.
+    click_word("Edit")
+    assert "Customize" in capture("editor")
+    mode("Clock", 360)  # Hidden
+    mode("Pass", 293)  # Pinned
+    assert not preferences.exists(), "Draft was written before Done"
+    click_word("Cancel")
+    assert "Clock" in capture("cancelled")
+    assert not preferences.exists(), "Cancel created a saved layout"
+
+    click_word("Edit")
+    mode("Clock", 360)
+    mode("Pass", 293)
+    # Drag Clock past Calendar. This exercises Kryon's retained drag capture.
+    _, clock_y = word_position("Clock")
+    command("xdotool", "mousemove", "--window", window, "35", str(clock_y))
+    command("xdotool", "mousedown", "1")
+    time.sleep(.2)
+    for offset in range(20, 141, 20):
+        command("xdotool", "mousemove", "--window", window, "35", str(clock_y + offset))
+        time.sleep(.08)
+    command("xdotool", "mouseup", "1")
+    time.sleep(.3)
+    capture("reordered-editor")
+    click_word("Done")
     saved = json.loads(preferences.read_text())
-    assert next(item for item in saved["apps"] if item["id"] == "clock")["favorite"]
-    click(382, 204)  # Clock now appears first, in Pinned.
-    assert "Unpin" in capture("pinned-options")
-    click_word("Properties")
-    name = word_position("Name")
-    click(120, name[1] + 34)
-    key("ctrl+a")
-    type_text("Timepiece")
-    # The icon choices are: own icon, then Pass, Auth, Calculator, Clock, Calendar, Workbook, Gallery, Task Manager.
-    click(name[0] - 16 + 120, name[1] + 116)
-    # White text on the filled Save button is not reliably recognized by OCR;
-    # Save sits directly to the right of Cancel on the same row.
-    cancel = word_position("Cancel")
-    click(310, cancel[1])
-    text = capture("properties-saved")
-    assert "Properties" not in text, text
-    saved = json.loads(preferences.read_text())
-    clock = next(item for item in saved["apps"] if item["id"] == "clock")
-    assert clock["title"] == "Timepiece" and clock["icon"] == "auth", clock
-    assert "Timepiece" in capture("renamed")
+    by_id = {entry["id"]: entry["mode"] for entry in saved["order"]}
+    assert by_id["clock"] == 0 and by_id["pass"] == 1, saved
+    assert saved["order"][0]["id"] == "calendar", saved
+    assert len(by_id) == 8 and "entity" not in by_id, saved
     assert preferences.stat().st_mode & 0o777 == 0o600
+    assert profile.stat().st_mode & 0o777 == 0o700
+    current_apps = (profile / "apps.json").read_bytes() if (profile / "apps.json").exists() else None
+    assert current_apps == original_apps, "Dashboard changed unrelated launcher preferences"
+    assert "Clock" not in capture("saved-layout")
+
+    # Restart only this disposable test process and verify the saved modes.
     app.terminate()
     app.wait(timeout=10)
     app = subprocess.Popen([str(binary)], env=environment)
@@ -225,20 +239,42 @@ try:
             window = found.stdout.splitlines()[0]
             command("xdotool", "windowsize", "--sync", window, "420", "760")
             command("xdotool", "windowfocus", "--sync", window)
-            if "Timepiece" in capture("restarted"):
+            text = capture("restarted")
+            if "Calendar" in text and "Edit" in text:
+                assert "Clock" not in text, text
                 break
-        assert time.monotonic() < deadline, "Launcher preferences did not survive restart"
+        assert time.monotonic() < deadline, "Dashboard preferences did not survive restart"
         time.sleep(.1)
-    click(382, 204)
-    click_word("Open")
-    assert command("xdotool", "getwindowname", window).strip() == "Clock"
-    click(28, 28)
-    click(382, 204)
-    click_word("Unpin")
-    saved = json.loads(preferences.read_text())
-    clock = next(item for item in saved["apps"] if item["id"] == "clock")
-    assert not clock["favorite"] and clock["title"] == "Timepiece" and clock["icon"] == "auth"
-    print("Shared Apps: list/grid, search, menus, pins, name/icon edits, restart persistence, eight tools, Entity picture resources and resized layouts verified locally")
+    click_word("Edit")
+    assert "Clock" in capture("hidden-tool-in-editor")
+    mode("Clock", 228)  # Widget
+    clock_position = next(at for at, entry in enumerate(saved["order"]) if entry["id"] == "clock")
+    _, clock_y = word_position("Clock")
+    click(102, clock_y + 34)  # The row's Move up control.
+    click_word("Done")
+    assert "Clock" in capture("restored-widget")
+    assert json.loads(preferences.read_text())["order"][clock_position - 1]["id"] == "clock"
+    assert next(entry for entry in json.loads(preferences.read_text())["order"] if entry["id"] == "clock")["mode"] == 2
+    click_word("Edit")
+    click_word("Reset")
+    click_word("Done")
+    reset = json.loads(preferences.read_text())["order"]
+    assert [entry["id"] for entry in reset] == ["clock", "calendar", "pass", "gallery", "auth", "calculator", "workbook", "taskmgr"], reset
+    assert [entry["mode"] for entry in reset] == [2, 2, 2, 2, 1, 1, 1, 1], reset
+    # Every tool can join the bottom dock, including a second row on a phone.
+    click_word("Edit")
+    for name in ("Clock", "Calendar", "Pass", "Gallery", "Auth", "Calculator", "Workbook", "Task"):
+        mode(name, 293)
+    click_word("Done")
+    all_pinned = capture("all-navigation")
+    assert all(name in all_pinned for name in ("Clock", "Calendar", "Pass", "Gallery", "Auth", "Calculator", "Workbook", "Task")), all_pinned
+    assert all(entry["mode"] == 1 for entry in json.loads(preferences.read_text())["order"])
+    click_word("Edit")
+    click_word("Reset")
+    click_word("Done")
+    capture("home")
+    print("Dashboard: fixed bottom navigation, modes, draft cancel, drag and arrow reorder, private persistence, reset, eight tools, navigation, Entity artwork and responsive layouts verified locally")
+
 finally:
     if app.poll() is None:
         app.terminate()

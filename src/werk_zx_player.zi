@@ -1,3 +1,5 @@
+HomeView :: #import "home_dashboard_view";
+Dashboard :: #import "home_dashboard";
 Desktop :: #import "kryon/desktop_zx";
 Window :: #import "kryon/desktop_runtime";
 Nested :: #import "kryon/nested_app_host";
@@ -146,7 +148,7 @@ HomeCall :: (name: string, args: *HostValue, count: s32, result: *HostValue) -> 
     session := frame.session
     bounds := frame.bounds
     if name == "WerkHostMiniHome" {
-        result.* = IntResult(MiniHome(session, bounds))
+        result.* = IntResult(HomeView.DrawMiniHome(session, bounds))
         return 1
     }
     if name == "WerkHostProfileButton" {
@@ -158,9 +160,7 @@ HomeCall :: (name: string, args: *HostValue, count: s32, result: *HostValue) -> 
     !IntArgument(args[5]) || !IntArgument(args[6]) { return 0 }
     selected := cast(s32)args[3].integer
     if selected != -1 && !ValidApp(selected) { return 0 }
-    drawn := SharedHome(session, bounds, args[2].integer != 0, selected,
-        WidgetDecodeTextFieldInput(args[4], *field_input), cast(s32)args[5].integer, cast(s32)args[6].integer)
-    result.* = IntResult(ifx drawn then SharedHomeOpened() else -2)
+    result.* = IntResult(HomeView.DrawDashboard(session, bounds))
     return 1
 }
 
@@ -185,6 +185,16 @@ ShellCall :: (context: *void, module: *u8, function: *u8, args: *HostValue,
     }
     if name == "WerkToolIdHost" || name == "WerkToolNameHost" || name == "WerkToolBundleHost" {
         return ToolCall(name, args, count, result)
+    }
+    if name == "WerkHostHomeEdit" && count == 1 && IntArgument(args[0]) {
+        command := args[0].integer
+        if command < 0 || command > 4 { return 0 }
+        if command == 0 { result.* = BooleanResult(Dashboard.DashboardEditing()) }
+        if command == 1 { Dashboard.DashboardBeginEdit(); result.* = BooleanResult(true) }
+        if command == 2 { result.* = BooleanResult(Dashboard.DashboardFinishEdit()) }
+        if command == 3 { Dashboard.DashboardCancelEdit(); result.* = BooleanResult(true) }
+        if command == 4 { HomeView.RefreshDashboard(); result.* = BooleanResult(true) }
+        return 1
     }
     if name == "WerkHostTitle" && count == 1 && TextArgument(args[0], 64) {
         unused Window.DesktopSetTitle(HostValueText(args[0]))
@@ -219,8 +229,12 @@ ShellCall :: (context: *void, module: *u8, function: *u8, args: *HostValue,
         result.* = HostScalar("u32", cast(s64)ThemePalette().background)
         return 1
     }
+    if name == "WerkHostHomeProfileLabel" {
+        result.* = TextResult(ProfileButtonLabel())
+        return 1
+    }
     if name == "WerkHostHomeKeyboard" {
-        result.* = BooleanResult(SharedHomeKeyboard())
+        result.* = BooleanResult(false)
         return 1
     }
     if name == "WerkHostProfileDark" {
@@ -305,6 +319,8 @@ ShellCapability :: (module: string, name: string) -> bool {
         name == "WerkHostBackground" ||
         name == "WerkHostHome" ||
         name == "WerkHostHomeKeyboard" ||
+        name == "WerkHostHomeEdit" ||
+        name == "WerkHostHomeProfileLabel" ||
         name == "WerkHostMiniHome" ||
         name == "WerkHostProfileButton" ||
         name == "WerkHostProfileDark" ||

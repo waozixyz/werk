@@ -13,6 +13,8 @@ WerkHostTitle :: (title: string) #reads #foreign host_api;
 WerkHostBackground :: () -> u32 #foreign host_api;
 WerkHostHome :: (session: Session, bounds: Rectangle, dark: bool, selected: s32,
     input: TextField.Input, key: s32, modifiers: s32) -> s32 #foreign host_api;
+WerkHostHomeEdit :: (command: s32) -> bool #foreign host_api;
+WerkHostHomeProfileLabel :: () -> string #foreign host_api;
 WerkHostHomeKeyboard :: () -> bool #foreign host_api;
 WerkHostMiniHome :: (session: Session, bounds: Rectangle) -> s32 #foreign host_api;
 WerkHostProfileButton :: (session: Session, bounds: Rectangle, label: string) -> bool #reads #foreign host_api;

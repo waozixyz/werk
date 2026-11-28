@@ -7,6 +7,7 @@ TextField :: #import "kryon/text_field";
 #import "std/byte_text_linux"
 #import "std/text_buffer"
 #import "std/c_string"
+using Vectors :: #import "std/vec";
 #import "app_view"
 #import "node_url"
 #if #defined(WERK_HOSTED_SHELL) {
@@ -15,6 +16,8 @@ TextField :: #import "kryon/text_field";
     #import "kryon/app_context"
     #import "kryon/app_protocol"
 } else {
+    Dashboard :: #import "home_dashboard";
+    HomeView :: #import "home_dashboard_view";
     #import "kryon/tree_input"
     #import "kryon/key_input"
     #import "kryon/ScrollDevice"
@@ -144,12 +147,17 @@ OpenHome :: () {
         forget_pending = false
         unused SaveProfile()
     }
+    RefreshHome()
     screen = SCREEN_HOME
     open_app = -1
     choosing_picture = false
 }
 
 GoBack :: () {
+    if screen == SCREEN_HOME && HomeEditing() {
+        CancelHomeEdit()
+        return
+    }
     if screen == SCREEN_PROFILE && !entity_account && EntityAppBack() { return }
     if screen == SCREEN_PROFILE && entity_account {
         entity_account = false
@@ -171,9 +179,15 @@ OpenProfile :: () {
 }
 
 ProfileButtonLabel :: () -> string {
-    #if !#defined(PLATFORM_WEB) {
+    #if #defined(WERK_HOSTED_SHELL) {
+        return WerkHostHomeProfileLabel()
+    }
+    #if !#defined(PLATFORM_WEB) && !#defined(WERK_HOSTED_SHELL) {
         username := WerkAccountUsername()
         if username != "" { return username }
+    }
+    #if !#defined(WERK_HOSTED_SHELL) {
+        if ProfileName() != "" { return ProfileName() }
     }
     return "Profile"
 }
@@ -191,20 +205,75 @@ DrawAvatar :: (session: Session, bounds: Rectangle, label: string) -> bool {
 
 AuthOpen :: () -> bool { return screen == SCREEN_APP && AppId(open_app) == "auth" }
 
+// Home renders the configurable dashboard; tool input remains with its bundle.
 RunHome :: (session: Session, area: Rectangle, input: TextField.Input, key: s32, modifiers: s32) -> bool {
     opened: s32 = -1
-    if mini {
-        opened = MiniHome(session, area)
+    #if #defined(WERK_HOSTED_SHELL) {
+        if mini { opened = MiniHome(session, area) }
+        else {
+            if !SharedHome(session, area, ProfileDark(), open_app, input, key, modifiers) { return false }
+            opened = SharedHomeOpened()
+        }
     } else {
-        if !SharedHome(session, area, ProfileDark(), open_app, input, key, modifiers) { return false }
-        opened = SharedHomeOpened()
+        if mini { opened = HomeView.DrawMiniHome(session, area) }
+        else { opened = HomeView.DrawDashboard(session, area) }
     }
     if opened >= 0 {
         open_app = opened
         screen = SCREEN_APP
     }
-    if !mini { keyboard_wanted = SharedHomeKeyboard() }
+    keyboard_wanted = false
     return true
+}
+
+HomeBackground :: (fallback: Color) -> Color {
+    if mini { return fallback }
+    #if !#defined(WERK_HOSTED_SHELL) {
+        if theme_hosted { return fallback }
+    }
+    return ColorFromPacked(ifx ProfileDark() then cast(u32)0x1b1921ff else cast(u32)0xf8f5f2ff)
+}
+
+HomeButtonFocused :: (session: Session, key: u64) -> bool {
+    #if #defined(WERK_HOSTED_SHELL) {
+        return false
+    } else {
+        return HomeView.ButtonFocused(session, key)
+    }
+}
+
+// One host-owned edit session serves the native and portable shells.
+HomeEditing :: () -> bool {
+    #if #defined(WERK_HOSTED_SHELL) {
+        return WerkHostHomeEdit(0)
+    } else {
+        return Dashboard.DashboardEditing()
+    }
+}
+
+ToggleHomeEdit :: () {
+    #if #defined(WERK_HOSTED_SHELL) {
+        unused WerkHostHomeEdit(ifx HomeEditing() then 2 else 1)
+    } else {
+        if Dashboard.DashboardEditing() { unused Dashboard.DashboardFinishEdit() }
+        else { Dashboard.DashboardBeginEdit() }
+    }
+}
+
+CancelHomeEdit :: () {
+    #if #defined(WERK_HOSTED_SHELL) {
+        unused WerkHostHomeEdit(3)
+    } else {
+        Dashboard.DashboardCancelEdit()
+    }
+}
+
+RefreshHome :: () {
+    #if #defined(WERK_HOSTED_SHELL) {
+        unused WerkHostHomeEdit(4)
+    } else {
+        HomeView.RefreshDashboard()
+    }
 }
 
 PrepareEntity :: () -> s32 {
@@ -236,50 +305,60 @@ UpdateAccountKeyboard :: () {
     keyboard_wanted = code_field.focused || account_key_field.focused || passphrase_field.focused
 }
 
-// Applies a text field's edit to a terminated buffer.
-ApplyEdit :: (buffer: []u8, edit: TextField.Edit) {
-    if !edit.changed {
-        return
-    }
+// Stage the edit while its borrowed input is live, then publish owned bytes.
+// Idle fields keep an empty Vec and allocate nothing.
+FieldUpdate :: struct {
+    state: FieldState
+    bytes: Vec(u8)
+    changed: bool
+}
+
+PrepareFieldUpdate :: (buffer: []u8, result: TextField.Result, update: *FieldUpdate) {
+    update.state = .{.cursor = result.cursor, .anchor = result.anchor,
+        .scroll_x = result.scroll_x,
+        .focused = result.focused && !result.escaped && !result.committed}
+    edit := result.edit
+    if !edit.changed { return }
     length: s64 = 0
-    while length < buffer.count && buffer[length] != cast(u8)0 {
-        length += 1
-    }
-    if edit.start < 0 || edit.end < edit.start || cast(s64)edit.end > length {
-        return
-    }
+    while length < buffer.count && buffer[length] != cast(u8)0 { length += 1 }
+    if edit.start < 0 || edit.end < edit.start || cast(s64)edit.end > length { return }
     used := length - cast(s64)(edit.end - edit.start) + edit.replacement.count
-    if used >= buffer.count || used >= 256 {
-        return
+    if used >= buffer.count { return }
+    for byte: edit.replacement {
+        // Account fields are single-line, including pasted text.
+        if byte == cast(u8)10 || byte == cast(u8)13 { return }
     }
-    result: [256]u8
+    if !VecResize(update.bytes, used) { return }
     position: s64 = 0
-    index: s64 = 0
-    while index < cast(s64)edit.start {
-        result[position] = buffer[index]
+    for index: 0..cast(s64)edit.start - 1 {
+        update.bytes[position] = buffer[index]
         position += 1
-        index += 1
     }
-    index = 0
-    while index < edit.replacement.count {
-        // One line: a pasted line break ends the name.
-        if edit.replacement[index] == cast(u8)10 || edit.replacement[index] == cast(u8)13 {
-            return
-        }
-        result[position] = edit.replacement[index]
+    for byte: edit.replacement {
+        update.bytes[position] = byte
         position += 1
-        index += 1
     }
-    index = cast(s64)edit.end
-    while index < length {
-        result[position] = buffer[index]
+    for index: cast(s64)edit.end..length - 1 {
+        update.bytes[position] = buffer[index]
         position += 1
-        index += 1
     }
-    index = 0
-    while index < buffer.count {
-        buffer[index] = ifx index < used then result[index] else cast(u8)0
-        index += 1
+    update.changed = true
+    return
+}
+
+ApplyFieldUpdate :: (state: *FieldState, buffer: []u8, bounds: Rectangle, update: FieldUpdate) {
+    defer { VecFree(update.bytes) }
+    if update.state.focused {
+        focused_top = bounds.y
+        focused_bottom = bounds.y + bounds.height
+    }
+    state.cursor = update.state.cursor
+    state.anchor = update.state.anchor
+    state.scroll_x = update.state.scroll_x
+    state.focused = update.state.focused
+    if !update.changed { return }
+    for index: 0..buffer.count - 1 {
+        buffer[index] = ifx index < update.bytes.count then update.bytes[index] else cast(u8)0
     }
 }
 
@@ -333,22 +412,16 @@ CodeFieldProps :: (input: TextField.Input) -> TextField.Props {
     return AccountFieldProps(*code_field, TextUntilNul(code_text[:]), 20, input)
 }
 
-UpdateFieldFocus :: (state: *FieldState, bounds: Rectangle, result: TextField.Result) {
-    if result.focused {
-        focused_top = bounds.y
-        focused_bottom = bounds.y + bounds.height
-    }
-    state.cursor = result.cursor
-    state.anchor = result.anchor
-    state.scroll_x = result.scroll_x
-    state.focused = result.focused && !result.escaped && !result.committed
+PrepareCodeField :: (result: TextField.Result) -> FieldUpdate {
+    update: FieldUpdate
+    PrepareFieldUpdate(code_text[:], result, *update)
+    return update
 }
 
-ApplyCodeField :: (bounds: Rectangle, result: TextField.Result) {
-    UpdateFieldFocus(*code_field, bounds, result)
-    ApplyEdit(code_text[:], result.edit)
+ApplyCodeField :: (bounds: Rectangle, update: FieldUpdate) {
+    ApplyFieldUpdate(*code_field, code_text[:], bounds, update)
     #if #defined(ANDROID_BUILD) {
-        if result.focused {
+        if code_field.focused {
             AndroidFieldSubmit(31, code_text[:], code_field.cursor, code_field.anchor)
         }
     }
@@ -378,11 +451,17 @@ SecretFieldProps :: (id: s32, input: TextField.Input) -> TextField.Props {
     return AccountFieldProps(state, TextUntilNul(secret_snapshot[:]), cast(s32)buffer.count - 1, input)
 }
 
-ApplySecretField :: (id: s32, bounds: Rectangle, result: TextField.Result) {
+PrepareSecretField :: (id: s32, result: TextField.Result) -> FieldUpdate {
+    buffer := ifx id == 33 then account_key_text[:] else passphrase_text[:]
+    update: FieldUpdate
+    PrepareFieldUpdate(buffer, result, *update)
+    return update
+}
+
+ApplySecretField :: (id: s32, bounds: Rectangle, update: FieldUpdate) {
     state := ifx id == 33 then *account_key_field else *passphrase_field
     buffer := ifx id == 33 then account_key_text[:] else passphrase_text[:]
-    UpdateFieldFocus(state, bounds, result)
-    ApplyEdit(buffer, result.edit)
+    ApplyFieldUpdate(state, buffer, bounds, update)
 }
 
 SaveNode :: () -> bool {

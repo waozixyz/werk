@@ -1,36 +1,23 @@
 import * as Shell from "werk";
 import * as Back from "mingcute/mingcute_regular_left";
-import * as NativeBox from "kryon/box";
-import * as NativeButton from "kryon/button";
 import * as NativeField from "kryon/text_field";
 import * as NativeImage from "kryon/image";
-import * as NativeLayout from "kryon/layout";
 import * as NativeScroll from "kryon/scroll";
 import * as NativeText from "kryon/text";
-import * as NativeToggle from "kryon/toggle";
-import { ButtonEmphasis, ButtonTone } from "kryon/control_props";
-import { Color } from "kryon/drawing_props";
+import { ButtonEmphasis, ButtonTone, ContentAlignment } from "kryon/control_props";
+import { Color, ColorFromPacked } from "kryon/drawing_props";
 import { Rectangle } from "kryon/geometry";
 import { Session } from "kryon/session";
 import { TextAlign } from "kryon/text_align";
-import { End } from "kryon/tree";
+import { Box } from "kryon/tsx/box";
+import { Button } from "kryon/tsx/button";
+import { Image } from "kryon/tsx/image";
+import { Group } from "kryon/tsx/group";
+import { Scroll } from "kryon/tsx/scroll";
+import { Text } from "kryon/tsx/text";
+import { ControlledTextField as TextField } from "kryon/tsx/text_field";
+import { Toggle } from "kryon/tsx/toggle";
 import { TextUntilNul } from "std/text_buffer";
-
-interface BoxProps { session: Session; props: NativeBox.Props; }
-interface ButtonProps { session: Session; props: NativeButton.Props; }
-interface FieldProps { session: Session; props: NativeField.Props; }
-interface ScrollProps { session: Session; props: NativeScroll.Props; }
-interface TextProps { session: Session; props: NativeText.Props; }
-interface ToggleProps { session: Session; props: NativeToggle.Props; }
-interface GroupProps { session: Session; props: NativeLayout.Props; }
-
-function Box(widget: BoxProps): void { NativeBox.Draw(widget.session, widget.props); }
-function Button(widget: ButtonProps): boolean { return NativeButton.Draw(widget.session, widget.props) !== s32(0); }
-function TextField(widget: FieldProps): NativeField.Result { return NativeField.Draw(widget.session, widget.props); }
-function Scroll(widget: ScrollProps): NativeScroll.ScrollResult { return NativeScroll.Draw(widget.session, widget.props); }
-function Text(widget: TextProps): void { NativeText.Draw(widget.session, widget.props); }
-function Toggle(widget: ToggleProps): NativeToggle.ToggleValueResult { return NativeToggle.Draw(widget.session, widget.props); }
-function Group(widget: GroupProps): NativeLayout.LayoutContainer { return NativeLayout.Group(widget.session, widget.props); }
 
 function Rect(x: float32, y: float32, width: float32, height: float32): Rectangle {
     return {x: x, y: y, width: width, height: height};
@@ -58,8 +45,20 @@ function Action(action: ActionProps): boolean {
 }
 
 export function DrawProfileButton(session: Session, bounds: Rectangle, label: string, image: NativeImage.Props): boolean {
-    return <Button session={session} props={{key: u64(12), id: s32(12), label: label, bounds: bounds,
-        image: image, tone: ButtonTone.ButtonToneNeutral, emphasis: ButtonEmphasis.ButtonEmphasisSoft}}/>;
+    <Box session={session} props={{key: u64(120), bounds: bounds, radius: 20.0,
+        fill: Shell.HomeBackground(ColorFromPacked(u32(0))),
+        border: Shell.HomeButtonFocused(session, u64(12)) ? ColorFromPacked(u32(0x9275e9ffn)) : ColorFromPacked(u32(0))}}/>;
+    let picture: NativeImage.Props = image;
+    picture.key = u64(121);
+    picture.bounds = Rect(bounds.x + 4.0, bounds.y + 2.0, 36.0, 36.0);
+    picture.radius = 18.0;
+    picture.fit = NativeImage.ImageFit.ImageFitCover;
+    picture.smooth = true;
+    <Image session={session} props={picture}/>;
+    <Label session={session} id={u64(122)} value={label}
+        bounds={Rect(bounds.x + 48.0, bounds.y + 10.0, bounds.width - 48.0, 24.0)} size={s32(16)}/>;
+    return <Button session={session} props={{key: u64(12), id: s32(12), label: label,
+        bounds: bounds, invisible: true}}/>;
 }
 
 interface NavigationProps { session: Session; viewport: Rectangle; }
@@ -75,6 +74,8 @@ function TopBar(navigation: NavigationProps): void {
     let title = "Werkzeug";
     let left = viewport.x + 16.0;
     const home = Shell.screen === s32(Shell.SCREEN_HOME);
+    const editing = home && Shell.HomeEditing();
+    if (editing) { title = "Customize home"; }
     if (!home) {
         if (<Button session={session} props={{key: u64(10), id: s32(10), label: "Home",
             bounds: Rect(viewport.x + 8.0, viewport.y + 8.0, 40.0, 40.0), icon_shape: Back.Shape, icon_only: true,
@@ -89,14 +90,26 @@ function TopBar(navigation: NavigationProps): void {
             title = Shell.entity_account ? "Account" : "Profile";
         }
     }
-    const profileWidth: float32 = home ? 150.0 : 0.0;
+    let profileWidth = float32(0.0);
+    if (home) { profileWidth = viewport.width < 380.0 ? 112.0 : 150.0; }
+    const editWidth: float32 = home ? 66.0 : 0.0;
     // Auth draws its search field in the title area beside Back.
     if (!Shell.AuthOpen()) {
         <Label session={session} id={u64(11)} value={title}
-            bounds={Rect(left, viewport.y + 16.0, viewport.width - left - profileWidth - 24.0, 26.0)} size={s32(20)}/>;
+            bounds={Rect(left, viewport.y + 16.0, viewport.x + viewport.width - left - profileWidth - editWidth - 24.0, 26.0)} size={s32(20)}/>;
     }
-    if (home && <Avatar session={session} label={Shell.ProfileButtonLabel()}
+    if (home && <Button session={session} props={{key: u64(13), id: s32(13),
+        label: Shell.HomeEditing() ? "Done" : "Edit",
+        bounds: Rect(viewport.x + viewport.width - profileWidth - editWidth - 12.0, viewport.y + 8.0, editWidth - 4.0, 40.0),
+        tone: ButtonTone.ButtonToneAccent, emphasis: ButtonEmphasis.ButtonEmphasisSoft}}/>) {
+        Shell.ToggleHomeEdit();
+    }
+    if (editing && <Button session={session} props={{key: u64(14), id: s32(14), label: "Cancel",
+        bounds: Rect(viewport.x + viewport.width - profileWidth - 8.0, viewport.y + 8.0, profileWidth, 40.0),
+        emphasis: ButtonEmphasis.ButtonEmphasisGhost}}/>) { Shell.CancelHomeEdit(); }
+    if (home && !editing && <Avatar session={session} label={Shell.ProfileButtonLabel()}
         bounds={Rect(viewport.x + viewport.width - profileWidth - 8.0, viewport.y + 8.0, profileWidth, 40.0)}/>) {
+        Shell.CancelHomeEdit();
         Shell.OpenProfile();
     }
 }
@@ -104,29 +117,29 @@ function TopBar(navigation: NavigationProps): void {
 interface ScreenProps { session: Session; area: Rectangle; input: NativeField.Input; key: s32; modifiers: s32; }
 
 function Home(screen: ScreenProps): void {
-    const area = screen.area;
-    if (!Shell.RunHome(screen.session, area, screen.input, screen.key, screen.modifiers)) {
-        <Label session={screen.session} id={u64(20)} value="Apps are unavailable."
-            bounds={Rect(area.x + 16.0, area.y + 16.0, area.width - 32.0, 28.0)} size={s32(16)}/>;
-    }
+    Shell.RunHome(screen.session, screen.area, screen.input, screen.key, screen.modifiers);
 }
 
 interface AccountProps { session: Session; x: float32; y: float32; width: float32; input: NativeField.Input; }
 interface CodeProps { session: Session; bounds: Rectangle; input: NativeField.Input; }
 interface SecretProps { session: Session; id: s32; bounds: Rectangle; input: NativeField.Input; label: string; placeholder: string; }
 
-function CodeField(field: CodeProps): void {
+function CodeFieldUpdate(field: CodeProps): Shell.FieldUpdate {
     const props = Shell.CodeFieldProps(field.input);
     props.key = u64(31);
     props.focus_id = s32(31);
     props.bounds = field.bounds;
     props.label = "Code";
     props.placeholder = "Code from your other device";
-    const result = <TextField session={field.session} props={props}/>;
-    Shell.ApplyCodeField(field.bounds, result);
+    return Shell.PrepareCodeField(<TextField session={field.session} props={props}/>);
 }
 
-function SecretField(field: SecretProps): void {
+function CodeField(field: CodeProps): void {
+    const update = CodeFieldUpdate(field);
+    Shell.ApplyCodeField(field.bounds, update);
+}
+
+function SecretFieldUpdate(field: SecretProps): Shell.FieldUpdate {
     const props = Shell.SecretFieldProps(field.id, field.input);
     props.key = u64(field.id);
     props.focus_id = field.id;
@@ -135,8 +148,12 @@ function SecretField(field: SecretProps): void {
     props.placeholder = field.placeholder;
     props.secure = true;
     if (props.value.count > s64(0)) { props.display_value = "••••••••"; }
-    const result = <TextField session={field.session} props={props}/>;
-    Shell.ApplySecretField(field.id, field.bounds, result);
+    return Shell.PrepareSecretField(field.id, <TextField session={field.session} props={props}/>);
+}
+
+function SecretField(field: SecretProps): void {
+    const update = SecretFieldUpdate(field);
+    Shell.ApplySecretField(field.id, field.bounds, update);
 }
 
 function KeySignIn(section: AccountProps): float32 {
@@ -157,7 +174,7 @@ function KeySignIn(section: AccountProps): float32 {
         Shell.SignInWithKey();
     }
     y += 48.0;
-    const status = TextUntilNul(Shell.account_key_status[:]);
+    const status = TextUntilNul(nativeSlice(Shell.account_key_status));
     if (status !== "") {
         <Label session={session} id={u64(86)} value={status} bounds={Rect(x, y, width, 20.0)} size={s32(14)}/>;
     }
@@ -224,8 +241,8 @@ function SyncedAccount(section: AccountProps, state: Shell.AccountScreenState): 
             bounds={Rect(x, y, width, 40.0)}/>;
         y += 48.0;
     }
-    const status = Shell.AccountSyncStatus();
     if (Shell.AccountSyncOn()) {
+        const status = Shell.AccountSyncStatus();
         <Label session={session} id={u64(47)} value={status === "" ? "Sync is on" : status}
             bounds={Rect(x, y, width, 20.0)} size={s32(14)}/>;
         y += 28.0;
@@ -246,7 +263,7 @@ function SyncedAccount(section: AccountProps, state: Shell.AccountScreenState): 
     if (state.showing) {
         const code = Shell.ReadAccountLinkCode();
         <Text session={session} props={{key: u64(75), bounds: Rect(x, y, width, 40.0),
-            text: TextUntilNul(code.bytes[:]), size: s32(28), align: TextAlign.TextAlignCenter}}/>;
+            text: TextUntilNul(nativeSlice(code.bytes)), size: s32(28), align: TextAlign.TextAlignCenter}}/>;
         y += 48.0;
         <Note session={session} id={u64(76)} bounds={Rect(x, y, width, 40.0)}
             value="On your other device, open Profile, then Account, and enter this code. It works for 10 minutes."/>;
@@ -284,23 +301,25 @@ function Profile(screen: ScreenProps): void {
     if (Shell.entity_account) {
         const scroll = <Scroll session={session} props={{key: u64(40),
             bounds: Rect(area.x + 16.0, area.y, area.width - 32.0, area.height),
-            content_height: Shell.profile_content_height, scroll_offset: Shell.profile_scroll}}/>;
-        Shell.profile_scroll = scroll.scroll_offset;
-        if (scroll.opened) {
-            const bottom = <Account session={session} x={scroll.content.x} y={scroll.content.y + 16.0}
-                width={scroll.content.width - 12.0} input={screen.input}/>;
-            const height = s32(bottom - scroll.content.y + 16.0);
-            Shell.profile_content_height = height < s32(0) ? s32(0) : height;
-            End(session);
-        }
+            content_height: Shell.profile_content_height, scroll_offset: Shell.profile_scroll}}
+            children={(view: NativeScroll.ScrollResult): void => {
+                Shell.profile_scroll = view.scroll_offset;
+                const bottom = <Account session={session} x={view.content.x} y={view.content.y + 16.0}
+                    width={view.content.width - 12.0} input={screen.input}/>;
+                const height = s32(bottom - view.content.y + 16.0);
+                Shell.profile_content_height = height < s32(0) ? s32(0) : height;
+            }}/>;
+        if (!scroll.opened) { Shell.profile_scroll = scroll.scroll_offset; }
         Shell.UpdateAccountKeyboard();
         return;
     }
     const index = Shell.PrepareEntity();
-    const group = <Group session={session} props={{key: u64(69), bounds: area}}/>;
+    let ran = false;
+    const group = <Group session={session} props={{key: u64(69), bounds: area}}
+        children={(): void => {
+            ran = index >= s32(0) && Shell.RunTool(index, session, area, screen.input, screen.key, screen.modifiers);
+        }}/>;
     if (!group.opened) { return; }
-    const ran = index >= s32(0) && Shell.RunTool(index, session, area, screen.input, screen.key, screen.modifiers);
-    End(session);
     if (!ran) {
         <Label session={session} id={u64(40)} value="Entity could not be loaded" bounds={area} size={s32(16)}/>;
         return;
@@ -313,10 +332,12 @@ function Tool(screen: ScreenProps): void {
     const session = screen.session;
     const area = screen.area;
     // The tool's widget keys are scoped to its own container.
-    const group = <Group session={session} props={{key: u64(69), bounds: area}}/>;
+    let ran = false;
+    const group = <Group session={session} props={{key: u64(69), bounds: area}}
+        children={(): void => {
+            ran = Shell.RunTool(Shell.open_app, session, area, screen.input, screen.key, screen.modifiers);
+        }}/>;
     if (!group.opened) { return; }
-    const ran = Shell.RunTool(Shell.open_app, session, area, screen.input, screen.key, screen.modifiers);
-    End(session);
     if (!ran) {
         <Label session={session} id={u64(70)} value="This app stopped. Go back and open it again."
             bounds={Rect(area.x + 16.0, area.y + 16.0, area.width - 32.0, 24.0)} size={s32(16)}/>;
@@ -326,7 +347,8 @@ function Tool(screen: ScreenProps): void {
 
 export function DrawShell(session: Session, viewport: Rectangle, key: s32, modifiers: s32,
     input: NativeField.Input, background: Color): void {
-    <Box session={session} props={{key: u64(1), bounds: viewport, fill: background}}/>;
+    <Box session={session} props={{key: u64(1), bounds: viewport,
+        fill: Shell.screen === s32(Shell.SCREEN_HOME) ? Shell.HomeBackground(background) : background}}/>;
     Shell.keyboard_wanted = false;
     let content = viewport;
     // Mini Home is the tool tiles alone, without the bar.

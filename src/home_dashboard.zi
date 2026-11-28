@@ -1,0 +1,332 @@
+// The home dashboard's data model: for every installed tool, whether it shows
+// as a widget, a pinned tile or is hidden, and in what order. The parent view
+// draws the screen, filters modes and routes taps; this module owns the
+// layout, its draft edit session and the private profile/home.json file. It
+// never touches profile/apps.json, whose preferences stay with home.zi.
+
+Home :: #import "home";
+Rules :: #import "apps/protocol";
+#import "apps"
+#import "files"
+#import "platform"
+#import "std/c_string"
+#import "std/json_scan"
+#import "std/text_buffer"
+#import "std/vec"
+
+// A tile's mode: not shown, shown as a small tile, or shown as a widget.
+DASHBOARD_HIDDEN :: 0
+DASHBOARD_PINNED :: 1
+DASHBOARD_WIDGET :: 2
+
+// One layout entry. Tools are named by stable id, so a saved order survives
+// registration-order changes and travels with the profile.
+DashboardEntry :: struct {
+    id: [128]u8
+    mode: s32
+}
+
+DashboardLayout :: struct {
+    entries: [APP_LIMIT]DashboardEntry
+    count: s32
+}
+
+// The saved order, the open draft while editing, and the last session
+// outcome. Status strings are literals, so a plain string field is enough.
+dashboard_saved: DashboardLayout;
+dashboard_draft: DashboardLayout;
+dashboard_editing: bool;
+dashboard_loaded: bool;
+dashboard_status: string;
+
+// The dashboard's own private file, beside home.zi's apps.json.
+DashboardPath :: (output: []u8) -> string {
+    folder: [PATH_LIMIT]u8
+    path := PathJoin(folder[:], DataRoot(), "profile")
+    if !EnsureDirectory(path) { return "" }
+    return PathJoin(output, path, "home.json")
+}
+
+// The installed tool with this stable id, or -1. Entity never appears: the
+// catalog comes from HomeMiniTools, which already excludes it.
+DashboardToolIndex :: (id: string) -> s32 {
+    tools := Home.HomeMiniTools()
+    for at: cast(s32)0..tools.count - 1 {
+        if Home.HomeId(tools.indices[at]) == id { return tools.indices[at] }
+    }
+    return -1
+}
+
+DashboardAppend :: (layout: *DashboardLayout, id: string, mode: s32) -> bool {
+    if layout.count >= APP_LIMIT { return false }
+    entry: DashboardEntry
+    if !CopyCString(id, entry.id[:]) { return false }
+    entry.mode = mode
+    layout.entries[layout.count] = entry
+    layout.count += 1
+    return true
+}
+
+DashboardHasId :: (layout: *DashboardLayout, id: string) -> bool {
+    for at: cast(s32)0..layout.count - 1 {
+        if TextUntilNul(layout.entries[at].id[:]) == id { return true }
+    }
+    return false
+}
+
+// The layout position of the installed tool this app index names, or -1 when
+// the index is not an installed tool or the layout does not hold it.
+DashboardPositionOf :: (layout: *DashboardLayout, app: s32) -> s32 {
+    tools := Home.HomeMiniTools()
+    id := ""
+    for at: cast(s32)0..tools.count - 1 {
+        if tools.indices[at] == app { id = Home.HomeId(app) }
+    }
+    if id == "" { return -1 }
+    for at: cast(s32)0..layout.count - 1 {
+        if TextUntilNul(layout.entries[at].id[:]) == id { return at }
+    }
+    return -1
+}
+
+// Installed tools the layout does not name yet join at the end pinned, so a
+// tool added after the file was written still gets a tile.
+DashboardSyncLayout :: (layout: *DashboardLayout) {
+    tools := Home.HomeMiniTools()
+    for at: cast(s32)0..tools.count - 1 {
+        id := Home.HomeId(tools.indices[at])
+        if !DashboardHasId(layout, id) {
+            unused DashboardAppend(layout, id, DASHBOARD_PINNED)
+        }
+    }
+}
+
+DashboardAppendDefault :: (layout: *DashboardLayout, id: string, mode: s32) {
+    if DashboardToolIndex(id) >= 0 {
+        unused DashboardAppend(layout, id, mode)
+    }
+}
+
+// The shipped layout: clock, calendar, Pass and Gallery as widgets; Auth,
+// Calculator, Workbook and Task manager pinned; anything else pinned after.
+DashboardResetLayout :: (layout: *DashboardLayout) {
+    layout.count = 0
+    DashboardAppendDefault(layout, "clock", DASHBOARD_WIDGET)
+    DashboardAppendDefault(layout, "calendar", DASHBOARD_WIDGET)
+    DashboardAppendDefault(layout, "pass", DASHBOARD_WIDGET)
+    DashboardAppendDefault(layout, "gallery", DASHBOARD_WIDGET)
+    DashboardAppendDefault(layout, "auth", DASHBOARD_PINNED)
+    DashboardAppendDefault(layout, "calculator", DASHBOARD_PINNED)
+    DashboardAppendDefault(layout, "workbook", DASHBOARD_PINNED)
+    DashboardAppendDefault(layout, "taskmgr", DASHBOARD_PINNED)
+    DashboardSyncLayout(layout)
+}
+
+// Fills a fresh layout from the file's order. The document must be exactly
+// one object: trailing bytes make the whole file invalid. Entries naming
+// tools that are not installed, repeats and entries without a whole-number
+// mode in range are dropped; everything else is kept in file order. The
+// version must be 1 when present.
+DashboardParseFile :: (layout: *DashboardLayout, text: string) -> bool {
+    end := ValueEnd(text, 0, 0)
+    if end < 0 || Space(text, end) != text.count { return false }
+    version_at := FieldAt(text, 0, "v")
+    version := ReadNumber(text, version_at)
+    if version_at >= 0 && (!version.valid || version.value != 1.0) { return false }
+    entries := FieldAt(text, 0, "order")
+    if entries < 0 { return false }
+    total := ArrayCount(text, entries)
+    if total < 0 { return false }
+    for index: cast(s32)0..total - 1 {
+        at := ElementAt(text, entries, index)
+        if at < 0 { return false }
+        number := ReadNumber(text, FieldAt(text, at, "mode"))
+        if !number.valid || number.value < 0.0 || number.value > 2.0 ||
+        cast(float64)cast(s32)number.value != number.value { continue }
+        id: [128]u8
+        if !Rules.AppsReadText(text, at, "id", id[:]) { continue }
+        name := TextUntilNul(id[:])
+        if DashboardToolIndex(name) < 0 { continue }
+        if DashboardHasId(layout, name) { continue }
+        unused DashboardAppend(layout, name, cast(s32)number.value)
+    }
+    return true
+}
+
+// Loads once. A missing or unreadable file keeps the shipped layout; a file
+// that parses but names no installed tool falls back to it as well.
+DashboardLoad :: () {
+    dashboard_loaded = true
+    DashboardResetLayout(*dashboard_saved)
+    path: [PATH_LIMIT]u8
+    bytes: [8192]u8
+    count := ReadPrivate(DashboardPath(path[:]), bytes[:])
+    if count <= 0 { return }
+    text := TextView(bytes[:count])
+    parsed: DashboardLayout
+    if DashboardParseFile(*parsed, text) && parsed.count > 0 {
+        dashboard_saved = parsed
+        DashboardSyncLayout(*dashboard_saved)
+    }
+}
+
+// Loads on first use, then keeps both layouts complete while tools come and
+// go, so a later-added tool always has a position.
+DashboardPrepare :: () {
+    if !dashboard_loaded { DashboardLoad() }
+    DashboardSyncLayout(*dashboard_saved)
+    if dashboard_editing { DashboardSyncLayout(*dashboard_draft) }
+}
+
+// The layout the screen shows: the draft while an edit is open, the saved
+// order otherwise.
+DashboardCurrent :: () -> *DashboardLayout {
+    if dashboard_editing { return *dashboard_draft }
+    return *dashboard_saved
+}
+
+// Every installed tool in dashboard order, entity excluded. The parent view
+// filters the result by mode; the full order is what moves persist. While an
+// edit is open this is the draft, so rearrangements preview live.
+DashboardTools :: () -> Home.HomeMiniCatalog {
+    DashboardPrepare()
+    result: Home.HomeMiniCatalog
+    layout := DashboardCurrent()
+    for at: cast(s32)0..layout.count - 1 {
+        index := DashboardToolIndex(TextUntilNul(layout.entries[at].id[:]))
+        if index >= 0 {
+            result.indices[result.count] = index
+            result.count += 1
+        }
+    }
+    return result
+}
+
+// The mode of this installed tool. The index is the app index that
+// DashboardTools lists; a tool that is not installed reads as -1.
+DashboardMode :: (index: s32) -> s32 {
+    DashboardPrepare()
+    layout := DashboardCurrent()
+    at := DashboardPositionOf(layout, index)
+    if at < 0 { return -1 }
+    return layout.entries[at].mode
+}
+
+// Draft changes only. A session opened with DashboardBeginEdit holds them;
+// calls outside a session change nothing and report failure.
+DashboardSetMode :: (index: s32, mode: s32) -> bool {
+    DashboardPrepare()
+    if !dashboard_editing { return false }
+    if mode != DASHBOARD_HIDDEN && mode != DASHBOARD_PINNED && mode != DASHBOARD_WIDGET { return false }
+    at := DashboardPositionOf(*dashboard_draft, index)
+    if at < 0 { return false }
+    dashboard_draft.entries[at].mode = mode
+    return true
+}
+
+// Moves this installed tool by delta places in the layout order. The index
+// is the app index DashboardTools lists and delta is the entry-position
+// change, so an arbitrary drag difference works. The target must be inside
+// the list; callers nudge by one instead of asking for a clamp.
+DashboardMove :: (index: s32, delta: s32) -> bool {
+    DashboardPrepare()
+    if !dashboard_editing { return false }
+    from := DashboardPositionOf(*dashboard_draft, index)
+    if from < 0 { return false }
+    target := cast(s64)from + cast(s64)delta
+    if target < 0 || target >= dashboard_draft.count { return false }
+    target = cast(s32)target
+    moved := dashboard_draft.entries[from]
+    if target > from {
+        for at: from..target - 1 {
+            dashboard_draft.entries[at] = dashboard_draft.entries[at + 1]
+        }
+    } else {
+        at := from
+        while at > target {
+            dashboard_draft.entries[at] = dashboard_draft.entries[at - 1]
+            at -= 1
+        }
+    }
+    dashboard_draft.entries[target] = moved
+    return true
+}
+
+// Restores the shipped layout in the open draft; finishing saves it.
+DashboardReset :: () -> bool {
+    DashboardPrepare()
+    if !dashboard_editing { return false }
+    DashboardResetLayout(*dashboard_draft)
+    return true
+}
+
+// Opens a draft session. Calling it again keeps the draft in progress.
+DashboardBeginEdit :: () {
+    DashboardPrepare()
+    if dashboard_editing { return }
+    dashboard_draft = dashboard_saved
+    dashboard_editing = true
+    dashboard_status = ""
+}
+
+// Writes the draft once, only from a session. When the write fails the draft
+// stays open and DashboardStatus says so, so no edit is silently dropped.
+DashboardFinishEdit :: () -> bool {
+    DashboardPrepare()
+    if !dashboard_editing { return false }
+    DashboardSyncLayout(*dashboard_draft)
+    if DashboardSaveLayout(*dashboard_draft) {
+        dashboard_saved = dashboard_draft
+        dashboard_editing = false
+        dashboard_status = "saved"
+        return true
+    }
+    dashboard_status = "save failed, edits kept"
+    return false
+}
+
+// Throws the draft away; the saved order shows again untouched.
+DashboardCancelEdit :: () {
+    if !dashboard_editing { return }
+    dashboard_editing = false
+    dashboard_status = ""
+    dashboard_draft.count = 0
+}
+
+DashboardEditing :: () -> bool {
+    DashboardPrepare()
+    return dashboard_editing
+}
+
+// True while a draft session is open and differs from the saved order.
+DashboardDirty :: () -> bool {
+    DashboardPrepare()
+    if !dashboard_editing { return false }
+    if dashboard_draft.count != dashboard_saved.count { return true }
+    for at: cast(s32)0..dashboard_draft.count - 1 {
+        if dashboard_draft.entries[at].mode != dashboard_saved.entries[at].mode { return true }
+        if TextUntilNul(dashboard_draft.entries[at].id[:]) != TextUntilNul(dashboard_saved.entries[at].id[:]) { return true }
+    }
+    return false
+}
+
+// The last session outcome for the parent view: empty, "saved", or the
+// failure message that says the draft is kept.
+DashboardStatus :: () -> string { return dashboard_status }
+
+DashboardSaveLayout :: (layout: *DashboardLayout) -> bool {
+    bytes: Vec(u8)
+    BuilderPrint(*bytes, "{\"v\":1,\"order\":[")
+    for at: cast(s32)0..layout.count - 1 {
+        if at > 0 { BuilderPrint(*bytes, ",") }
+        BuilderPrint(*bytes, "{\"id\":")
+        Rules.AppsWriteQuoted(*bytes, TextUntilNul(layout.entries[at].id[:]))
+        BuilderPrint(*bytes, ",\"mode\":%}", layout.entries[at].mode)
+    }
+    BuilderPrint(*bytes, "]}\n")
+    path: [PATH_LIMIT]u8
+    destination := DashboardPath(path[:])
+    saved := destination != "" && WritePrivate(destination, TextView(VecSlice(bytes, 0, bytes.count)))
+    VecFree(bytes)
+    return saved
+}

@@ -1,0 +1,101 @@
+// Home previews use public host data; secret records stay in their bundles.
+Home :: #import "home";
+Dashboard :: #import "home_dashboard";
+Clock :: #import "std/date_time_linux";
+Calendar :: #import "std/calendar";
+Gallery :: #import "gallery_host";
+Reorder :: #import "kryon/reorder";
+Tree :: #import "kryon/tree";
+Input :: #import "kryon/tree_input";
+Kind :: #import "kryon/widget_kind";
+#import "kryon/session"
+#import "kryon/geometry"
+#import "std/text_buffer"
+#import "std/c_string"
+#import "std/number_text"
+#import "platform"
+#import "files"
+#import "profile"
+
+DashboardSnapshot :: struct {
+    time: [16]u8
+    date: [64]u8
+    month: [32]u8
+    day: s32
+    first: s32
+    weekdays: [7][8]u8
+    days: [7][8]u8
+}
+
+DashboardRead :: () -> DashboardSnapshot {
+    result: DashboardSnapshot
+    now := Clock.LocalNow()
+    unused Calendar.FormatDateTime(now, "%H:%M", result.time[:])
+    unused Calendar.FormatDateTime(now, "%a, %b %e", result.date[:])
+    unused Calendar.FormatDateTime(now, "%B %Y", result.month[:])
+    result.day = now.day
+    result.first = now.day - 3
+    if result.first < 1 { result.first = 1 }
+    limit := Calendar.DaysInMonth(now.year, now.month)
+    if result.first + 6 > limit { result.first = limit - 6 }
+    labels: [7]string = .["S", "M", "T", "W", "T", "F", "S"]
+    for at: 0..6 {
+        day := result.first + cast(s32)at
+        digits: [16]u8
+        unused CopyCString(FormatInteger(cast(s64)day, digits[:]), result.days[at][:])
+        weekday := Calendar.DayOfWeek(now.year, now.month, day)
+        if weekday >= 0 { unused CopyCString(labels[weekday], result.weekdays[at][:]) }
+    }
+    return result
+}
+
+DashboardColor :: (accent: bool = false) -> u32 {
+    if theme_hosted {
+        colors := ThemePalette()
+        return ifx accent then colors.accent_subtle else colors.surface
+    }
+    if ProfileDark() { return ifx accent then cast(u32)0x3a2e50ff else cast(u32)0x25232bff }
+    return ifx accent then cast(u32)0xeee5fbff else cast(u32)0xfffcfaff
+}
+
+DashboardFocus :: (session: Session, key: u64) -> bool {
+    node := Tree.TreePrevious(session, Tree.TreeCurrentParent(session), key, cast(s32)Kind.WidgetKind.WidgetKindButton)
+    return Input.TreeFocusVisibleAt(session, node)
+}
+
+DashboardPhotoSet :: struct { paths: [2][PATH_LIMIT]u8 }
+dashboard_photos: DashboardPhotoSet;
+dashboard_photos_loaded: bool;
+
+DashboardRefresh :: () { dashboard_photos_loaded = false }
+
+DashboardPhotos :: () -> DashboardPhotoSet {
+    if dashboard_photos_loaded { return dashboard_photos }
+    dashboard_photos = .{}
+    dashboard_photos_loaded = true
+    Gallery.GalleryHostConfigure(DataRoot())
+    found: s32 = 0
+    for at: 0..Gallery.state.count - 1 {
+        if Gallery.state.entries[at].folder { continue }
+        {
+            path := Gallery.Asset(cast(s32)at, true)
+            if path == "" { continue }
+            unused CopyCString(path, dashboard_photos.paths[found][:])
+        }
+        found += 1
+        if found == 2 { break }
+    }
+    return dashboard_photos
+}
+
+DashboardReorderItems :: struct { items: [16]Reorder.ReorderItem }
+
+DashboardDragItems :: (x: float32, top: float32, width: float32, row_height: float32) -> DashboardReorderItems {
+    tools := Dashboard.DashboardTools()
+    result: DashboardReorderItems
+    for at: 0..tools.count - 1 {
+        result.items[at].id = 35000 + tools.indices[at]
+        result.items[at].bounds = .{x, top + cast(float32)at * row_height, width, row_height - 8.0}
+    }
+    return result
+}

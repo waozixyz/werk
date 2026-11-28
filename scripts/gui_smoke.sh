@@ -37,13 +37,14 @@ for name in ("light", "mini"):
     with Image.open(work / f"werk-{name}.png") as source:
         labels = source.convert("L").point(lambda value: 0 if value < 130 else 255)
         labels.resize((source.width * 3, source.height * 3)).save(work / f"labels-{name}.png")
+        source.resize((source.width * 3, source.height * 3)).save(work / f"text-{name}.png")
 PY
-rendered=$(tesseract "$work/labels-light.png" stdout --psm 11 2>/dev/null)
+rendered=$(tesseract "$work/labels-light.png" stdout --psm 11 2>/dev/null; tesseract "$work/text-light.png" stdout --psm 11 2>/dev/null)
 for app in Pass Auth Calculator Clock; do
     printf '%s\n' "$rendered" | grep -q "$app" || { echo "Missing preinstalled app: $app" >&2; exit 1; }
 done
 # Mini mode is the tool tiles alone, without Profile, search or title.
-rendered=$(tesseract "$work/labels-mini.png" stdout --psm 11 2>/dev/null)
+rendered=$(tesseract "$work/labels-mini.png" stdout --psm 11 2>/dev/null; tesseract "$work/text-mini.png" stdout --psm 11 2>/dev/null)
 for app in Pass Auth Calculator Clock; do
     printf '%s\n' "$rendered" | grep -q "$app" || { echo "Missing mini tile: $app" >&2; exit 1; }
 done
