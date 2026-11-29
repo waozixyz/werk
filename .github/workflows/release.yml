@@ -130,6 +130,10 @@ jobs:
       - name: Install Android SDK components
         timeout-minutes: 15
         run: bash scripts/install_android_sdk.sh
+      - name: Install codec build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build
       - name: Prepare Android signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
