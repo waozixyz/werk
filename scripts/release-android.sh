@@ -8,10 +8,12 @@ test ! -e ziran.local.toml || { echo 'Release builds require ziran.lock without 
 keystore=${WERK_RELEASE_KEYSTORE:-$HOME/.android/pass-release.keystore}
 test -s "$keystore"
 version=$(cat VERSION)
-KRYON_DIR=$(ziran pkg path kryon --locked)
-ZIRAN_ROOT=$(ziran pkg path ziran --locked)
-LIBOQS_DIR=$(ziran pkg path liboqs --locked)
-MONOCYPHER_DIR=$(ziran pkg path monocypher --locked)
+ziran="$PWD/scripts/ziran.sh"
+export WERK_ZIRAN_COMMAND=$ziran
+KRYON_DIR=$($ziran pkg path kryon --locked)
+ZIRAN_ROOT=$($ziran pkg path ziran --locked)
+LIBOQS_DIR=$($ziran pkg path liboqs --locked)
+MONOCYPHER_DIR=$($ziran pkg path monocypher --locked)
 export KRYON_DIR ZIRAN_ROOT LIBOQS_DIR MONOCYPHER_DIR
 mkdir -p build/release
 for edition in normal fdroid gplay; do

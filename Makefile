@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := all
-ZIRAN ?= ziran
+ZIRAN ?= ./scripts/ziran.sh
 # Gradle invokes make again for portable bundles. Inherited environment
 # variables otherwise export these shell-derived paths while resolving them.
 unexport ZIRAN_ROOT KRYON_DIR MINGCUTE_DIR LIBOQS_DIR MONOCYPHER_DIR QRCODE_DIR WORKBOOK_DIR TASKMGR_DIR ENTITY_DIR APPS_DIR AUTH_DIR CRYPTO_DIR
