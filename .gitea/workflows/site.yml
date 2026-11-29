@@ -1,0 +1,142 @@
+name: Cloudflare Pages
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard-package-urls:
+    name: Package URLs are public HTTPS
+    runs-on: alpha-ubuntu24.04
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Reject submodules and non-HTTPS package URLs
+        run: scripts/check_package_urls.sh
+
+  build:
+    needs: guard-package-urls
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
+    runs-on: alpha-ubuntu24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch first-party package sources from Gitea
+        run: |
+          git config --global url.https://git.waozi.xyz/waozi/.insteadOf https://github.com/waozixyz/
+          git config --global url.https://git.waozi.xyz/kryonlabs/.insteadOf https://github.com/kryonlabs/
+          git config --global url.https://git.waozi.xyz/ziranlang/.insteadOf https://github.com/ziranlang/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install native build and screenshot OCR packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake tesseract-ocr imagemagick
+      - name: Install Emscripten
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+          "$HOME/emsdk/emsdk" install latest
+          "$HOME/emsdk/emsdk" activate latest
+          echo "EM_CONFIG=$HOME/emsdk/.emscripten" >> "$GITHUB_ENV"
+          echo "$HOME/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
+      - name: Build Site
+        run: |
+          set -euo pipefail
+          make site
+          test -s build/site/index.html
+          test -s build/site/index.wasm
+          test -s build/site/sw.js
+      - name: Verify browser input, storage, cache upgrades, and offline launch
+        env:
+          WERK_WEB_BROWSER: google-chrome
+        run: bash scripts/web_smoke.sh
+      - name: Upload browser failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: werk-browser-diagnostics
+          path: build/web-test/*.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: werk-site
+          path: build/site
+          if-no-files-found: error
+          include-hidden-files: true
+
+  deploy:
+    name: Deploy Site
+    needs: build
+    # Fork submissions can build the site. Deployment credentials are for same-repository previews and master.
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name != 'pull_request' && github.ref == 'refs/heads/master')
+    runs-on: alpha-ubuntu24.04
+    timeout-minutes: 20
+    steps:
+      - name: Download Site Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: werk-site
+          path: build/site
+      - name: Prepare Wrangler
+        run: npm exec --yes --package=wrangler@4.152.0 -- wrangler --version
+      - name: Deploy to Cloudflare Pages
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          test -s build/site/index.html
+          : "${CLOUDFLARE_API_TOKEN:?Missing Pages deployment token}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing Cloudflare account ID}"
+          branch=master
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
+            branch="pr-$PR_NUMBER"
+          else
+            test "$GITHUB_REF" = refs/heads/master
+          fi
+          npm exec --offline --yes --package=wrangler@4.152.0 -- wrangler pages deploy build/site \
+            --project-name=pass --branch="$branch" --commit-hash="$GITHUB_SHA"
+      - name: Verify production site bytes
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          verify_asset() {
+            local domain=$1 route=$2 file=$3 attempt
+            test -s "$file"
+            for attempt in 1 2 3 4 5 6; do
+              if curl -fsS --compressed --max-time 25 "https://$domain$route?revision=$GITHUB_SHA" | cmp -s - "$file"; then
+                printf 'Verified %s%s at revision %s\n' "$domain" "$route" "$GITHUB_SHA"
+                return 0
+              fi
+              if [ "$attempt" -lt 6 ]; then sleep 5; fi
+            done
+            printf 'Production asset differs: %s%s\n' "$domain" "$route" >&2
+            return 1
+          }
+          for domain in pass.waozi.xyz werk.waozi.xyz; do
+            verify_asset "$domain" / build/site/index.html
+            verify_asset "$domain" /sw.js build/site/sw.js
+          done

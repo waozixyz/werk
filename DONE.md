@@ -1,0 +1,9 @@
+# DONE
+
+- [x] Werkzeug auth header search/sort bar · done · task `8b704eb41663de20fed896a6449b9fb376a1a3f5d3fd1723b505ae9f1d4fe757` <!-- harmony-session-summary:-1253791050856036555 --> <!-- harmony-session:8b704eb41663de20fed896a6449b9fb376a1a3f5d3fd1723b505ae9f1d4fe757 -->
+- [x] Mina stope security research · done · task `4dab0c39ccdbafdf5bb0966c560732fad9a1db11a3b3dcda4e0408d7af0905c5` <!-- harmony-session-summary:-2899260796114237389 --> <!-- harmony-session:4dab0c39ccdbafdf5bb0966c560732fad9a1db11a3b3dcda4e0408d7af0905c5 -->
+- [x] Add Harmony app with Werkzeug UI · done · task `6fc0c77b6b5ac3c3ca02a39136ba0524e807635a587cbea8bcec42ca84943a7e` <!-- harmony-session-summary:5022084348706390424 --> <!-- harmony-session:6fc0c77b6b5ac3c3ca02a39136ba0524e807635a587cbea8bcec42ca84943a7e -->
+- [x] Implement and verify the owner s project · done · task `d700e2b1ae0fbbd3316658aafe1732fcaa6f74952a9605c8fcc90b8c8dee7955` <!-- harmony-session-summary:-3914621192734382817 --> <!-- harmony-session:d700e2b1ae0fbbd3316658aafe1732fcaa6f74952a9605c8fcc90b8c8dee7955 -->
+- [x] Werk start proposal imagegen · done · task `42133bac1bcd61dd3a5e22cdd83aa047c28211c34909a14d0f0934d193968ad5` <!-- harmony-session-summary:7678033931546922889 --> <!-- harmony-session:42133bac1bcd61dd3a5e22cdd83aa047c28211c34909a14d0f0934d193968ad5 -->
+- [x] Werk dashboard profile editor · done · task `a9ea4569cf92a51913a30594a35707dae591cb710c059e7502f2dbaeb80ee09a` <!-- harmony-session-summary:7056980740337190219 --> <!-- harmony-session:a9ea4569cf92a51913a30594a35707dae591cb710c059e7502f2dbaeb80ee09a -->
+- [x] Werk dashboard preferences · done · task `86aefe92cd1bc8f627dc8a37569481317fe3fd344cde123e72ff04adb13b2453` <!-- harmony-session-summary:2639334454883095210 --> <!-- harmony-session:86aefe92cd1bc8f627dc8a37569481317fe3fd344cde123e72ff04adb13b2453 -->

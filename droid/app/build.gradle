@@ -2,6 +2,14 @@ plugins {
     id 'com.android.application'
 }
 
+// All editions keep the existing Pass package, version and signing identity.
+// Werkzeug has no self-updater or Google dependencies in any edition.
+def fdroidBuild = (project.findProperty('fDroidBuild') ?: 'false').toString().toBoolean()
+def appEdition = (project.findProperty('app.edition') ?: (fdroidBuild ? 'fdroid' : 'normal')).toString()
+if (!(appEdition in ['normal', 'fdroid', 'gplay'])) {
+    throw new GradleException("Unknown app.edition: ${appEdition}")
+}
+
 android {
     namespace 'xyz.waozi.pass'
     compileSdk 36
@@ -23,7 +31,6 @@ android {
     // Sign release builds only when a keystore is actually available: CI and
     // local release builds pass -Pkeystore.* properties, while clean checkouts
     // (for example an F-Droid builder) produce an unsigned APK instead.
-    def fdroidBuild = (project.findProperty('fDroidBuild') ?: 'false').toString().toBoolean()
     def signRelease = !fdroidBuild \
         && releaseKeystore != null && releaseKeystore.exists() \
         && releasePassword != ""
@@ -45,6 +52,7 @@ android {
         targetSdk 36
         versionCode 21
         versionName "0.4.7"
+        resValue 'string', 'werk_edition', appEdition
         // Default to the two realistic phone targets; override with
         // -Pabi=x86_64 etc. for emulator builds.
         def abis = project.findProperty('abi') ?: 'armeabi-v7a,arm64-v8a'
