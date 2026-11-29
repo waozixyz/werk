@@ -157,7 +157,7 @@ zx-shell-test: zx-shell
 		WERK_APPS_TEST_OUTPUT="$(abspath build/zx-apps-gui-test)" KRYON_APP_DATA="$(abspath build/zx-apps-gui-test/kryon-data)" \
 		python3 scripts/private-display.py python3 scripts/apps_gui_test.py
 
-build/pfp.webp: $(KRYON_DIR)/icons/pfp.webp
+build/pfp.webp: assets/app/pfp.webp
 	cp $< $@
 # Launcher artwork for the bundled tools, beside the host like pfp.webp.
 TOOL_ICONS := $(wildcard assets/tools/*.webp assets/tools/*.png)
