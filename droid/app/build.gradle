@@ -59,6 +59,15 @@ android {
         ndk {
             abis.split(',').collect { it.trim() }.each { abiFilters it }
         }
+        // libaom's aomenc/aomdec app-util sources call fseeko/ftello, which
+        // bionic only declares at API >= 24 for 32-bit targets once aom's
+        // Android build adds _FILE_OFFSET_BITS=64. The app links just the
+        // library, so leave those app targets out.
+        externalNativeBuild {
+            cmake {
+                arguments "-DENABLE_APPS=0"
+            }
+        }
     }
 
     splits {
