@@ -50,8 +50,8 @@ android {
         applicationId 'xyz.waozi.pass'
         minSdk 21
         targetSdk 36
-        versionCode 21
-        versionName "0.4.7"
+        versionCode 22
+        versionName "0.4.8"
         resValue 'string', 'werk_edition', appEdition
         // Default to the two realistic phone targets; override with
         // -Pabi=x86_64 etc. for emulator builds.

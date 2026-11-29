@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.8] - 2026-11-29
 
 - Rework the picture picker: Werkzeug's pictures come first, Abstract and Classic stay as separate always-unlocked dropdowns, and locked collections are hidden completely.
 
