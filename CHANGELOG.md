@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Rework the picture picker: Werkzeug's pictures come first, Abstract and Classic stay as separate always-unlocked dropdowns, and locked collections are hidden completely.
+
 - Add a customizable widget dashboard with a profile picture and name, a fixed bottom navigation dock, Widget/Pinned/Hidden choices for every tool, drag and arrow reordering, and private saved layouts.
 
 - Compose the Werkzeug tools and shell in native TSX, retaining their portable bundles, host capabilities, private data formats and artwork paths.
