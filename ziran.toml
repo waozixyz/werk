@@ -6,15 +6,15 @@ module_roots = ["src", "apps/pass", "apps/calculator", "apps/clock", "apps/calen
 
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "fe57aa00fe91541afd347d3be0aad7fcf8d3044f"
+ref = "bbaac5e493973e616e90f1f7ac84dfeb32134194"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "289f3daba4214dfa33dadd6981ea2339cbcd0757"
+ref = "258150772d7d55f07140e4d5676adeebbc258d8c"
 
 [dependencies.apps]
 git = "https://git.waozi.xyz/waozi/apps.git"
-ref = "34b108efcecfde4fc52e5bb2f8af5629ba6b068d"
+ref = "26f807b3405e981aa0cbdc654c55db6dfdf8b83d"
 
 [install]
 bin = "werk"
@@ -33,7 +33,7 @@ ref = "9cc6872f75447c3a24c16764f9829d0f58751cb0"
 
 [dependencies.mesh_client]
 git = "https://git.waozi.xyz/ziranlang/mesh-client.git"
-ref = "84ce51938ece21e1cf531beecd3b10f48c890bf9"
+ref = "57ea3dc3eb0065898e3e48e33f0105ec595db575"
 
 [dependencies.oqs]
 git = "https://git.waozi.xyz/ziranlang/oqs.git"
@@ -51,11 +51,11 @@ source = true
 
 [dependencies.entity]
 git = "https://git.waozi.xyz/waozi/entity.git"
-ref = "2827f09d736c1aa60dba48826958ee1f055c48bb"
+ref = "846428a560801a959fd0fa0c23d499f56830ddb8"
 
 [dependencies.auth]
 git = "https://git.waozi.xyz/waozi/auth.git"
-ref = "76259a39d4ad24c2e2849b516346aa61ddb60684"
+ref = "5072d2716e52a5678e2558e67c99774289d860d9"
 
 [dependencies.crypto]
 git = "https://git.waozi.xyz/ziranlang/crypto.git"
@@ -63,8 +63,8 @@ ref = "b650c1444b99a672d78b5c1a54f7026b345c1dfe"
 
 [dependencies.workbook]
 git = "https://git.waozi.xyz/kryonlabs/workbook.git"
-ref = "0f2c45e21500445247c7abb8a28309135d7f65fa"
+ref = "22cf93e8319d956304ac6afb44fde0203525139e"
 
 [dependencies.taskmgr]
 git = "https://git.waozi.xyz/kryonlabs/taskmgr.git"
-ref = "8ea55aebce455eda4e7d3d91f231c0c7fe36aefa"
+ref = "783661aac2d04f494e135248de94bfcad80a11b4"
