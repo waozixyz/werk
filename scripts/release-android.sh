@@ -10,6 +10,8 @@ test -s "$keystore"
 version=$(cat VERSION)
 ziran="$PWD/scripts/ziran.sh"
 export WERK_ZIRAN_COMMAND=$ziran
+# Kryon's CMake resolves codec packages through ZIRAN_BIN.
+export ZIRAN_BIN=$ziran
 KRYON_DIR=$($ziran pkg path kryon --locked)
 ZIRAN_ROOT=$($ziran pkg path ziran --locked)
 LIBOQS_DIR=$($ziran pkg path liboqs --locked)
