@@ -114,7 +114,7 @@ AppServiceAllowed :: (context: *void, name: string) -> bool {
         if name == "app.bundle.export.v1" { return true }
     }
     if name == "gallery.local.v1" { return app.bundled && id == "gallery" }
-    if name == "entity.assets" || name == "entity.management" { return id == "entity" }
+    if name == "entity.assets" || name == "entity.management" || name == "entity.picture-sets" { return id == "entity" }
     if name == "media.asset" || name == "media.query" || name == "media.pick" {
         return AppLocalAllows(cast(*void)(*app.local), name)
     }
@@ -325,6 +325,11 @@ AppCall :: (context: *void, module: *u8, function: *u8,
     }
     if TextUntilNul(app.id[:]) == "entity" && name == "AppServiceHost" && count == 2 && ArgumentText(arguments[0]) == "entity.assets" {
         ReturnText(result, TextUntilNul(app.asset_folder[:]))
+        return 1
+    }
+    // The host grants its own picture collection; Entity hides locked ones.
+    if TextUntilNul(app.id[:]) == "entity" && name == "AppServiceHost" && count == 2 && ArgumentText(arguments[0]) == "entity.picture-sets" {
+        ReturnText(result, ifx ArgumentText(arguments[1]) == "werk" then "unlocked" else "locked")
         return 1
     }
     if TextUntilNul(app.id[:]) == "entity" && name == "AppServiceHost" && count == 2 && ArgumentText(arguments[0]) == "entity.management" {
