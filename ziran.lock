@@ -256,8 +256,8 @@
     "name": "Werkzeug"
   },
   "toolchain": {
-    "commit": "d3c8c78513fbdbbbf9cd858489b378ae7e32143f",
-    "ref": "bbaac5e493973e616e90f1f7ac84dfeb32134194",
+    "commit": "4d614e59412ceadb08ee748f21e14a2eb8a2ef1e",
+    "ref": "4d614e59412ceadb08ee748f21e14a2eb8a2ef1e",
     "url": "https://git.waozi.xyz/ziranlang/ziran.git"
   }
 }
