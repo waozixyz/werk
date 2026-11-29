@@ -56,4 +56,13 @@ finally:
     if server.poll() is None:
         server.terminate()
     server.wait(timeout=10)
-    shutil.rmtree(private_root)
+    # D-Bus portals mount gvfsd-fuse at XDG_RUNTIME_DIR/doc inside the private
+    # runtime; the mount endpoint disconnects when the session bus dies, so
+    # detach leftovers and tolerate teardown races on this scratch tree.
+    with open("/proc/mounts") as mounts:
+        stale = [line.split()[1] for line in mounts
+                 if len(line.split()) > 1 and line.split()[1].startswith(str(private_root))]
+    for path in stale:
+        subprocess.run(["fusermount3", "-uz", path], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=10)
+    shutil.rmtree(private_root, ignore_errors=True)

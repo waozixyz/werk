@@ -20,7 +20,7 @@ if [ ! -x "$node_binary" ]; then
     echo "Build the canonical Mesh executable first ($node_binary) or set MESH_BIN" >&2
     exit 1
 fi
-"$ziran" build --project $(test -f ziran.local.toml || echo --locked) --root tests --bind-host sync_e2e --target=c --entry sync_e2e:main \
+"$ziran" build --project $(test -f ziran.local.toml || echo --locked) --root . --module-path tests --bind-host sync_e2e --target=c --entry sync_e2e:main \
     -o "$work/c" tests/sync_e2e.zi
 monocypher=$("$ziran" pkg path monocypher)
 make build/ziran/libziran.a build/liboqs/lib/liboqs.a > /dev/null

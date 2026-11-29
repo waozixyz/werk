@@ -10,11 +10,11 @@ ref = "bbaac5e493973e616e90f1f7ac84dfeb32134194"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "258150772d7d55f07140e4d5676adeebbc258d8c"
+ref = "71a62c5a0d94960863338b25e8927eb1a78baae0"
 
 [dependencies.apps]
 git = "https://git.waozi.xyz/waozi/apps.git"
-ref = "26f807b3405e981aa0cbdc654c55db6dfdf8b83d"
+ref = "95813c62a2421d74b8a14e217cf623fa67724c2d"
 
 [install]
 bin = "werk"
@@ -51,11 +51,11 @@ source = true
 
 [dependencies.entity]
 git = "https://git.waozi.xyz/waozi/entity.git"
-ref = "846428a560801a959fd0fa0c23d499f56830ddb8"
+ref = "afac03a9e2903f319ed3edd347812bd0cc543287"
 
 [dependencies.auth]
 git = "https://git.waozi.xyz/waozi/auth.git"
-ref = "5072d2716e52a5678e2558e67c99774289d860d9"
+ref = "7ce8278318cac5654253413c1336a6c60d6ba470"
 
 [dependencies.crypto]
 git = "https://git.waozi.xyz/ziranlang/crypto.git"
@@ -63,8 +63,8 @@ ref = "b650c1444b99a672d78b5c1a54f7026b345c1dfe"
 
 [dependencies.workbook]
 git = "https://git.waozi.xyz/kryonlabs/workbook.git"
-ref = "22cf93e8319d956304ac6afb44fde0203525139e"
+ref = "6e3d6adb6881fe2655409036a29dba0a8a72b96d"
 
 [dependencies.taskmgr]
 git = "https://git.waozi.xyz/kryonlabs/taskmgr.git"
-ref = "783661aac2d04f494e135248de94bfcad80a11b4"
+ref = "767e40681e64e81f2096a3038b3d9b2e8b60ec7e"

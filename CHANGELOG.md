@@ -5,7 +5,7 @@
 - Add a customizable widget dashboard with a profile picture and name, a fixed bottom navigation dock, Widget/Pinned/Hidden choices for every tool, drag and arrow reordering, and private saved layouts.
 
 - Compose the Werkzeug tools and shell in native TSX, retaining their portable bundles, host capabilities, private data formats and artwork paths.
-- Update the locked graph to the published pins: Ziran bbaac5e4, Kryon 258150772d, Apps 26f807b3, Entity 846428a5, Auth 5072d271, Mesh client 57ea3dc3, Workbook 22cf93e8 and Task Manager 783661aa, all aligned on the one published Kryon revision.
+- Update the locked graph to the published pins: Ziran bbaac5e4, Kryon 71a62c5a, Apps 95813c62, Entity afac03a9, Auth 7ce8278, Mesh client 57ea3dc3, Workbook 6e3d6adb and Task Manager 767e406, all aligned on the one published Kryon revision.
 - Align the published tool packages on one Kryon revision and use the ordinary Ziran launcher for locked builds.
 - Match Calendar and Task Manager to the shared clay artwork, use matching Linux launcher icons for every tool, and show photo collages on Gallery folders.
 - Replace Auth's title with account search and rank codes by copy frequency and recency, keeping usage history on this device.

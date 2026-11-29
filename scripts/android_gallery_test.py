@@ -186,6 +186,8 @@ ImageDraw.Draw(rotated).rectangle((0, 0, 639, 239), fill="red")
 metadata = Image.Exif()
 metadata[274] = 6  # EXIF: rotate clockwise, making red the right half.
 rotated.save(image_cases / "03-rotated.jpg", quality=95, exif=metadata)
+# A sibling run may leave the fixture or its renamed copy behind; reset it.
+shell("rm", "-rf", FOLDER, FOLDER + "-removed", check=False)
 shell("mkdir", "-p", FOLDER, "/sdcard/Pictures/WerkGalleryEmpty")
 adb("push", str(fixtures) + "/.", FOLDER + "/")
 # Only fixture state in this private test package is replaced.
