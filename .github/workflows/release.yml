@@ -36,6 +36,15 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+      - name: Cache Ziran toolchain and packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ziran
+            build/ziran-bootstrap
+          key: ziran-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ziran.lock') }}
+          restore-keys: |
+            ziran-${{ runner.os }}-${{ runner.arch }}-
       - name: Build archive
         run: |
           set -euo pipefail
@@ -63,6 +72,15 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+      - name: Cache Ziran toolchain and packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ziran
+            build/ziran-bootstrap
+          key: ziran-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ziran.lock') }}
+          restore-keys: |
+            ziran-${{ runner.os }}-${{ runner.arch }}-
       - name: Install native dependencies
         run: |
           mapfile -t packages < .github/apt/gui-packages.txt
@@ -106,6 +124,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Cache Ziran toolchain and packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ziran
+            build/ziran-bootstrap
+          key: ziran-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ziran.lock') }}
+          restore-keys: |
+            ziran-${{ runner.os }}-${{ runner.arch }}-
       - uses: gradle/actions/setup-gradle@v3
       - name: Cache Android SDK packages
         uses: actions/cache@v4
@@ -173,6 +200,22 @@ jobs:
     needs: guard-package-urls
     steps:
       - uses: actions/checkout@v4
+      - name: Cache Ziran toolchain and packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ziran
+            build/ziran-bootstrap
+          key: ziran-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ziran.lock') }}
+          restore-keys: |
+            ziran-${{ runner.os }}-${{ runner.arch }}-
+      - name: Cache Emscripten
+        uses: actions/cache@v4
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ runner.os }}-latest
+          restore-keys: |
+            emsdk-${{ runner.os }}-
       - name: Install Emscripten
         run: |
           set -euo pipefail
