@@ -42,6 +42,7 @@ TextField :: #import "kryon/text_field";
 }
 
 Gallery :: #import "gallery_host";
+Cove :: #import "cove_host";
 
 Spreadsheet :: #import "workbook/service";
 TaskMgr :: #import "taskmgr/service";
@@ -58,7 +59,7 @@ using HostValueKind;
 APP_LIMIT :: 16
 APP_STORE_LIMIT :: 262144
 // The preinstalled apps, in their home screen order.
-BUNDLED_APPS :: 8
+BUNDLED_APPS :: 9
 
 App :: struct {
     id: [128]u8
@@ -109,6 +110,7 @@ AppServiceAllowed :: (context: *void, name: string) -> bool {
     id := TextUntilNul(app.id[:])
     if name == "spreadsheet.v1" { return app.bundled && id == "workbook" }
     if name == "taskmgr.v1" { return app.bundled && id == "taskmgr" }
+    if name == "cove.readonly.v1" { return app.bundled && id == "cove" }
     if name == "input.v1" || name == "document.pick.v1" { return true }
     #if !#defined(ANDROID_BUILD) {
         if name == "app.bundle.export.v1" { return true }
@@ -318,6 +320,13 @@ AppCall :: (context: *void, module: *u8, function: *u8,
     arguments: *HostValue, count: s32, result: *HostValue) -> s32 {
     app := cast(*App)context
     name := TextFromCString(function)
+    if app.bundled && TextUntilNul(app.id[:]) == "cove" && name == "AppServiceHost" &&
+    count == 2 && ArgumentText(arguments[0]) == "cove.readonly.v1" {
+        text := Cove.Call(ArgumentText(arguments[1]))
+        result.* = HostValue.{.kind = cast(s32)HostString, .type_name = HostTextData("string"),
+            .data = HostTextData(text), .length = cast(usize)text.count}
+        return 1
+    }
     if app.bundled && TextUntilNul(app.id[:]) == "gallery" && name == "AppServiceHost" && count == 2 && ArgumentText(arguments[0]) == "gallery.local.v1" {
         Gallery.GalleryHostConfigure(DataRoot())
         ReturnText(result, Gallery.GalleryHostService(ArgumentText(arguments[1])))
@@ -608,7 +617,7 @@ LoadApp :: (id: string, path: string) -> bool {
 }
 
 LoadApps :: () {
-    ids: [BUNDLED_APPS]string = .["pass", "auth", "calculator", "clock", "calendar", "workbook", "gallery", "taskmgr"]
+    ids: [BUNDLED_APPS]string = .["pass", "auth", "calculator", "clock", "calendar", "workbook", "gallery", "taskmgr", "cove"]
     root := BundledAppsRoot()
     if root == "" {
         return
@@ -633,6 +642,11 @@ LoadApps :: () {
 }
 
 EntityAppIndex :: () -> s32 { return entity_index }
+AppBack :: (index: s32) {
+    if index < 0 || index >= app_count { return }
+    apps[index].portable.command = "back"
+    unused AppContextRun(*apps[index].portable, APP_COMMAND)
+}
 EntityAppBack :: () -> bool {
     if entity_index < 0 { return false }
     apps[entity_index].portable.command = "back"

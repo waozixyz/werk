@@ -59,7 +59,7 @@ cli: build/pass
 	cp build/pass pass
 
 # Each app is its own bundle, shared by the desktop, web and Android hosts.
-APPS := pass calculator clock calendar gallery
+APPS := pass calculator clock calendar gallery cove
 PORTABLE_BUNDLES := $(APPS:%=build/apps/%.zx) build/apps/auth.zx build/apps/entity.zx build/apps/apps.zx build/apps/workbook.zx build/apps/taskmgr.zx
 APP_BUNDLES := $(PORTABLE_BUNDLES)
 CRYPTO_SOURCES = $(wildcard $(CRYPTO_DIR)/src/*.zi)

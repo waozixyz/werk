@@ -19,6 +19,10 @@ codes, calculate and keep time in one free, open-source app.
 - **Clock:** see the local time and use a stopwatch that keeps running while the app is closed.
 - **Workbook:** edit spreadsheets on Linux, Android and the web, with formulas, sheet tabs and portable workbook files.
 - **Gallery:** browse local photo folders and albums on Linux and Android. Open a photo, move between pictures and zoom; your photos stay local.
+- **Cove Dashboard:** compare 21 crypto projects by custody, privacy and cost, then inspect their contracts, research sources and live change watches. Open it from Menu → Cove Dashboard or its home widget.
+
+Every tool starts as a home widget. Use Edit to switch between Widget,
+Pinned and Hidden, or reorder your home. Existing saved choices are kept.
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02-pass.png" alt="Pass password generation" width="30%">
