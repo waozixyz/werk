@@ -10,12 +10,14 @@ case "$ziran" in
     */*) ziran="$root/$ziran" ;;
 esac
 ziran_root=$("$ziran" pkg path ziran)
-# Test Auth in its canonical package graph, as the portable app builds.
+# Test Auth in Werkzeug's resolved graph, as its portable app builds.
 auth=$("$ziran" pkg path auth)
 mkdir -p build/app-logic-test
+set -- --project
+if [ ! -f ziran.local.toml ]; then set -- "$@" --locked; fi
 for name in totp exports; do
-    (cd "$auth" && "$ziran" bundle --project --locked --entry "${name}_test:Run" \
-        -o "$root/build/app-logic-test/$name.zx" "tests/${name}_test.zi")
+    "$ziran" bundle "$@" --entry "auth__${name}_test:Run" \
+        -o "build/app-logic-test/$name.zx" "$auth/tests/${name}_test.zi"
     test "$("$ziran" run "build/app-logic-test/$name.zx")" = 0
 done
 "$ziran" bundle --project --root . --entry arithmetic_test:Run \

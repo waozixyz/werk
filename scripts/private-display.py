@@ -30,7 +30,8 @@ for key in ("DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY",
 environment["YUE_DESKTOP_RECOVERY"] = "0"
 environment["HARMONY_DESKTOP_RECOVERY"] = "0"
 environment["WERK_TEST_PRIVATE_DISPLAY"] = "1"
-environment["SDL_RENDER_DRIVER"] = "software"
+environment["SDL_RENDER_DRIVER"] = "opengl"
+environment["LIBGL_ALWAYS_SOFTWARE"] = "1"
 read_fd, write_fd = os.pipe()
 server = subprocess.Popen(["Xvfb", "-noreset", "-displayfd", str(write_fd), "-screen", "0", "1280x1024x24", "-nolisten", "tcp"],
                           pass_fds=(write_fd,), env=environment)

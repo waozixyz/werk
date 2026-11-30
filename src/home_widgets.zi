@@ -7,6 +7,9 @@ Gallery :: #import "gallery_host";
 Reorder :: #import "kryon/reorder";
 Tree :: #import "kryon/tree";
 Input :: #import "kryon/tree_input";
+#if #defined(PLATFORM_DESKTOP) {
+    Desktop :: #import "kryon/desktop_runtime";
+}
 Kind :: #import "kryon/widget_kind";
 #import "kryon/session"
 #import "kryon/geometry"
@@ -61,6 +64,16 @@ DashboardColor :: (accent: bool = false) -> u32 {
 DashboardFocus :: (session: Session, key: u64) -> bool {
     node := Tree.TreePrevious(session, Tree.TreeCurrentParent(session), key, cast(s32)Kind.WidgetKind.WidgetKindButton)
     return Input.TreeFocusVisibleAt(session, node)
+}
+
+DashboardHover :: (session: Session, key: u64) -> bool {
+    #if #defined(PLATFORM_DESKTOP) {
+        if !Desktop.DesktopPointerCanHover() { return false }
+        node := Tree.TreePrevious(session, Tree.TreeCurrentParent(session), key, cast(s32)Kind.WidgetKind.WidgetKindButton)
+        return Input.TreeHoveredAt(session, node)
+    } else {
+        return false
+    }
 }
 
 DashboardPhotoSet :: struct { paths: [2][PATH_LIMIT]u8 }

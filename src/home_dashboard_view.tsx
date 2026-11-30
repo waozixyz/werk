@@ -48,6 +48,16 @@ function Detail(id: string): string {
 }
 
 interface ToolProps { session: Session; index: s32; bounds: Rectangle; }
+interface SurfaceProps { session: Session; id: u64; bounds: Rectangle; radius: float32; accent: boolean; }
+function CardSurface(p: SurfaceProps): void {
+    const hovered = Widgets.DashboardHover(p.session, p.id);
+    const focused = Widgets.DashboardFocus(p.session, p.id);
+    <Box session={p.session} props={{key: p.id + 100n, bounds: p.bounds, radius: p.radius,
+        fill: ColorFromPacked(Widgets.DashboardColor(p.accent || hovered)),
+        border: focused ? ColorFromPacked(u32(0x9275e9ffn)) :
+            hovered ? ColorFromPacked(u32(0xb49bdcffn)) : ColorFromPacked(u32(0))}}/>;
+}
+
 function Artwork(p: ToolProps): void {
     <Image session={p.session} props={{key: u64(36000n + p.index),
         asset_path: Home.HomeMiniArtwork(p.index), alt_text: Home.HomeTitle(p.index),
@@ -59,10 +69,7 @@ function Widget(p: ToolProps): boolean {
     const b = p.bounds;
     const id = Home.HomeId(p.index);
     const key = u64(33000n + p.index);
-    const focused = Widgets.DashboardFocus(session, key);
-    <Box session={session} props={{key: key + 100n, bounds: b, radius: 20.0,
-        fill: ColorFromPacked(Widgets.DashboardColor(id === "pass")),
-        border: focused ? ColorFromPacked(u32(0x9275e9ffn)) : ColorFromPacked(u32(0))}}/>;
+    <CardSurface session={session} id={key} bounds={b} radius={20.0} accent={id === "pass"}/>;
     <Label session={session} id={key + 200n} value={Home.HomeTitle(p.index)}
         bounds={Rect(b.x + 16.0, b.y + 14.0, b.width - 32.0, 26.0)} size={s32(18)} center={false}/>;
     if (id === "clock" || id === "calendar") {
@@ -211,9 +218,7 @@ function BottomNavigation(session: Session, bounds: Rectangle, count: s32): s32 
         const b = Rect(left + float32(pinAt % columns) * (width + gap),
             bounds.y + float32(row) * 92.0, width, 80.0);
         const key = u64(34000n + index);
-        <Box session={session} props={{key: key + 500n, bounds: b, radius: 18.0,
-            fill: ColorFromPacked(Widgets.DashboardColor(false)),
-            border: Widgets.DashboardFocus(session, key) ? ColorFromPacked(u32(0x9275e9ffn)) : ColorFromPacked(u32(0))}}/>;
+        <CardSurface session={session} id={key} bounds={b} radius={18.0} accent={false}/>;
         <Artwork session={session} index={index}
             bounds={Rect(b.x + (b.width - 32.0) * 0.5, b.y + 10.0, 32.0, 32.0)}/>;
         <Label session={session} id={key + 600n} value={Home.HomeTitle(index)}

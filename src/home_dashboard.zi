@@ -89,14 +89,14 @@ DashboardPositionOf :: (layout: *DashboardLayout, app: s32) -> s32 {
     return -1
 }
 
-// Installed tools the layout does not name yet join at the end pinned, so a
-// tool added after the file was written still gets a tile.
+// Installed tools the layout does not name yet join at the end as widgets.
+// Entries already in the saved layout retain their chosen mode and order.
 DashboardSyncLayout :: (layout: *DashboardLayout) {
     tools := Home.HomeMiniTools()
     for at: cast(s32)0..tools.count - 1 {
         id := Home.HomeId(tools.indices[at])
         if !DashboardHasId(layout, id) {
-            unused DashboardAppend(layout, id, DASHBOARD_PINNED)
+            unused DashboardAppend(layout, id, DASHBOARD_WIDGET)
         }
     }
 }
@@ -107,18 +107,17 @@ DashboardAppendDefault :: (layout: *DashboardLayout, id: string, mode: s32) {
     }
 }
 
-// The shipped layout: clock, calendar, Pass and Gallery as widgets; Auth,
-// Calculator, Workbook and Task manager pinned; anything else pinned after.
+// Every tool starts as a widget, preserving the familiar shipped order.
 DashboardResetLayout :: (layout: *DashboardLayout) {
     layout.count = 0
     DashboardAppendDefault(layout, "clock", DASHBOARD_WIDGET)
     DashboardAppendDefault(layout, "calendar", DASHBOARD_WIDGET)
     DashboardAppendDefault(layout, "pass", DASHBOARD_WIDGET)
     DashboardAppendDefault(layout, "gallery", DASHBOARD_WIDGET)
-    DashboardAppendDefault(layout, "auth", DASHBOARD_PINNED)
-    DashboardAppendDefault(layout, "calculator", DASHBOARD_PINNED)
-    DashboardAppendDefault(layout, "workbook", DASHBOARD_PINNED)
-    DashboardAppendDefault(layout, "taskmgr", DASHBOARD_PINNED)
+    DashboardAppendDefault(layout, "auth", DASHBOARD_WIDGET)
+    DashboardAppendDefault(layout, "calculator", DASHBOARD_WIDGET)
+    DashboardAppendDefault(layout, "workbook", DASHBOARD_WIDGET)
+    DashboardAppendDefault(layout, "taskmgr", DASHBOARD_WIDGET)
     DashboardSyncLayout(layout)
 }
 

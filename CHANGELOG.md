@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Highlight home cards under a desktop pointer while keeping touch appearance unchanged.
+- Start every tool as a home widget by default, keeping saved layouts and manual Widget/Pinned/Hidden choices.
+
 ## [0.4.8] - 2026-11-29
 
 - Rework the picture picker: Werkzeug's pictures come first, Abstract and Classic stay as separate always-unlocked dropdowns, and locked collections are hidden completely.

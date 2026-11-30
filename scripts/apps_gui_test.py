@@ -117,6 +117,7 @@ try:
         time.sleep(.1)
     assert window, "Werkzeug did not show its owned window"
     command("xdotool", "windowfocus", "--sync", window)
+    command("xdotool", "windowsize", "--sync", window, "1000", "800")
     # Window creation precedes loading the portable apps and the first frame.
     deadline = time.monotonic() + 20
     while True:
@@ -127,12 +128,33 @@ try:
         assert time.monotonic() < deadline, "Home dashboard did not render: " + home
     assert "Pinned tools" not in home, home
     assert not re.search(r"\d[\d.]*\s*(?:kB|MB)\b", home, re.I), home
+    # All eight tools start as full cards, across two desktop rows.
+    clock_x, clock_y = word_position("Clock")
+    auth_y = word_position("Auth")[1]
+    assert auth_y - clock_y > 200, "Auth did not start as a widget"
+    assert abs(word_position("Workbook")[1] - auth_y) <= 2
+
+    def card_fill(name):
+        time.sleep(.2)
+        picture = work / (name + ".png")
+        command("import", "-window", window, str(picture))
+        with Image.open(picture) as image:
+            # Blank interior beside the Clock label: no clock digits or cursor.
+            return image.crop((24, clock_y + 16, 32, clock_y + 24)).tobytes()
+
+    command("xdotool", "mousemove", "--window", window, "500", "20")
+    normal_fill = card_fill("pointer-out")
+    command("xdotool", "mousemove", "--window", window, str(clock_x), str(clock_y))
+    assert card_fill("pointer-in") != normal_fill, "Pointer hover did not highlight the card"
+    command("xdotool", "mousemove", "--window", window, "500", "20")
+    assert card_fill("pointer-left") == normal_fill, "Card stayed highlighted after pointer exit"
     pictures = work / "cache/werk/apps/entity/assets/entity"
     expected_pictures = {"abstract-amber.webp", "abstract-jade.webp", "abstract-violet.webp",
                          "flowers.webp", "pfp.webp", "wurm-base.webp", "wurm-reward-skins.webp",
                          "wurm-skins.webp", "wurm-special-skins.webp", "jungle-tiger.png",
                          "jungle-toucan.png", "wurm.png"}
     expected_pictures.update(f"shovey-{index}.png" for index in range(8))
+    expected_pictures.update(f"werk-{index}.png" for index in range(28))
     assert {path.name for path in pictures.glob("*")} == expected_pictures, "Entity's bundled picture resources were not extracted"
     picture_diagnostics = []
     for path in sorted(pictures.iterdir()):
@@ -174,14 +196,11 @@ try:
         command("xdotool", "windowsize", "--sync", window, str(width), str(height))
         text = capture(f"home-{width}")
         assert all(name in text for name in ("Pass", "Clock", "Calendar", "Edit")), text
-        _, nav_y = word_position("Calculator")
-        assert nav_y > height - 80, "Navigation is not anchored to the bottom"
-        if width == 720:
-            command("xdotool", "mousemove", "--window", window, "200", "200")
-            command("xdotool", "click", "--repeat", "4", "--delay", "100", "5")
-            time.sleep(.3)
-            assert abs(word_position("Calculator")[1] - nav_y) <= 2, "Navigation scrolled with widgets"
-            command("xdotool", "click", "--repeat", "8", "--delay", "50", "4")
+        command("xdotool", "mousemove", "--window", window, "200", "200")
+        command("xdotool", "click", "--repeat", "12", "--delay", "60", "5")
+        scrolled = capture(f"home-{width}-scrolled")
+        assert all(name in scrolled for name in ("Workbook", "Task", "Edit")), scrolled
+        command("xdotool", "click", "--repeat", "16", "--delay", "50", "4")
     command("xdotool", "windowsize", "--sync", window, "420", "760")
     time.sleep(.3)
     preferences = profile / "home.json"
@@ -219,6 +238,7 @@ try:
     saved = json.loads(preferences.read_text())
     by_id = {entry["id"]: entry["mode"] for entry in saved["order"]}
     assert by_id["clock"] == 0 and by_id["pass"] == 1, saved
+    assert all(mode == 2 for tool, mode in by_id.items() if tool not in ("clock", "pass")), saved
     assert saved["order"][0]["id"] == "calendar", saved
     assert len(by_id) == 8 and "entity" not in by_id, saved
     assert preferences.stat().st_mode & 0o777 == 0o600
@@ -230,6 +250,10 @@ try:
     # Restart only this disposable test process and verify the saved modes.
     app.terminate()
     app.wait(timeout=10)
+    # A newly discovered tool joins as a widget; all existing choices survive.
+    saved["order"] = [entry for entry in saved["order"] if entry["id"] != "taskmgr"]
+    preferences.write_text(json.dumps(saved))
+    stored = preferences.read_bytes()
     app = subprocess.Popen([str(binary)], env=environment)
     deadline = time.monotonic() + 30
     while True:
@@ -245,6 +269,7 @@ try:
                 break
         assert time.monotonic() < deadline, "Dashboard preferences did not survive restart"
         time.sleep(.1)
+    assert preferences.read_bytes() == stored, "Loading rewrote an existing layout"
     click_word("Edit")
     assert "Clock" in capture("hidden-tool-in-editor")
     mode("Clock", 228)  # Widget
@@ -255,12 +280,13 @@ try:
     assert "Clock" in capture("restored-widget")
     assert json.loads(preferences.read_text())["order"][clock_position - 1]["id"] == "clock"
     assert next(entry for entry in json.loads(preferences.read_text())["order"] if entry["id"] == "clock")["mode"] == 2
+    assert next(entry for entry in json.loads(preferences.read_text())["order"] if entry["id"] == "taskmgr")["mode"] == 2
     click_word("Edit")
     click_word("Reset")
     click_word("Done")
     reset = json.loads(preferences.read_text())["order"]
     assert [entry["id"] for entry in reset] == ["clock", "calendar", "pass", "gallery", "auth", "calculator", "workbook", "taskmgr"], reset
-    assert [entry["mode"] for entry in reset] == [2, 2, 2, 2, 1, 1, 1, 1], reset
+    assert all(entry["mode"] == 2 for entry in reset), reset
     # Every tool can join the bottom dock, including a second row on a phone.
     click_word("Edit")
     for name in ("Clock", "Calendar", "Pass", "Gallery", "Auth", "Calculator", "Workbook", "Task"):
@@ -269,11 +295,13 @@ try:
     all_pinned = capture("all-navigation")
     assert all(name in all_pinned for name in ("Clock", "Calendar", "Pass", "Gallery", "Auth", "Calculator", "Workbook", "Task")), all_pinned
     assert all(entry["mode"] == 1 for entry in json.loads(preferences.read_text())["order"])
+    _, nav_y = word_position("Calculator")
+    assert nav_y > 760 - 160, "Navigation is not anchored to the bottom"
     click_word("Edit")
     click_word("Reset")
     click_word("Done")
     capture("home")
-    print("Dashboard: fixed bottom navigation, modes, draft cancel, drag and arrow reorder, private persistence, reset, eight tools, navigation, Entity artwork and responsive layouts verified locally")
+    print("Dashboard: pointer hover, all-widget defaults, fixed bottom navigation, modes, draft cancel, drag and arrow reorder, private persistence, new tools, reset, eight tools, navigation, Entity artwork and responsive layouts verified locally")
 
 finally:
     if app.poll() is None:

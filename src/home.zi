@@ -34,7 +34,7 @@ Rules :: #import "apps/protocol";
     }
 }
 
-AppsControllerSha256 :: "a2e0ecd81cd9d6f9a14f0d625a8ebb99496f3af4e621f99623e1764c72b6ba2a";
+AppsControllerSha256 :: "4deeaef7610e302fc16367c30727b7a6a246ee2f988a6ccf4879ac128ed28fe8";
 
 HomePreference :: struct {
     title: [256]u8
