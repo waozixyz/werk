@@ -4,7 +4,7 @@
 
 - Highlight home cards under a desktop pointer while keeping touch appearance unchanged.
 - Start every tool as a home widget by default, keeping saved layouts and manual Widget/Pinned/Hidden choices.
-- Merge Cove's project analyzer as one sidebar entry and a default home widget, with native TSX rankings, filters, project/contract details, source links and live change checks.
+- Merge Cove's project analyzer as one sidebar entry, with native TSX rankings, filters, project/contract details, source links and live change checks. Keep it out of the home dashboard.
 
 ## [0.4.8] - 2026-11-29
 

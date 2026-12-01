@@ -130,7 +130,7 @@ try:
         assert time.monotonic() < deadline, "Home dashboard did not render: " + home
     assert "Pinned tools" not in home, home
     assert not re.search(r"\d[\d.]*\s*(?:kB|MB)\b", home, re.I), home
-    # Every tool starts as a full card, including the new Cove dashboard.
+    # The eight everyday tools start as full cards; Cove stays in the sidebar.
     clock_x, clock_y = word_position("Clock")
     auth_y = word_position("Auth")[1]
     assert auth_y - clock_y > 200, "Auth did not start as a widget"
@@ -289,7 +289,7 @@ try:
     assert by_id["clock"] == 0 and by_id["pass"] == 1, saved
     assert all(mode == 2 for tool, mode in by_id.items() if tool not in ("clock", "pass")), saved
     assert saved["order"][0]["id"] == "calendar", saved
-    assert len(by_id) == 9 and "entity" not in by_id, saved
+    assert len(by_id) == 8 and "entity" not in by_id and "cove" not in by_id, saved
     assert preferences.stat().st_mode & 0o777 == 0o600
     assert profile.stat().st_mode & 0o777 == 0o700
     current_apps = (profile / "apps.json").read_bytes() if (profile / "apps.json").exists() else None
@@ -301,6 +301,9 @@ try:
     app.wait(timeout=10)
     # A newly discovered tool joins as a widget; all existing choices survive.
     saved["order"] = [entry for entry in saved["order"] if entry["id"] != "taskmgr"]
+    # An older build may have saved Cove as a home widget. Loading must
+    # exclude it without rewriting the file or disturbing other choices.
+    saved["order"].append({"id": "cove", "mode": 2})
     preferences.write_text(json.dumps(saved))
     stored = preferences.read_bytes()
     app = subprocess.Popen([str(binary)], env=environment)
@@ -320,7 +323,8 @@ try:
         time.sleep(.1)
     assert preferences.read_bytes() == stored, "Loading rewrote an existing layout"
     click_word("Edit")
-    assert "Clock" in capture("hidden-tool-in-editor")
+    editor = capture("hidden-tool-in-editor")
+    assert "Clock" in editor and "Cove" not in editor, editor
     mode("Clock", 228)  # Widget
     clock_position = next(at for at, entry in enumerate(saved["order"]) if entry["id"] == "clock")
     _, clock_y = word_position("Clock")
@@ -334,11 +338,11 @@ try:
     click_word("Reset")
     click_word("Done")
     reset = json.loads(preferences.read_text())["order"]
-    assert [entry["id"] for entry in reset] == ["clock", "calendar", "pass", "gallery", "auth", "calculator", "workbook", "taskmgr", "cove"], reset
+    assert [entry["id"] for entry in reset] == ["clock", "calendar", "pass", "gallery", "auth", "calculator", "workbook", "taskmgr"], reset
     assert all(entry["mode"] == 2 for entry in reset), reset
     # Every tool can join the bottom dock, including a second row on a phone.
     click_word("Edit")
-    for name in ("Clock", "Calendar", "Pass", "Gallery", "Auth", "Calculator", "Workbook", "Task", "Cove"):
+    for name in ("Clock", "Calendar", "Pass", "Gallery", "Auth", "Calculator", "Workbook", "Task"):
         mode(name, 293)
     command("xdotool", "mousemove", "--window", window, "200", "400")
     command("xdotool", "click", "--repeat", "16", "--delay", "30", "4")
@@ -352,7 +356,7 @@ try:
     click_word("Reset")
     click_word("Done")
     capture("home")
-    print("Dashboard: pointer hover, all-widget defaults, fixed bottom navigation, modes, draft cancel, drag and arrow reorder, private persistence, new tools, reset, nine tools, navigation, Entity artwork and responsive layouts verified locally")
+    print("Dashboard: pointer hover, eight home widgets, sidebar-only Cove, fixed bottom navigation, modes, draft cancel, drag and arrow reorder, private persistence, new tools, reset, navigation, Entity artwork and responsive layouts verified locally")
 
 finally:
     if app.poll() is None:

@@ -12,7 +12,6 @@ import { Rectangle } from "kryon/geometry";
 import { Session } from "kryon/session";
 import { TextAlign } from "kryon/text_align";
 import { Ring, Circle, Shape } from "kryon/tsx/shape";
-import { SvgIcon } from "kryon/tsx/svg_icon";
 import { Box } from "kryon/tsx/box";
 import { Button } from "kryon/tsx/button";
 import { Image } from "kryon/tsx/image";
@@ -45,7 +44,6 @@ function Detail(id: string): string {
     if (id === "gallery") { return "Choose a photo folder"; }
     if (id === "workbook") { return "Open your workbooks"; }
     if (id === "taskmgr") { return "Manage running apps"; }
-    if (id === "cove") { return "Compare crypto projects"; }
     return "Open tool";
 }
 
@@ -61,11 +59,6 @@ function CardSurface(p: SurfaceProps): void {
 }
 
 function Artwork(p: ToolProps): void {
-    if (Home.HomeId(p.index) === "cove") {
-        <SvgIcon session={p.session} props={{shape: Home.HomeIcon(p.index), bounds: p.bounds,
-            color: ColorFromPacked(u32(0x9275e9ffn))}}/>;
-        return;
-    }
     <Image session={p.session} props={{key: u64(36000n + p.index),
         asset_path: Home.HomeMiniArtwork(p.index), alt_text: Home.HomeTitle(p.index),
         bounds: p.bounds, fit: NativeImage.ImageFit.ImageFitContain, smooth: true}}/>;

@@ -1,7 +1,7 @@
 # Cove Dashboard
 
 Native Kryon TSX port of `/mnt/storage/Projects/cove/dashboard`, accessible
-through Werkzeug's Menu → Cove Dashboard and its home widget. The 21 project
+through Werkzeug's Menu → Cove Dashboard, outside the home widgets. The 21 project
 profiles, 65 contracts, scores, research dates, sources and analysis text
 come from Cove revision `8e73ae3782c5bb52aa5241583bcf5fd955c8eab5`.
 
