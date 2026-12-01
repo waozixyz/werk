@@ -125,6 +125,13 @@ CheckPictures :: () -> s32 {
     profile.picture_chosen = true
     if ProfileReceivePicture(45, 41, owner) || ProfileIcon() != 128 { return 34 }
     if !PictureShared.SharedProfileLoad(owner, *restored) || PictureEntity.EntityPublicIcon(restored) != 128 { return 35 }
+    profile.picture_kind = 3
+    profile.set_picture = 13
+    profile.appearance_changed = 1796000000000
+    if !SaveProfile() { return 44 }
+    LoadProfile()
+    if profile.picture_kind != 3 || profile.set_picture != 13 ||
+    profile.appearance_changed != 1796000000000 || ProfileIcon() != 0 { return 45 }
     return 0
 }
 

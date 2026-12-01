@@ -1,5 +1,6 @@
 import * as Shell from "werk";
 import * as Back from "mingcute/mingcute_regular_left";
+import * as Edit from "mingcute/mingcute_regular_edit";
 import * as NativeField from "kryon/text_field";
 import * as NativeImage from "kryon/image";
 import * as NativeScroll from "kryon/scroll";
@@ -50,13 +51,11 @@ export function DrawProfileButton(session: Session, bounds: Rectangle, label: st
         border: Shell.HomeButtonFocused(session, u64(12)) ? ColorFromPacked(u32(0x9275e9ffn)) : ColorFromPacked(u32(0))}}/>;
     let picture: NativeImage.Props = image;
     picture.key = u64(121);
-    picture.bounds = Rect(bounds.x + 4.0, bounds.y + 2.0, 36.0, 36.0);
+    picture.bounds = Rect(bounds.x + 2.0, bounds.y + 2.0, 36.0, 36.0);
     picture.radius = 18.0;
     picture.fit = NativeImage.ImageFit.ImageFitCover;
     picture.smooth = true;
     <Image session={session} props={picture}/>;
-    <Label session={session} id={u64(122)} value={label}
-        bounds={Rect(bounds.x + 48.0, bounds.y + 10.0, bounds.width - 48.0, 24.0)} size={s32(16)}/>;
     return <Button session={session} props={{key: u64(12), id: s32(12), label: label,
         bounds: bounds, invisible: true}}/>;
 }
@@ -91,8 +90,12 @@ function TopBar(navigation: NavigationProps): void {
         }
     }
     let profileWidth = float32(0.0);
-    if (home) { profileWidth = viewport.width < 380.0 ? 112.0 : 150.0; }
-    const editWidth: float32 = home ? 66.0 : 0.0;
+    if (home) { profileWidth = editing ? 80.0 : 40.0; }
+    let editWidth = float32(0.0);
+    if (home) {
+        editWidth = 44.0;
+        if (editing) { editWidth = 66.0; }
+    }
     // Auth draws its search field in the title area beside Back.
     if (!Shell.AuthOpen()) {
         <Label session={session} id={u64(11)} value={title}
@@ -100,6 +103,7 @@ function TopBar(navigation: NavigationProps): void {
     }
     if (home && <Button session={session} props={{key: u64(13), id: s32(13),
         label: Shell.HomeEditing() ? "Done" : "Edit",
+        icon_shape: editing ? "" : Edit.Shape, icon_only: !editing,
         bounds: Rect(viewport.x + viewport.width - profileWidth - editWidth - 12.0, viewport.y + 8.0, editWidth - 4.0, 40.0),
         tone: ButtonTone.ButtonToneAccent, emphasis: ButtonEmphasis.ButtonEmphasisSoft}}/>) {
         Shell.ToggleHomeEdit();
@@ -107,7 +111,7 @@ function TopBar(navigation: NavigationProps): void {
     if (editing && <Button session={session} props={{key: u64(14), id: s32(14), label: "Cancel",
         bounds: Rect(viewport.x + viewport.width - profileWidth - 8.0, viewport.y + 8.0, profileWidth, 40.0),
         emphasis: ButtonEmphasis.ButtonEmphasisGhost}}/>) { Shell.CancelHomeEdit(); }
-    if (home && !editing && <Avatar session={session} label={Shell.ProfileButtonLabel()}
+    if (home && !editing && <Avatar session={session} label="Profile"
         bounds={Rect(viewport.x + viewport.width - profileWidth - 8.0, viewport.y + 8.0, profileWidth, 40.0)}/>) {
         Shell.CancelHomeEdit();
         Shell.OpenProfile();

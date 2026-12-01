@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Show the selected profile picture as the dashboard's profile button, hide the username there, and use an icon for Edit.
 - Highlight home cards under a desktop pointer while keeping touch appearance unchanged.
 - Start every tool as a home widget by default, keeping saved layouts and manual Widget/Pinned/Hidden choices.
 - Remove Cove Dashboard and its sidebar menu. Simplify home editing to drag reordering and Widget/Pinned/Hidden choices, without arrow controls, instruction text or Reset layout.

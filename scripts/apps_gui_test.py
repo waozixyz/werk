@@ -10,7 +10,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import time
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 assert os.environ.get("WERK_TEST_PRIVATE_DISPLAY") == "1", "Use private-display.py"
 root = Path(__file__).resolve().parents[1]
@@ -29,7 +29,8 @@ for name in ("HOME", "WERK_DATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE
     Path(environment[name]).mkdir(parents=True)
 profile = Path(environment["WERK_DATA"]) / "profile"
 profile.mkdir()
-(profile / "settings.txt").write_text("name=Fixture Person\ntheme_mode=1\n")
+(profile / "settings.txt").write_text(
+    "name=Fixture Person\ntheme_mode=1\npicture_kind=3\nset_picture=13\nappearance_changed=1796000000000\n")
 
 
 def command(*arguments, timeout=20):
@@ -80,6 +81,11 @@ def word_position(word):
 def click_word(word):
     click(*word_position(word))
 
+def edit_home():
+    geometry = command("xdotool", "getwindowgeometry", "--shell", window)
+    width = int(re.search(r"^WIDTH=(\d+)$", geometry, re.M)[1])
+    click(width - 76, 28)
+
 
 def key(value):
     command("xdotool", "key", "--clearmodifiers", value)
@@ -128,6 +134,7 @@ try:
         assert app.poll() is None, "Werkzeug exited while loading Apps"
         assert time.monotonic() < deadline, "Home dashboard did not render: " + home
     assert "Pinned tools" not in home, home
+    assert "Fixture" not in home and "Person" not in home and "Edit" not in home, home
     assert not re.search(r"\d[\d.]*\s*(?:kB|MB)\b", home, re.I), home
     # All eight tools start as full cards, across two desktop rows.
     clock_x, clock_y = word_position("Clock")
@@ -157,6 +164,19 @@ try:
     expected_pictures.update(f"shovey-{index}.png" for index in range(8))
     expected_pictures.update(f"werk-{index}.png" for index in range(28))
     assert {path.name for path in pictures.glob("*")} == expected_pictures, "Entity's bundled picture resources were not extracted"
+    with Image.open(pictures / "werk-1.png") as selected, Image.open(work / "home.png") as screen:
+        expected = selected.convert("RGBA").resize((36, 36), Image.Resampling.LANCZOS)
+        background = Image.new("RGBA", (36, 36), (248, 245, 242, 255))
+        background.alpha_composite(expected)
+        actual = screen.convert("RGB").crop((954, 10, 990, 46))
+        difference = ImageChops.difference(actual.crop((8, 8, 28, 28)),
+                                          background.convert("RGB").crop((8, 8, 28, 28)))
+        assert max(ImageStat.Stat(difference).mean) < 24, "Profile button did not show the selected picture"
+    click(972, 28)
+    management = capture("profile-management")
+    assert "Profile" in management and "Account" in management and "stopped" not in management.lower(), management
+    click(28, 28)
+    expect_title("Werkzeug")
     picture_diagnostics = []
     for path in sorted(pictures.iterdir()):
         assert path.stat().st_mode & 0o777 == 0o600, path.name
@@ -196,11 +216,11 @@ try:
     for width, height in ((360, 640), (720, 520)):
         command("xdotool", "windowsize", "--sync", window, str(width), str(height))
         text = capture(f"home-{width}")
-        assert all(name in text for name in ("Pass", "Clock", "Calendar", "Edit")), text
+        assert all(name in text for name in ("Pass", "Clock", "Calendar")), text
         command("xdotool", "mousemove", "--window", window, "200", "200")
         command("xdotool", "click", "--repeat", "12", "--delay", "60", "5")
         scrolled = capture(f"home-{width}-scrolled")
-        assert all(name in scrolled for name in ("Workbook", "Task", "Edit")), scrolled
+        assert all(name in scrolled for name in ("Workbook", "Task")), scrolled
         command("xdotool", "click", "--repeat", "16", "--delay", "50", "4")
     command("xdotool", "windowsize", "--sync", window, "420", "760")
     time.sleep(.3)
@@ -212,7 +232,7 @@ try:
         click(x, y)
 
     # A cancelled draft must leave both the screen and storage unchanged.
-    click_word("Edit")
+    edit_home()
     editor = capture("editor")
     assert "Customize" in editor and "Reset" not in editor and "arrows" not in editor, editor
     assert word_position("Clock")[1] < 140, "Editor still reserves space for removed controls"
@@ -223,7 +243,7 @@ try:
     assert "Clock" in capture("cancelled")
     assert not preferences.exists(), "Cancel created a saved layout"
 
-    click_word("Edit")
+    edit_home()
     mode("Clock", 360)
     mode("Pass", 293)
     # Drag Clock past Calendar. This exercises Kryon's retained drag capture.
@@ -267,13 +287,13 @@ try:
             command("xdotool", "windowsize", "--sync", window, "420", "760")
             command("xdotool", "windowfocus", "--sync", window)
             text = capture("restarted")
-            if "Calendar" in text and "Edit" in text:
+            if "Calendar" in text and "Werkzeug" in text:
                 assert "Clock" not in text, text
                 break
         assert time.monotonic() < deadline, "Dashboard preferences did not survive restart"
         time.sleep(.1)
     assert preferences.read_bytes() == stored, "Loading rewrote an existing layout"
-    click_word("Edit")
+    edit_home()
     assert "Clock" in capture("hidden-tool-in-editor")
     mode("Clock", 228)  # Widget
     clock_position = next(at for at, entry in enumerate(saved["order"]) if entry["id"] == "clock")
@@ -293,7 +313,7 @@ try:
     assert next(entry for entry in json.loads(preferences.read_text())["order"] if entry["id"] == "clock")["mode"] == 2
     assert next(entry for entry in json.loads(preferences.read_text())["order"] if entry["id"] == "taskmgr")["mode"] == 2
     # Widget choices remain editable without a Reset layout action.
-    click_word("Edit")
+    edit_home()
     for name in ("Clock", "Calendar", "Pass", "Gallery", "Auth", "Calculator", "Workbook", "Task"):
         mode(name, 228)
     click_word("Done")
@@ -301,7 +321,7 @@ try:
     assert {entry["id"] for entry in widgets} == {"clock", "calendar", "pass", "gallery", "auth", "calculator", "workbook", "taskmgr"}, widgets
     assert all(entry["mode"] == 2 for entry in widgets), widgets
     # Every tool can join the bottom dock, including a second row on a phone.
-    click_word("Edit")
+    edit_home()
     for name in ("Clock", "Calendar", "Pass", "Gallery", "Auth", "Calculator", "Workbook", "Task"):
         mode(name, 293)
     click_word("Done")
@@ -310,12 +330,12 @@ try:
     assert all(entry["mode"] == 1 for entry in json.loads(preferences.read_text())["order"])
     _, nav_y = word_position("Calculator")
     assert nav_y > 760 - 160, "Navigation is not anchored to the bottom"
-    click_word("Edit")
+    edit_home()
     for name in ("Clock", "Calendar", "Pass", "Gallery", "Auth", "Calculator", "Workbook", "Task"):
         mode(name, 228)
     click_word("Done")
     capture("home")
-    print("Dashboard: pointer hover, all-widget defaults, fixed bottom navigation, modes, draft cancel, drag reorder, private persistence, new tools, compact editor, eight tools, navigation, Entity artwork and responsive layouts verified locally")
+    print("Dashboard: selected profile picture, icon-only profile and Edit, pointer hover, all-widget defaults, fixed bottom navigation, modes, draft cancel, drag reorder, private persistence, new tools, compact editor, eight tools, navigation, Entity artwork and responsive layouts verified locally")
 
 finally:
     if app.poll() is None:

@@ -16,6 +16,7 @@ using Vectors :: #import "std/vec";
     #import "kryon/app_context"
     #import "kryon/app_protocol"
 } else {
+    EntityProfile :: #import "entity_host";
     Dashboard :: #import "home_dashboard";
     HomeView :: #import "home_dashboard_view";
     #import "kryon/tree_input"
@@ -195,7 +196,7 @@ ProfileButtonLabel :: () -> string {
 #if !#defined(WERK_HOSTED_SHELL) {
     // Also used by the native player to render the hosted shell's profile button.
     WerkProfileButton :: (session: Session, bounds: Rectangle, label: string) -> bool {
-        return View.DrawProfileButton(session, bounds, label, ProfileImage(Rectangle.{}))
+        return View.DrawProfileButton(session, bounds, label, ProfileImage(Rectangle.{}, EntityProfile.WerkEntityState()))
     }
 }
 

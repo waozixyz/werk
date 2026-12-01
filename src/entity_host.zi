@@ -29,6 +29,8 @@ entity_document: string;
         profile.picture = state.picture
         profile.picture_kind = state.picture_kind
         profile.abstract_picture = state.abstract_picture
+        profile.set_picture = state.set_picture
+        profile.appearance_changed = state.appearance_changed
         profile.theme_mode = state.theme
         profile.accent = state.accent
         profile.material = state.material
@@ -38,14 +40,15 @@ entity_document: string;
     }
 }
 
-WerkEntityRead :: () -> string {
-    Entity.EntityFree(entity_document)
+WerkEntityState :: () -> Entity.EntityState {
     state := Entity.EntityDefault()
     state.controls |= Entity.ENTITY_APPEARANCE | Entity.ENTITY_ACCENT | Entity.ENTITY_WIDGETS
     state.name = profile.name
     state.picture = profile.picture
     state.picture_kind = profile.picture_kind
     state.abstract_picture = profile.abstract_picture
+    state.set_picture = profile.set_picture
+    state.appearance_changed = profile.appearance_changed
     state.theme = profile.theme_mode
     state.accent = profile.accent
     state.material = profile.material
@@ -62,7 +65,12 @@ WerkEntityRead :: () -> string {
         if AccountReady() { state.owner_id = account.keys.public_id; unused Shared.SharedProfileLoad(AccountId(), *state) }
     }
     Entity.EntityAddExtension(*state, "account", "Account")
-    entity_document = Entity.EntityEncode(state)
+    return state
+}
+
+WerkEntityRead :: () -> string {
+    Entity.EntityFree(entity_document)
+    entity_document = Entity.EntityEncode(WerkEntityState())
     return entity_document
 }
 
@@ -86,6 +94,8 @@ WerkEntityWrite :: (document: string) -> bool {
     profile.picture = state.picture
     profile.picture_kind = state.picture_kind
     profile.abstract_picture = state.abstract_picture
+    profile.set_picture = state.set_picture
+    profile.appearance_changed = state.appearance_changed
     profile.theme_mode = state.theme
     profile.accent = state.accent
     profile.material = state.material
