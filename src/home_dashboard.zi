@@ -108,7 +108,7 @@ DashboardAppendDefault :: (layout: *DashboardLayout, id: string, mode: s32) {
 }
 
 // Every tool starts as a widget, preserving the familiar shipped order.
-DashboardResetLayout :: (layout: *DashboardLayout) {
+DashboardDefaultLayout :: (layout: *DashboardLayout) {
     layout.count = 0
     DashboardAppendDefault(layout, "clock", DASHBOARD_WIDGET)
     DashboardAppendDefault(layout, "calendar", DASHBOARD_WIDGET)
@@ -156,7 +156,7 @@ DashboardParseFile :: (layout: *DashboardLayout, text: string) -> bool {
 // that parses but names no installed tool falls back to it as well.
 DashboardLoad :: () {
     dashboard_loaded = true
-    DashboardResetLayout(*dashboard_saved)
+    DashboardDefaultLayout(*dashboard_saved)
     path: [PATH_LIMIT]u8
     bytes: [8192]u8
     count := ReadPrivate(DashboardPath(path[:]), bytes[:])
@@ -248,14 +248,6 @@ DashboardMove :: (index: s32, delta: s32) -> bool {
         }
     }
     dashboard_draft.entries[target] = moved
-    return true
-}
-
-// Restores the shipped layout in the open draft; finishing saves it.
-DashboardReset :: () -> bool {
-    DashboardPrepare()
-    if !dashboard_editing { return false }
-    DashboardResetLayout(*dashboard_draft)
     return true
 }
 

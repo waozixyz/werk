@@ -53,7 +53,6 @@ FieldState :: struct {
 }
 
 screen: s32;
-sidebar_open: bool;
 entity_account: bool;
 entity_reload: bool;
 open_app: s32 = -1;
@@ -116,7 +115,6 @@ WerkOpen :: (id: string) -> bool {
             }
             open_app = index
             screen = SCREEN_APP
-            sidebar_open = false
             return true
         }
         index += 1
@@ -156,11 +154,6 @@ OpenHome :: () {
 }
 
 GoBack :: () {
-    if sidebar_open { sidebar_open = false; return }
-    if screen == SCREEN_APP && open_app >= 0 && AppId(open_app) == "cove" {
-        AppBack(open_app)
-        if AppFrameReply(open_app) == "handled" { return }
-    }
     if screen == SCREEN_HOME && HomeEditing() {
         CancelHomeEdit()
         return

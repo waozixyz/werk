@@ -4,7 +4,7 @@
 
 - Highlight home cards under a desktop pointer while keeping touch appearance unchanged.
 - Start every tool as a home widget by default, keeping saved layouts and manual Widget/Pinned/Hidden choices.
-- Merge Cove's project analyzer as one sidebar entry, with native TSX rankings, filters, project/contract details, source links and live change checks. Keep it out of the home dashboard.
+- Remove Cove Dashboard and its sidebar menu. Simplify home editing to drag reordering and Widget/Pinned/Hidden choices, without arrow controls, instruction text or Reset layout.
 
 ## [0.4.8] - 2026-11-29
 

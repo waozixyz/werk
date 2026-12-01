@@ -1,6 +1,5 @@
 import * as Shell from "werk";
 import * as Back from "mingcute/mingcute_regular_left";
-import * as Menu from "mingcute/mingcute_regular_menu";
 import * as NativeField from "kryon/text_field";
 import * as NativeImage from "kryon/image";
 import * as NativeScroll from "kryon/scroll";
@@ -77,14 +76,6 @@ function TopBar(navigation: NavigationProps): void {
     const home = Shell.screen === s32(Shell.SCREEN_HOME);
     const editing = home && Shell.HomeEditing();
     if (editing) { title = "Customize home"; }
-    if (home && !editing) {
-        if (<Button session={session} props={{key: 15n, id: s32(15), label: "Menu",
-            bounds: Rect(viewport.x + 8.0, viewport.y + 8.0, 40.0, 40.0),
-            icon_shape: Menu.Shape, icon_only: true, emphasis: ButtonEmphasis.ButtonEmphasisSoft}}/>) {
-            Shell.sidebar_open = !Shell.sidebar_open;
-        }
-        left = viewport.x + 56.0;
-    }
     if (!home) {
         if (<Button session={session} props={{key: u64(10), id: s32(10), label: "Home",
             bounds: Rect(viewport.x + 8.0, viewport.y + 8.0, 40.0, 40.0), icon_shape: Back.Shape, icon_only: true,
@@ -124,23 +115,6 @@ function TopBar(navigation: NavigationProps): void {
 }
 
 interface ScreenProps { session: Session; area: Rectangle; input: NativeField.Input; key: s32; modifiers: s32; }
-
-function Sidebar(navigation: NavigationProps): void {
-    const b = navigation.viewport;
-    const width: float32 = b.width < 280.0 ? b.width : 280.0;
-    <Box session={navigation.session} props={{key: 16n, bounds: Rect(b.x + 8.0, b.y + 8.0, width - 16.0, b.height - 16.0),
-        radius: 20.0, fill: Shell.HomeBackground(ColorFromPacked(u32(0)))}}/>;
-    <Label session={navigation.session} id={17n} value="Werkzeug"
-        bounds={Rect(b.x + 24.0, b.y + 24.0, width - 48.0, 30.0)} size={s32(22)}/>;
-    if (<Action session={navigation.session} id={s32(18)} label="Home"
-        bounds={Rect(b.x + 20.0, b.y + 76.0, width - 40.0, 44.0)} selected={true}/>) {
-        Shell.sidebar_open = false;
-    }
-    if (<Action session={navigation.session} id={s32(19)} label="Cove Dashboard"
-        bounds={Rect(b.x + 20.0, b.y + 132.0, width - 40.0, 44.0)} selected={false}/>) {
-        Shell.WerkOpen("cove");
-    }
-}
 
 function Home(screen: ScreenProps): void {
     Shell.RunHome(screen.session, screen.area, screen.input, screen.key, screen.modifiers);
@@ -383,8 +357,7 @@ export function DrawShell(session: Session, viewport: Rectangle, key: s32, modif
         content = Rect(viewport.x, viewport.y + 56.0, viewport.width, viewport.height - 56.0);
     }
     if (Shell.screen === s32(Shell.SCREEN_HOME)) {
-        if (Shell.sidebar_open) { <Sidebar session={session} viewport={content}/>; }
-        else { <Home session={session} area={content} input={input} key={key} modifiers={modifiers}/>; }
+        <Home session={session} area={content} input={input} key={key} modifiers={modifiers}/>;
     } else if (Shell.screen === s32(Shell.SCREEN_PROFILE)) {
         <Profile session={session} area={content} input={input} key={key} modifiers={modifiers}/>;
     } else if (Shell.screen === s32(Shell.SCREEN_APP) && Shell.open_app >= s32(0)) {

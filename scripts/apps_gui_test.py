@@ -24,8 +24,7 @@ assert hashlib.sha256((assets / "apps/apps.zx").read_bytes()).hexdigest() == exp
 environment = dict(os.environ, HOME=str(work / "home"), WERK_DATA=str(work / "data"),
                    WERK_ASSETS=str(assets), ENTITY_DATA=str(work / "entity"),
                    XDG_CONFIG_HOME=str(work / "config"), XDG_DATA_HOME=str(work / "share"),
-                   XDG_CACHE_HOME=str(work / "cache"),
-                   KRYON_TEST_OPEN_URI_CAPTURE=str(work / "opened-uri.txt"))
+                   XDG_CACHE_HOME=str(work / "cache"))
 for name in ("HOME", "WERK_DATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
     Path(environment[name]).mkdir(parents=True)
 profile = Path(environment["WERK_DATA"]) / "profile"
@@ -130,7 +129,7 @@ try:
         assert time.monotonic() < deadline, "Home dashboard did not render: " + home
     assert "Pinned tools" not in home, home
     assert not re.search(r"\d[\d.]*\s*(?:kB|MB)\b", home, re.I), home
-    # The eight everyday tools start as full cards; Cove stays in the sidebar.
+    # All eight tools start as full cards, across two desktop rows.
     clock_x, clock_y = word_position("Clock")
     auth_y = word_position("Auth")[1]
     assert auth_y - clock_y > 200, "Auth did not start as a widget"
@@ -194,45 +193,6 @@ try:
     assert "stopped" not in capture("taskmgr").lower(), "Task Manager failed to run"
     click(28, 28)
     expect_title("Werkzeug")
-    # Cove is grouped behind one sidebar entry; its native view keeps
-    # priority/category filtering, project details and nested Back navigation.
-    click(28, 28)
-    sidebar = capture("sidebar")
-    assert sidebar.count("Cove") == 1 and "Dashboard" in sidebar, sidebar
-    click_word("Dashboard")
-    expect_title("Cove Dashboard")
-    analyzer = capture("cove-catalog")
-    assert all(word in analyzer for word in ("Crypto", "Analyzer", "Custody", "Privacy", "Cost")), analyzer
-    click(900, 255)  # Privacy category, separate from the priority selector.
-    private = capture("cove-private")
-    assert "Tornado" in private and "Railgun" in private and "Hyperliquid" not in private, private
-    click(500, 205)  # Privacy priority: persist it independently of category.
-    click_word("Tornado")
-    detail = capture("cove-project")
-    assert "Tornado" in detail and "Verified" in detail and "stopped" not in detail.lower(), detail
-    for attempt in range(35):
-        if "Contract details" in capture("cove-contract-link"):
-            break
-        command("xdotool", "mousemove", "--window", window, "400", "500")
-        command("xdotool", "click", "--repeat", "2", "--delay", "60", "5")
-    else:
-        raise AssertionError("Cove project did not expose its contract details")
-    click_word("details")
-    contract = capture("cove-contract")
-    assert "Project" in contract and "Address" in contract and "stopped" not in contract.lower(), contract
-    click_word("Copy")
-    assert command("xclip", "-selection", "clipboard", "-o").strip().startswith("0x")
-    click_word("Open")
-    opened = (work / "opened-uri.txt").read_text().strip()
-    assert opened.startswith("https://etherscan.io/"), opened
-    click(28, 28)  # Native Back returns to the project before the catalog.
-    assert "Tornado" in capture("cove-contract-back")
-    click_word("All")
-    assert "Tornado" in capture("cove-back")
-    click(28, 28)
-    expect_title("Werkzeug")
-    cove_preferences = json.loads((Path(environment["WERK_DATA"]) / "apps/cove/preferences.json").read_text())
-    assert cove_preferences == {"priority": 1, "group": 5}, cove_preferences
     for width, height in ((360, 640), (720, 520)):
         command("xdotool", "windowsize", "--sync", window, str(width), str(height))
         text = capture(f"home-{width}")
@@ -248,20 +208,14 @@ try:
     original_apps = (profile / "apps.json").read_bytes() if (profile / "apps.json").exists() else None
 
     def mode(tool, x):
-        for attempt in range(6):
-            try:
-                _, y = word_position(tool)
-                click(x, y + 18)
-                return
-            except AssertionError:
-                command("xdotool", "mousemove", "--window", window, "200", "500")
-                command("xdotool", "click", "--repeat", "3", "--delay", "80", "5")
-                time.sleep(.2)
-        raise AssertionError("Tool missing from home editor: " + tool)
+        _, y = word_position(tool)
+        click(x, y)
 
     # A cancelled draft must leave both the screen and storage unchanged.
     click_word("Edit")
-    assert "Customize" in capture("editor")
+    editor = capture("editor")
+    assert "Customize" in editor and "Reset" not in editor and "arrows" not in editor, editor
+    assert word_position("Clock")[1] < 140, "Editor still reserves space for removed controls"
     mode("Clock", 360)  # Hidden
     mode("Pass", 293)  # Pinned
     assert not preferences.exists(), "Draft was written before Done"
@@ -289,7 +243,7 @@ try:
     assert by_id["clock"] == 0 and by_id["pass"] == 1, saved
     assert all(mode == 2 for tool, mode in by_id.items() if tool not in ("clock", "pass")), saved
     assert saved["order"][0]["id"] == "calendar", saved
-    assert len(by_id) == 8 and "entity" not in by_id and "cove" not in by_id, saved
+    assert len(by_id) == 8 and "entity" not in by_id, saved
     assert preferences.stat().st_mode & 0o777 == 0o600
     assert profile.stat().st_mode & 0o777 == 0o700
     current_apps = (profile / "apps.json").read_bytes() if (profile / "apps.json").exists() else None
@@ -301,9 +255,6 @@ try:
     app.wait(timeout=10)
     # A newly discovered tool joins as a widget; all existing choices survive.
     saved["order"] = [entry for entry in saved["order"] if entry["id"] != "taskmgr"]
-    # An older build may have saved Cove as a home widget. Loading must
-    # exclude it without rewriting the file or disturbing other choices.
-    saved["order"].append({"id": "cove", "mode": 2})
     preferences.write_text(json.dumps(saved))
     stored = preferences.read_bytes()
     app = subprocess.Popen([str(binary)], env=environment)
@@ -323,29 +274,36 @@ try:
         time.sleep(.1)
     assert preferences.read_bytes() == stored, "Loading rewrote an existing layout"
     click_word("Edit")
-    editor = capture("hidden-tool-in-editor")
-    assert "Clock" in editor and "Cove" not in editor, editor
+    assert "Clock" in capture("hidden-tool-in-editor")
     mode("Clock", 228)  # Widget
     clock_position = next(at for at, entry in enumerate(saved["order"]) if entry["id"] == "clock")
     _, clock_y = word_position("Clock")
-    click(102, clock_y + 34)  # The row's Move up control.
+    # The row now reorders only by its drag handle.
+    command("xdotool", "mousemove", "--window", window, "35", str(clock_y))
+    command("xdotool", "mousedown", "1")
+    time.sleep(.2)
+    for offset in range(-16, -81, -16):
+        command("xdotool", "mousemove", "--window", window, "35", str(clock_y + offset))
+        time.sleep(.08)
+    command("xdotool", "mouseup", "1")
+    time.sleep(.3)
     click_word("Done")
     assert "Clock" in capture("restored-widget")
     assert json.loads(preferences.read_text())["order"][clock_position - 1]["id"] == "clock"
     assert next(entry for entry in json.loads(preferences.read_text())["order"] if entry["id"] == "clock")["mode"] == 2
     assert next(entry for entry in json.loads(preferences.read_text())["order"] if entry["id"] == "taskmgr")["mode"] == 2
+    # Widget choices remain editable without a Reset layout action.
     click_word("Edit")
-    click_word("Reset")
+    for name in ("Clock", "Calendar", "Pass", "Gallery", "Auth", "Calculator", "Workbook", "Task"):
+        mode(name, 228)
     click_word("Done")
-    reset = json.loads(preferences.read_text())["order"]
-    assert [entry["id"] for entry in reset] == ["clock", "calendar", "pass", "gallery", "auth", "calculator", "workbook", "taskmgr"], reset
-    assert all(entry["mode"] == 2 for entry in reset), reset
+    widgets = json.loads(preferences.read_text())["order"]
+    assert {entry["id"] for entry in widgets} == {"clock", "calendar", "pass", "gallery", "auth", "calculator", "workbook", "taskmgr"}, widgets
+    assert all(entry["mode"] == 2 for entry in widgets), widgets
     # Every tool can join the bottom dock, including a second row on a phone.
     click_word("Edit")
     for name in ("Clock", "Calendar", "Pass", "Gallery", "Auth", "Calculator", "Workbook", "Task"):
         mode(name, 293)
-    command("xdotool", "mousemove", "--window", window, "200", "400")
-    command("xdotool", "click", "--repeat", "16", "--delay", "30", "4")
     click_word("Done")
     all_pinned = capture("all-navigation")
     assert all(name in all_pinned for name in ("Clock", "Calendar", "Pass", "Gallery", "Auth", "Calculator", "Workbook", "Task")), all_pinned
@@ -353,10 +311,11 @@ try:
     _, nav_y = word_position("Calculator")
     assert nav_y > 760 - 160, "Navigation is not anchored to the bottom"
     click_word("Edit")
-    click_word("Reset")
+    for name in ("Clock", "Calendar", "Pass", "Gallery", "Auth", "Calculator", "Workbook", "Task"):
+        mode(name, 228)
     click_word("Done")
     capture("home")
-    print("Dashboard: pointer hover, eight home widgets, sidebar-only Cove, fixed bottom navigation, modes, draft cancel, drag and arrow reorder, private persistence, new tools, reset, navigation, Entity artwork and responsive layouts verified locally")
+    print("Dashboard: pointer hover, all-widget defaults, fixed bottom navigation, modes, draft cancel, drag reorder, private persistence, new tools, compact editor, eight tools, navigation, Entity artwork and responsive layouts verified locally")
 
 finally:
     if app.poll() is None:

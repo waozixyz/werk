@@ -4,8 +4,6 @@ import * as Widgets from "home_widgets";
 import * as NativeScroll from "kryon/scroll";
 import * as NativeText from "kryon/text";
 import * as NativeImage from "kryon/image";
-import * as Up from "mingcute/mingcute_regular_up";
-import * as Down from "mingcute/mingcute_regular_down";
 import { ButtonEmphasis, ButtonTone, ControlSize, IconPlacement } from "kryon/control_props";
 import { ColorFromPacked } from "kryon/drawing_props";
 import { Rectangle } from "kryon/geometry";
@@ -233,32 +231,21 @@ function BottomNavigation(session: Session, bounds: Rectangle, count: s32): s32 
 function EditorContent(session: Session, view: NativeScroll.ScrollResult): void {
     const b = view.content;
     const tools = Model.DashboardTools();
-    <Label session={session} id={u64(35002)} value="Drag to rearrange, or use the arrows."
-        bounds={Rect(b.x, b.y + 8.0, b.width, 24.0)} size={s32(13)} center={false}/>;
-    <Label session={session} id={u64(35005)} value={Model.DashboardStatus()}
-        bounds={Rect(b.x, b.y + 46.0, b.width - 140.0, 24.0)} size={s32(13)} center={false}/>;
-    if (<Button session={session} props={{key: u64(35004), id: s32(35004), label: "Reset layout",
-        bounds: Rect(b.x + b.width - 136.0, b.y + 36.0, 136.0, 38.0), emphasis: ButtonEmphasis.ButtonEmphasisGhost}}/>) {
-        Model.DashboardReset();
+    let top = b.y;
+    if (Model.DashboardStatus() !== "") {
+        <Label session={session} id={u64(35005)} value={Model.DashboardStatus()}
+            bounds={Rect(b.x, b.y + 8.0, b.width, 24.0)} size={s32(13)} center={false}/>;
+        top += 36.0;
     }
-    const top = b.y + 86.0;
     for (let at = s32(0); at < tools.count; at += 1n) {
         const index = tools.indices[at];
         const key = u64(35100n + index * 16n);
         const y = top + float32(at) * 76.0;
         <Box session={session} props={{key: key, bounds: Rect(b.x, y, b.width, 68.0),
             radius: 14.0, fill: ColorFromPacked(Widgets.DashboardColor(false))}}/>;
-        <Artwork session={session} index={index} bounds={Rect(b.x + 32.0, y + 10.0, 24.0, 24.0)}/>;
+        <Artwork session={session} index={index} bounds={Rect(b.x + 32.0, y + 22.0, 24.0, 24.0)}/>;
         <Label session={session} id={key + 1n} value={Home.HomeTitle(index)}
-            bounds={Rect(b.x + 64.0, y + 6.0, b.width < 340.0 ? 76.0 : 108.0, 24.0)} size={s32(14)} center={false}/>;
-        if (<Button session={session} props={{key: key + 2n, id: s32(key + 2n), label: "Move up",
-            icon_shape: Up.Shape, icon_only: true, disabled: at === s32(0),
-            emphasis: ButtonEmphasis.ButtonEmphasisGhost,
-            bounds: Rect(b.x + 64.0, y + 32.0, 36.0, 32.0)}}/>) { Model.DashboardMove(index, s32(-1)); }
-        if (<Button session={session} props={{key: key + 3n, id: s32(key + 3n), label: "Move down",
-            icon_shape: Down.Shape, icon_only: true, disabled: at === tools.count - 1n,
-            emphasis: ButtonEmphasis.ButtonEmphasisGhost,
-            bounds: Rect(b.x + 104.0, y + 32.0, 36.0, 32.0)}}/>) { Model.DashboardMove(index, s32(1)); }
+            bounds={Rect(b.x + 64.0, y + 22.0, b.width < 340.0 ? 76.0 : 108.0, 24.0)} size={s32(14)} center={false}/>;
         const optionStart: float32 = b.width < 340.0 ? 144.0 : 176.0;
         const optionWidth: float32 = (b.width - optionStart - 12.0) / 3.0;
         for (let mode = s32(0); mode < s32(3); mode += 1n) {
@@ -302,7 +289,8 @@ export function DrawDashboard(session: Session, area: Rectangle): s32 {
     const scrollBounds = Rect(bounds.x, bounds.y, bounds.width, bounds.height - navHeight);
     let opened = s32(-1);
     const scroll = <Scroll session={session} props={{key: editing ? u64(34991) : u64(34990),
-        bounds: scrollBounds, content_height: editing ? s32(98n + Model.DashboardTools().count * 76n) : homeHeight,
+        bounds: scrollBounds, content_height: editing ?
+            s32((Model.DashboardStatus() === "" ? 12n : 48n) + Model.DashboardTools().count * 76n) : homeHeight,
         scroll_offset: editing ? editorScroll : homeScroll}}
         children={(view: NativeScroll.ScrollResult): void => {
             if (editing) {

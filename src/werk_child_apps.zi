@@ -43,10 +43,6 @@ AppCount :: () -> s32 { return count }
 AppId :: (index: s32) -> string { return ifx ValidTool(index) then WerkToolIdHost(index) else "" }
 AppName :: (index: s32) -> string { return ifx ValidTool(index) then WerkToolNameHost(index) else "" }
 EntityAppIndex :: () -> s32 { return WerkEntityIndexHost() }
-AppBack :: (index: s32) {
-    tool := Tool(index)
-    if tool != cast(u64)0 { unused Child.Command(tool, "back") }
-}
 
 EntityAppBack :: () -> bool {
     tool := Tool(EntityAppIndex())
