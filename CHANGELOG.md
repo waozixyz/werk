@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reuse per-file native compilation and unchanged generated output, keep UI changes out of CLI rebuilds, and add separate `make preview` and `make verify` workflows.
 - Show the selected profile picture as the dashboard's profile button, hide the username there, and use an icon for Edit.
 - Highlight home cards under a desktop pointer while keeping touch appearance unchanged.
 - Start every tool as a home widget by default, keeping saved layouts and manual Widget/Pinned/Hidden choices.

@@ -148,6 +148,9 @@ ImageMagick on private displays.
 
 ```sh
 make gui            # build/werk and the app bundles in build/apps
+make preview        # incremental desktop preview; build only, without launching
+make run            # build the preview and launch it
+make verify         # local tests, GUI smoke/full suite, then portable shell tests
 make install-gui    # Werkzeug and each tool in the app menu and on the desktop
 make test           # Pass/CLI, Auth, Calculator and private account recovery fixtures
 make gui-smoke      # light and dark home screens on a private Xvfb display
@@ -159,6 +162,18 @@ make android-debug  # ARM32, ARM64 and universal APKs
 make android-fdroid # unsigned F-Droid candidate, same Android ID and version
 make android-emulator # the x86_64 APK for a private emulator
 ```
+
+Desktop, CLI and portable shell builds retain generated C/headers and compile
+each C file to a retained object. Unchanged generated files keep their
+timestamps; changed sources, included headers, compiler or flags invalidate the
+affected objects. Monocypher objects are retained separately with header
+dependencies. UI edits do not rebuild the standalone Pass CLI.
+Package paths are resolved together with one locked-graph lookup per make.
+
+`make preview` produces the same `build/werk` and tool bundles as `make gui`,
+without running verification or installing anything. `make verify` runs its
+stages sequentially. Use `make -j2 preview` for two build workers,
+adjusting the count within the machine's available CPU and memory budget.
 
 Android input tests require an explicitly owned private emulator through
 `WERK_ANDROID_EMULATOR`. `python3 scripts/private-emulator.py make android-input-test`

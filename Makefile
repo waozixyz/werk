@@ -9,26 +9,30 @@ LOCK_FLAGS := $(if $(wildcard ziran.local.toml),,--locked)
 # Package resolution may build its compiler. Do not pass this make's target
 # overrides or jobserver descriptors to that independent package build.
 PACKAGE_ZIRAN = env -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES $(ZIRAN)
-ZIRAN_ROOT := $(shell $(PACKAGE_ZIRAN) pkg path ziran $(LOCK_FLAGS))
-KRYON_DIR := $(shell $(PACKAGE_ZIRAN) pkg path kryon $(LOCK_FLAGS))
-MINGCUTE_DIR := $(shell $(PACKAGE_ZIRAN) pkg path mingcute $(LOCK_FLAGS))
+# Resolve the locked graph once instead of once per dependency on every make.
+PACKAGE_PATHS := $(shell $(PACKAGE_ZIRAN) pkg paths ziran kryon mingcute liboqs monocypher qrcode workbook taskmgr entity apps auth crypto $(LOCK_FLAGS) | python3 -c 'import json, sys; print(" ".join(item["path"] for item in json.load(sys.stdin)))')
+ifneq ($(words $(PACKAGE_PATHS)),12)
+$(error Cannot resolve Werkzeug package paths)
+endif
+ZIRAN_ROOT := $(word 1,$(PACKAGE_PATHS))
+KRYON_DIR := $(word 2,$(PACKAGE_PATHS))
+MINGCUTE_DIR := $(word 3,$(PACKAGE_PATHS))
 # Account sync: ML-DSA-44 account keys from liboqs, and Ed25519, X25519,
 # BLAKE2b and XChaCha20-Poly1305 from Monocypher.
-LIBOQS_DIR := $(shell $(PACKAGE_ZIRAN) pkg path liboqs $(LOCK_FLAGS))
-MONOCYPHER_DIR := $(shell $(PACKAGE_ZIRAN) pkg path monocypher $(LOCK_FLAGS))
-QRCODE_DIR := $(shell $(PACKAGE_ZIRAN) pkg path qrcode $(LOCK_FLAGS))
-WORKBOOK_DIR := $(shell $(PACKAGE_ZIRAN) pkg path workbook $(LOCK_FLAGS))
-TASKMGR_DIR := $(shell $(PACKAGE_ZIRAN) pkg path taskmgr $(LOCK_FLAGS))
-ENTITY_DIR := $(shell $(PACKAGE_ZIRAN) pkg path entity $(LOCK_FLAGS))
-APPS_DIR := $(shell $(PACKAGE_ZIRAN) pkg path apps $(LOCK_FLAGS))
+LIBOQS_DIR := $(word 4,$(PACKAGE_PATHS))
+MONOCYPHER_DIR := $(word 5,$(PACKAGE_PATHS))
+QRCODE_DIR := $(word 6,$(PACKAGE_PATHS))
+WORKBOOK_DIR := $(word 7,$(PACKAGE_PATHS))
+TASKMGR_DIR := $(word 8,$(PACKAGE_PATHS))
+ENTITY_DIR := $(word 9,$(PACKAGE_PATHS))
+APPS_DIR := $(word 10,$(PACKAGE_PATHS))
 # Auth is its own package; SHA-256 and PBKDF2 come from the crypto package.
-AUTH_DIR := $(shell $(PACKAGE_ZIRAN) pkg path auth $(LOCK_FLAGS))
-CRYPTO_DIR := $(shell $(PACKAGE_ZIRAN) pkg path crypto $(LOCK_FLAGS))
+AUTH_DIR := $(word 11,$(PACKAGE_PATHS))
+CRYPTO_DIR := $(word 12,$(PACKAGE_PATHS))
 # Qualified entries retain each package's import aliases while using the
 # consumer's locked compiler, UI library and runtime.
 LIBOQS_FLAGS := -DCMAKE_BUILD_TYPE=MinSizeRel -DBUILD_SHARED_LIBS=OFF -DOQS_BUILD_ONLY_LIB=ON \
 	-DOQS_USE_OPENSSL=OFF -DOQS_DIST_BUILD=OFF -DOQS_OPT_TARGET=generic '-DOQS_MINIMAL_BUILD=SIG_ml_dsa_44;KEM_ml_kem_768'
-MONOCYPHER_SOURCES = $(MONOCYPHER_DIR)/src/monocypher.c $(MONOCYPHER_DIR)/src/optional/monocypher-ed25519.c
 CC ?= cc
 BIN_DIR ?= $(HOME)/bin
 DATA_DIR ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(HOME)/.local/share)
@@ -43,20 +47,38 @@ ENTITY_SOURCES = $(wildcard $(ENTITY_DIR)/src/*.zi $(ENTITY_DIR)/src/*.ts $(ENTI
 CFLAGS := -std=c99 -O2 -Wno-unused-variable -I$(ZIRAN_ROOT)/include
 PROJECT := --project $(LOCK_FLAGS)
 ANDROID_ABIS ?= armeabi-v7a,arm64-v8a
+# Bound native compiler work started by Ziran tooling.
+ZIRAN_JOBS ?= 2
+export ZIRAN_JOBS
+export WERK_BUILD_COMPILER = $(ZIRAN)
+export WERK_BUILD_TOOLCHAIN = $(ZIRAN_ROOT)
+export WERK_BUILD_LIBRARIES = $(MONOCYPHER_DIR) $(LIBOQS_DIR)
+CLI_SOURCES := apps/pass/cli.zi apps/pass/cli_profiles.zi apps/pass/cli_native.zi \
+	apps/pass/pass_core.zi apps/pass/pass_text.zi src/version.zi
+CLI_LIBRARY_SOURCES = $(CRYPTO_SOURCES) $(wildcard $(ZIRAN_ROOT)/std/*.zi $(ZIRAN_ROOT)/std/*/*.zi $(ZIRAN_ROOT)/include/*.h)
+DESKTOP_SOURCES = $(wildcard src/*.zi src/*.tsx) $(wildcard $(WORKBOOK_DIR)/src/*.zi $(WORKBOOK_DIR)/src/*.tsx) $(wildcard $(TASKMGR_DIR)/src/*.zi $(TASKMGR_DIR)/src/*.ts $(TASKMGR_DIR)/src/*.tsx) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ENTITY_SOURCES)
+MONOCYPHER_OBJECTS := build/monocypher/monocypher.o build/monocypher/monocypher-ed25519.o
+NATIVE_LIBS = $(abspath $(MONOCYPHER_OBJECTS) build/ziran/libziran.a build/liboqs/lib/liboqs.a) \
+	$(shell pkg-config --libs sdl2 cairo freetype2 fontconfig pangocairo gtk+-3.0) -lX11 -l:libcurl.so.4 -lm -lpthread
 
-.PHONY: all apps portable-apps cli gui native run test source-check core-test ziran-core-test cli-test pass-state-test app-logic-test lesspass-compat-test entity-account-test gui-smoke gui-test web web-canvas site web-smoke android-debug android-emulator android-release android-smoke android-input-test e2e check-package-urls install install-cli install-gui uninstall-cli uninstall-gui package-deb package-appimage
+.PHONY: all apps portable-apps cli gui native preview verify run test source-check core-test ziran-core-test cli-test pass-state-test app-logic-test lesspass-compat-test entity-account-test gui-smoke gui-test web web-canvas site web-smoke android-debug android-emulator android-release android-smoke android-input-test e2e check-package-urls install install-cli install-gui uninstall-cli uninstall-gui package-deb package-appimage
 all: cli gui
 native: all
 
-build/generated/cli/.complete: $(SOURCES) ziran.toml ziran.lock
-	rm -rf $(@D)
+# Ziran preserves identical C/headers and prunes stale generated units.
+# Native make keeps per-file objects with the host's existing link contract.
+build/generated/cli/.complete: $(CLI_SOURCES) $(CLI_LIBRARY_SOURCES) ziran.toml ziran.lock Makefile build/native-config.json
 	mkdir -p $(@D)
-	$(ZIRAN) build $(PROJECT) --target=c --entry cli:main -o $(@D) apps/pass/cli.zi
+	$(ZIRAN) build $(PROJECT) --target=c --emit-main --entry cli:main -o $(@D) apps/pass/cli.zi
 	touch $@
-build/pass: build/generated/cli/.complete
-	$(CC) $(CFLAGS) -Ibuild/generated/cli build/generated/cli/*.c -o $@
-cli: build/pass
-	cp build/pass pass
+build/pass: build/generated/cli/.complete native-build-force
+	$(MAKE) -f scripts/native.mk SOURCE_DIR=build/generated/cli OUTPUT=$@ \
+		CC="$(CC)" CFLAGS="$(CFLAGS)" LDFLAGS="$(LDFLAGS)" LDLIBS="$(LDLIBS)" \
+		NATIVE_INPUTS=build/generated/cli/.complete
+pass: build/pass
+	cp $< $@.new
+	mv -f $@.new $@
+cli: pass
 
 # Each app is its own bundle, shared by the desktop, web and Android hosts.
 APPS := pass calculator clock calendar gallery
@@ -107,26 +129,38 @@ build/apps/entity.zx: $(ENTITY_SOURCES) ziran.lock Makefile
 		--asset-dir assets=$(ENTITY_DIR)/assets --entry entity__entity_ui:main -o $@ $(ENTITY_DIR)/src/entity_ui.tsx
 
 # The portable bundle runtime the host links, built from the locked Ziran.
-.PHONY: runtime-cache-force
+.PHONY: runtime-cache-force native-build-force
 runtime-cache-force:
+native-build-force:
+build/native-config.json: runtime-cache-force scripts/build_config.py
+	CC="$(CC)" CFLAGS="$(CFLAGS)" LDFLAGS="$(LDFLAGS)" LDLIBS="$(LDLIBS)" python3 scripts/build_config.py $@
 build/ziran/.toolchain: runtime-cache-force scripts/runtime_cache.py
 	python3 scripts/runtime_cache.py "$(ZIRAN_ROOT)" "$(abspath build/ziran)"
 build/ziran/libziran.a: ziran.lock $(ZIRAN_RUNTIME_SOURCES) build/ziran/.toolchain
 	env -u DISPLAY -u WAYLAND_DISPLAY -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES $(MAKE) -C $(ZIRAN_ROOT) BUILD_DIR=$(abspath build/ziran) $(abspath $@)
 
-build/generated/desktop/.complete: $(wildcard src/*.zi src/*.tsx) $(wildcard $(WORKBOOK_DIR)/src/*.zi $(WORKBOOK_DIR)/src/*.tsx) $(wildcard $(TASKMGR_DIR)/src/*.zi $(TASKMGR_DIR)/src/*.ts $(TASKMGR_DIR)/src/*.tsx) $(CRYPTO_SOURCES) $(LIBRARY_SOURCES) $(ENTITY_SOURCES) ziran.toml ziran.lock
-	rm -rf $(@D)
+build/monocypher/monocypher.o: $(MONOCYPHER_DIR)/src/monocypher.c build/native-config.json Makefile
 	mkdir -p $(@D)
-	$(ZIRAN) build $(PROJECT) --define PLATFORM_DESKTOP --target=c --entry desktop:main -o $(@D) src/desktop.zi
-	touch $@
+	$(CC) $(CFLAGS) -I$(MONOCYPHER_DIR)/src -MD -MP -MF $@.d -MT $@ -c $< -o $@.new
+	mv -f $@.new $@
+build/monocypher/monocypher-ed25519.o: $(MONOCYPHER_DIR)/src/optional/monocypher-ed25519.c build/native-config.json Makefile
+	mkdir -p $(@D)
+	$(CC) $(CFLAGS) -I$(MONOCYPHER_DIR)/src -MD -MP -MF $@.d -MT $@ -c $< -o $@.new
+	mv -f $@.new $@
+-include $(MONOCYPHER_OBJECTS:%=%.d)
 build/liboqs/lib/liboqs.a: ziran.lock
 	cmake -S $(LIBOQS_DIR) -B build/liboqs $(LIBOQS_FLAGS) > /dev/null
 	cmake --build build/liboqs --target oqs > /dev/null
-build/werk: build/generated/desktop/.complete build/ziran/libziran.a build/liboqs/lib/liboqs.a Makefile
-	$(CC) $(CFLAGS) -Ibuild/generated/desktop -I$(MONOCYPHER_DIR)/src -I$(MONOCYPHER_DIR)/src/optional \
-		build/generated/desktop/*.c $(MONOCYPHER_SOURCES) build/ziran/libziran.a build/liboqs/lib/liboqs.a \
-		$(shell pkg-config --libs sdl2 cairo freetype2 fontconfig pangocairo gtk+-3.0) -lX11 -l:libcurl.so.4 -lm -lpthread -o $@.new
-	mv -f $@.new $@
+build/generated/desktop/.complete: $(DESKTOP_SOURCES) ziran.toml ziran.lock build/native-config.json Makefile
+	mkdir -p $(@D)
+	$(ZIRAN) build $(PROJECT) --define PLATFORM_DESKTOP --target=c --emit-main --entry desktop:main -o $(@D) src/desktop.zi
+	touch $@
+build/werk: build/generated/desktop/.complete $(MONOCYPHER_OBJECTS) build/ziran/libziran.a build/liboqs/lib/liboqs.a native-build-force
+	$(MAKE) -f scripts/native.mk SOURCE_DIR=build/generated/desktop OUTPUT=$@ \
+		CC="$(CC)" LDFLAGS="$(LDFLAGS)" \
+		CFLAGS="$(CFLAGS) -I$(MONOCYPHER_DIR)/src -I$(MONOCYPHER_DIR)/src/optional" \
+		LDLIBS="$(NATIVE_LIBS) $(LDLIBS)" \
+		NATIVE_INPUTS="build/generated/desktop/.complete $(MONOCYPHER_OBJECTS) build/ziran/libziran.a build/liboqs/lib/liboqs.a"
 # The ZX shell uses its own desktop player and the same released tool payloads.
 .PHONY: zx-shell zx-shell-test
 build/Werkzeug.zx: $(wildcard src/*.zi src/*.tsx) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) ziran.toml ziran.lock Makefile
@@ -134,22 +168,22 @@ build/Werkzeug.zx: $(wildcard src/*.zi src/*.tsx) $(LIBRARY_SOURCES) $(ZIRAN_RUN
 	$(ZIRAN) bundle $(PROJECT) --define KRYON_HOSTED_UI --define WERK_HOSTED_SHELL \
 		--entry werk:WerkHostedMain -o $@.new src/werk.zi
 	mv -f $@.new $@
-build/generated/zx-config/werk_zx_identity.c: build/Werkzeug.zx
+build/generated/zx-player/werk_zx_identity.c: build/Werkzeug.zx
 	mkdir -p $(@D)
 	printf 'const char *werk_zx_shell_sha256(void) { return "%s"; }\n' "$$(sha256sum $< | cut -d ' ' -f 1)" > $@.new
-	mv -f $@.new $@
-build/generated/zx-player/.complete: $(wildcard src/*.zi src/*.tsx) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) $(ENTITY_SOURCES) ziran.toml ziran.lock Makefile
-	rm -rf $(@D)
+	cmp -s $@.new $@ || mv -f $@.new $@
+	rm -f $@.new
+build/generated/zx-player/.complete: $(wildcard src/*.zi src/*.tsx) $(LIBRARY_SOURCES) $(ZIRAN_RUNTIME_SOURCES) $(ENTITY_SOURCES) ziran.toml ziran.lock build/native-config.json Makefile
 	mkdir -p $(@D)
-	$(ZIRAN) build $(PROJECT) --target=c --define PLATFORM_DESKTOP --define WERK_ZX_PLAYER \
+	$(ZIRAN) build $(PROJECT) --target=c --emit-main --define PLATFORM_DESKTOP --define WERK_ZX_PLAYER \
 		--entry werk_zx_player:main -o $(@D) src/werk_zx_player.zi
 	touch $@
-build/werk-zx-player: build/Werkzeug.zx build/generated/zx-config/werk_zx_identity.c build/generated/zx-player/.complete build/ziran/libziran.a build/liboqs/lib/liboqs.a Makefile
-	$(CC) $(CFLAGS) -Ibuild/generated/zx-player -I$(MONOCYPHER_DIR)/src -I$(MONOCYPHER_DIR)/src/optional \
-		build/generated/zx-player/*.c build/generated/zx-config/werk_zx_identity.c $(MONOCYPHER_SOURCES) build/ziran/libziran.a build/liboqs/lib/liboqs.a \
-		$(shell pkg-config --libs sdl2 cairo freetype2 fontconfig pangocairo gtk+-3.0 glib-2.0 x11) \
-		$(shell pkg-config --libs opus 2>/dev/null || printf '%s' '-l:libopus.so.0') -l:libcurl.so.4 -lm -ldl -lpthread -o $@.new
-	mv -f $@.new $@
+build/werk-zx-player: build/Werkzeug.zx build/generated/zx-player/werk_zx_identity.c build/generated/zx-player/.complete $(MONOCYPHER_OBJECTS) build/ziran/libziran.a build/liboqs/lib/liboqs.a native-build-force
+	$(MAKE) -f scripts/native.mk SOURCE_DIR=build/generated/zx-player OUTPUT=$@ \
+		CC="$(CC)" LDFLAGS="$(LDFLAGS)" \
+		CFLAGS="$(CFLAGS) -I$(MONOCYPHER_DIR)/src -I$(MONOCYPHER_DIR)/src/optional" \
+		LDLIBS="$(NATIVE_LIBS) $(shell pkg-config --libs glib-2.0) $(shell pkg-config --libs opus 2>/dev/null || printf '%s' '-l:libopus.so.0') -ldl $(LDLIBS)" \
+		NATIVE_INPUTS="build/generated/zx-player/.complete $(MONOCYPHER_OBJECTS) build/ziran/libziran.a build/liboqs/lib/liboqs.a"
 zx-shell-test: zx-shell
 	build/werk-zx-player --check build/Werkzeug.zx
 	! build/werk-zx-player --check build/apps/apps.zx
@@ -166,7 +200,14 @@ build/tools/%: assets/tools/%
 	mkdir -p $(@D)
 	cp $< $@
 gui: build/werk build/pfp.webp $(TOOL_ICONS:assets/%=build/%) apps
-run: gui
+preview: gui
+# Recursive stages keep the heavier local suites sequential even with make -j.
+verify:
+	$(MAKE) -j1 test
+	$(MAKE) -j1 gui-smoke
+	$(MAKE) -j1 gui-test
+	$(MAKE) -j1 zx-shell-test
+run: preview
 	./build/werk
 
 source-check:
