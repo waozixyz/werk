@@ -8,7 +8,12 @@ import { passMigration } from "./migrate";
 const dataTree = {
   desktopDirectory: "werk",
   desktopOverride: "WERK_DATA",
-  browserMount: "/pass-data"
+  browserMount: "/pass-data",
+  androidPredecessor: {
+    file: "pass_preferences_pass",
+    prefix: ".kryon_pass_",
+    suffix: ".txt"
+  }
 };
 
 export function hostData(installed: string[]) {
