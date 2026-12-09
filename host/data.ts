@@ -41,5 +41,7 @@ export function hostData(installed: string[]) {
     return privateDocuments(dataTree, ["apps", id]);
   }
 
-  return { layout, profile, pass, tool, frame, migration: () => migration };
+  const records = privateDocuments(dataTree, ["records"]);
+
+  return { layout, profile, pass, tool, records, frame, migration: () => migration };
 }
