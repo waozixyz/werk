@@ -15,3 +15,13 @@ its own module.
 its own private directory through the host's document broker. Commit and
 compare-and-write IDs belong to that tool instance. Pass opens after migration
 has settled. Entity supplies the Profile screen and its local account state.
+
+## Android packaging
+
+`packaging/android/build.sh` takes an edition (`debug`, `unsigned`, or
+`signed`), the Tao entry, an APK path, a version code above 22, and the version
+name. It keeps the `xyz.waozi.pass` package, target SDK 36, and Werkzeug label
+and icon. `debug` supports private emulator builds. `unsigned` prepares an APK
+for an external signer. `signed` reads `WERK_RELEASE_KEYSTORE`, `KEY_ALIAS`,
+and `KEYSTORE_PASSWORD` from the environment and verifies the original Pass
+certificate fingerprint before putting the APK at its final path.
