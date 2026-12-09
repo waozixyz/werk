@@ -1,0 +1,40 @@
+.werk-workspace,
+.werk-open-screen {
+  height: 100%;
+}
+.werk-open-screen {
+  display: flex;
+  flex-direction: column;
+}
+.werk-open-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  flex-shrink: 0;
+  padding: 0 16px;
+}
+.werk-open-toolbar h1 {
+  margin: 0;
+  font-size: 21px;
+}
+.werk-profile-content,
+#werk-tool-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.werk-profile-content {
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+}
+.werk-workspace-error {
+  position: fixed;
+  bottom: 0;
+  margin: 16px;
+  padding: 10px 16px;
+  color: var(--mui-error);
+  background: var(--mui-surface);
+  border-radius: 12px;
+}

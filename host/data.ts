@@ -37,5 +37,9 @@ export function hostData(installed: string[]) {
     return previous !== migration || change;
   }
 
-  return { layout, profile, pass, frame, migration: () => migration };
+  function tool(id: string) {
+    return privateDocuments(dataTree, ["apps", id]);
+  }
+
+  return { layout, profile, pass, tool, frame, migration: () => migration };
 }
