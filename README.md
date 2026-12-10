@@ -8,6 +8,11 @@ Set `BUILD_DIR` to select the host image output directory.
 
 Pass `--app auth` to open a tool directly or `--mini` to open Mini Home.
 
+On Linux, run `../../../ziran install` in `apps/waozi/taskmgr`, then `make linux`
+in the Werkzeug directory to build `build/werk`. This executable also embeds
+Task Manager. Run `build/werk --app taskmgr` to open it directly. The Task
+Manager guest has exclusive access to its Linux process and X11 window service.
+
 The host preserves the version-1 Home layout (`profile/home.json`) and the
 original Pass files (`profiles.tsv`, `settings.cfg`, and `.kryon_pass_*.txt`).
 The dashboard and migration modules accept host-scoped document storage so
