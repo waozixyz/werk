@@ -1,6 +1,0 @@
-- A new purple W logo.
-- Calculator gets a Scientific mode.
-- Auth imports Google Authenticator, Aegis and Ente Auth exports.
-- Rename an Auth account, note its websites, or remove it.
-- Choose your own Daochi node, and pause sync without losing your account.
-- Show π, √ and other symbols on phones older than Android 10.

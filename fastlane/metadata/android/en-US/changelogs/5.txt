@@ -1,6 +1,0 @@
-- Save and reuse Android master-password defaults with fingerprint unlock.
-- Clear unlocked master text and generated passwords after a timeout.
-- Autosave length, counter, character classes, excluded characters, and biometric display settings.
-- Keep Android fields visible while the keyboard is open.
-- Run the real Pass app at pass.waozi.xyz/app.
-- Publish universal and per-ABI Android APKs.

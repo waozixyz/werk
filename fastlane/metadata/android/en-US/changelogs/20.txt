@@ -1,1 +1,0 @@
-- Set an account alias with capitals, an @ or spaces; a taken alias now says so.

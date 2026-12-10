@@ -1,51 +1,52 @@
-<p align="center">
-  <img src="fastlane/metadata/android/en-US/images/featureGraphic.png" alt="Werkzeug" width="100%">
-</p>
+# Werkzeug on Tao
 
-# Werkzeug
+Run `../../../ziran install` in both `apps/waozi/werkzeug` and
+`apps/waozi/auth`. From the Werkzeug directory, `make check` checks the host
+and guest code and `make` builds `build/werkzeug.zx`. The host embeds Pass,
+Auth, Calculator, Clock, Calendar and Gallery as separate ZX images.
+Set `BUILD_DIR` to select the host image output directory.
 
-Small, private tools for everyday life. Generate passwords, manage sign-in
-codes, calculate and keep time in one free, open-source app.
+Pass `--app auth` to open a tool directly or `--mini` to open Mini Home.
 
-[Try it online](https://werk.waozi.xyz/)
-· [Download the latest release](https://github.com/waozixyz/werk/releases/latest)
-· [What's new](CHANGELOG.md)
+On Linux, run `make linux` in the Werkzeug directory to build `build/werk`.
+This executable embeds Task Manager and Workbook from their locked packages.
+Run `build/werk --app taskmgr` or
+`build/werk --app workbook` to open either directly. The Task Manager guest
+has exclusive access to its Linux process and X11 window service.
 
-## Your everyday tools
+Workbook uses the host's Gnumeric module and private workspace document
+storage. Drag a supported spreadsheet onto the open Workbook tool to import
+it into that workspace. The guest requests edits, saves, clipboard operations
+and chart rendering through the host document service.
 
-- **Pass:** generate the same password from your site, login, master password and settings. Save profiles without keeping a password database.
-- **Auth:** keep two-factor sign-in codes together. Tap anywhere on a card to copy its current code, or use Edit to change the account.
-- **Calculator:** everyday arithmetic and scientific functions, with a keypad or keyboard.
-- **Clock:** see the local time and use a stopwatch that keeps running while the app is closed.
-- **Workbook:** edit spreadsheets on Linux, Android and the web, with formulas, sheet tabs and portable workbook files.
-- **Gallery:** browse local photo folders and albums on Linux and Android. Open a photo, move between pictures and zoom; your photos stay local.
+The host preserves the version-1 Home layout (`profile/home.json`) and the
+original Pass files (`profiles.tsv`, `settings.cfg`, and `.kryon_pass_*.txt`).
+The dashboard and migration modules accept host-scoped document storage so
+writes can settle durably and compare against the last observed document.
 
-Every tool starts as a home widget. Use Edit to switch between Widget,
-Pinned and Hidden, or reorder your home. Existing saved choices are kept.
+`host/home.tsx` renders Home and Mini Home from the running host's tool catalog.
+The host supplies its tool and profile navigation, Gallery preview handles and
+private layout storage. Clock and Calendar cards use the local civil time.
+Gallery previews arrive as handles from the host, keeping filesystem access in
+its own module.
 
-<p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02-pass.png" alt="Pass password generation" width="30%">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03-auth.png" alt="Auth sign-in codes" width="30%">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04-calculator.png" alt="Scientific calculator" width="30%">
-</p>
+`host/workspace.tsx` opens each tool as an embedded ZX image. The tool receives
+its own private directory through the host's document broker. Commit and
+compare-and-write IDs belong to that tool instance. When the window manager
+closes Werkzeug, the open tool saves first. The window stays open while its
+writes settle, and Werkzeug exits with status 1 if they have not saved after
+five seconds. Pass opens after migration has settled. Entity supplies the Profile screen and its local account state.
+On first native launch, Werkzeug imports the legacy account, profile and Auth
+records. The account recovery, device settings and Auth records are sealed with
+the device key before Werkzeug marks the migration complete. Legacy files stay
+available for the original app.
 
-## Make it yours
+## Android packaging
 
-Choose light or dark appearance, an accent color and your profile picture.
-On Linux, open each tool directly from its own application-menu or Desktop
-shortcut, with its own icon.
-
-## Your data and choices
-
-Password generation and local tools work on your device. Account sync and
-node connections are optional. Each tool keeps its own private files.
-
-Werkzeug was formerly Pass. Android keeps the original `xyz.waozi.pass`
-package and signing certificate so existing Pass installations can update
-to Werkzeug while keeping their saved data.
-
-[F-Droid update submission (draft)](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/53909)
-· [Report a problem](https://github.com/waozixyz/werk/issues)
-· [Build, command-line tools and data details](docs/development.md)
-
-BSD 3-Clause. See [LICENSE](LICENSE).
+`packaging/android/build.sh` takes an edition (`debug`, `unsigned`, or
+`signed`), the Tao entry, an APK path, a version code above 22, and the version
+name. It keeps the `xyz.waozi.pass` package, target SDK 36, and Werkzeug label
+and icon. `debug` supports private emulator builds. `unsigned` prepares an APK
+for an external signer. `signed` reads `WERK_RELEASE_KEYSTORE`, `KEY_ALIAS`,
+and `KEYSTORE_PASSWORD` from the environment and verifies the original Pass
+certificate fingerprint before putting the APK at its final path.

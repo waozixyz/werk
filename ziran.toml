@@ -1,70 +1,30 @@
-[package]
-tool = "kryon"
-name = "Werkzeug"
-entry = "src/desktop.zi"
-module_roots = ["src", "apps/pass", "apps/calculator", "apps/clock", "apps/calendar", "apps/gallery"]
+[app]
+id = "werk"
+source = "app.tsx"
+api = 1
+sequence = 1
+ui = true
 
-[toolchain]
-git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "101b3d2f4e40278cbde18821a097765488bd32d8"
-
-[dependencies.kryon]
-git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "81ade4bb49db8cc2b02a48b437b7db1db09b895e"
-
-[dependencies.apps]
-git = "https://git.waozi.xyz/waozi/apps.git"
-ref = "ce8cc5266bbf398fad694717e2655903aac654d3"
-
-[install]
-bin = "werk"
-
-[tool.kryon]
-entry = "src/werk_view.tsx"
-default_profile = "desktop"
-
-[tool.kryon.profiles.desktop]
-backend = "desktop"
-host = "src/desktop.zi"
-
-[dependencies.mingcute]
-git = "https://git.waozi.xyz/kryonlabs/mingcute.git"
-ref = "9cc6872f75447c3a24c16764f9829d0f58751cb0"
-
-[dependencies.mesh_client]
-git = "https://git.waozi.xyz/ziranlang/mesh-client.git"
-ref = "90bc9108e4f73d39c4af25f3e8ec681d06a56163"
-
-[dependencies.oqs]
-git = "https://git.waozi.xyz/ziranlang/oqs.git"
-ref = "22d2ddbdc236796953c905a05a2cebf5ab1b4ff3"
-
-[dependencies.liboqs]
-git = "https://github.com/open-quantum-safe/liboqs.git"
-ref = "main"
-source = true
-
-[dependencies.monocypher]
-git = "https://github.com/LoupVaillant/Monocypher.git"
-ref = "e65d27722a43e9ed88da1987f3ad5675503c8cad"
-source = true
-
-[dependencies.entity]
-git = "https://git.waozi.xyz/waozi/entity.git"
-ref = "4b327a0f8c2e26ba164db908fc0ff0d8919bd917"
-
-[dependencies.auth]
-git = "https://git.waozi.xyz/waozi/auth.git"
-ref = "7dcae75523137eb3c734671d2a59876556f3f530"
-
-[dependencies.crypto]
-git = "https://git.waozi.xyz/ziranlang/crypto.git"
-ref = "b650c1444b99a672d78b5c1a54f7026b345c1dfe"
-
-[dependencies.workbook]
-git = "https://git.waozi.xyz/kryonlabs/workbook.git"
-ref = "212e91ba4afd2d64c1211286fc9fe1d529e58123"
-
-[dependencies.taskmgr]
-git = "https://git.waozi.xyz/kryonlabs/taskmgr.git"
-ref = "f4a82de24d82ee8b6624886156c9322e2164c5fe"
+[dependencies]
+"kryon/workbook" = "latest"
+"waozi-apps/entity" = "latest"
+"waozi-apps/taskmgr" = "latest"
+"ziran/app" = "latest"
+"ziran/bytes" = "latest"
+"ziran/clipboard" = "latest"
+"ziran/crypto-module" = "latest"
+"ziran/device-secret" = "latest"
+"ziran/embedded-app" = "latest"
+"ziran/gnumeric" = "latest"
+"ziran/image-folders" = "latest"
+"ziran/json" = "latest"
+"ziran/mesh-module" = "latest"
+"ziran/mldsa44" = "latest"
+"ziran/mui" = "latest"
+"ziran/private-storage" = "latest"
+"ziran/process" = "latest"
+"ziran/qr" = "latest"
+"ziran/storage" = "latest"
+"ziran/text" = "latest"
+"ziran/time" = "latest"
+"ziran/ui" = "latest"

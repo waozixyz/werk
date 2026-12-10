@@ -1,0 +1,178 @@
+:scope.calendar-root {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  padding: 12px 14px 20px;
+  color: var(--mui-text, #17212e);
+}
+
+.calendar-layout,
+.calendar-editor,
+.calendar-events {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.calendar-toolbar,
+.calendar-swatches,
+.calendar-grid-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.calendar-toolbar {
+  flex-wrap: wrap;
+}
+
+.calendar-navigation h2,
+.calendar-events h2 {
+  flex: 1;
+  min-width: 100px;
+}
+
+.calendar-root h2,
+.calendar-root p {
+  margin: 0;
+}
+
+.calendar-root h2 {
+  font-size: 16px;
+}
+
+.calendar-root button,
+.calendar-root input,
+.calendar-root textarea,
+.calendar-root select {
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 1px solid var(--mui-outline, #bec7d1);
+  border-radius: 8px;
+  background: var(--mui-surface, #fff);
+  color: inherit;
+}
+
+.calendar-root button:disabled {
+  opacity: 0.55;
+}
+
+.calendar-root button.calendar-primary,
+.calendar-root button[aria-pressed="true"] {
+  color: var(--mui-primary-on-container, #fff);
+  background: var(--mui-primary-container, #285eaf);
+}
+
+.calendar-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.calendar-grid-row > * {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.calendar-weekdays span,
+.calendar-day span,
+.calendar-toolbar[role="alert"] > span,
+.calendar-editor label > span,
+.calendar-event strong,
+.calendar-event span {
+  display: block;
+}
+
+.calendar-root .calendar-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 0;
+  min-height: 41px;
+  line-height: 16px;
+}
+
+.calendar-other {
+  opacity: 0.65;
+}
+
+.calendar-today {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.calendar-dot {
+  font-size: 12px;
+  line-height: 10px;
+}
+
+.calendar-events input {
+  flex: 1;
+  min-width: 100px;
+}
+
+.calendar-root .calendar-event {
+  display: flex;
+  appearance: none;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  border-left-width: 4px;
+  width: 100%;
+  min-height: 52px;
+  gap: 3px;
+}
+
+.calendar-root .calendar-event-location {
+  min-height: 70px;
+}
+
+.calendar-event span {
+  font-size: 13px;
+}
+
+.calendar-editor {
+  max-width: 520px;
+}
+
+.calendar-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.calendar-editor .calendar-check {
+  flex-direction: row;
+  align-items: center;
+}
+
+.calendar-times label {
+  flex: 1;
+  min-width: 95px;
+}
+
+.calendar-editor textarea {
+  min-height: 70px;
+}
+
+.calendar-root .calendar-swatches button {
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 99px;
+}
+
+.calendar-root .calendar-swatches button[aria-pressed="true"] {
+  border: 3px solid var(--mui-text, #17212e);
+}
+
+.calendar-root .calendar-status {
+  max-width: 720px;
+  margin: 8px auto 0;
+  color: var(--mui-error-main, #b02d3b);
+}
