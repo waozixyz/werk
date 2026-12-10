@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Comment=Monitor processes and performance with Werkzeug
+Exec=werk --app taskmgr
+TryExec=werk
+Icon=werk-taskmgr
+Terminal=false
+Categories=System;Monitor;
+Keywords=Werkzeug;Task Manager;Processes;CPU;Memory;
+StartupNotify=true
+StartupWMClass=werk-taskmgr
