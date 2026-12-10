@@ -32,8 +32,10 @@ its own module.
 
 `host/workspace.tsx` opens each tool as an embedded ZX image. The tool receives
 its own private directory through the host's document broker. Commit and
-compare-and-write IDs belong to that tool instance. Pass opens after migration
-has settled. Entity supplies the Profile screen and its local account state.
+compare-and-write IDs belong to that tool instance. When the window manager
+closes Werkzeug, the open tool saves first. The window stays open while its
+writes settle, and Werkzeug exits with status 1 if they have not saved after
+five seconds. Pass opens after migration has settled. Entity supplies the Profile screen and its local account state.
 On first native launch, Werkzeug imports the legacy account, profile and Auth
 records. The account recovery, device settings and Auth records are sealed with
 the device key before Werkzeug marks the migration complete. Legacy files stay

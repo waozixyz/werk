@@ -85,7 +85,7 @@ export function launchWerkzeug(
     print("Werkzeug: app is unavailable");
     exit(1);
   }
-  const Workspace = createWorkspace({
+  const workspace = createWorkspace({
     tools,
     initialTool: selected === undefined ? "" : selected.id,
     mini,
@@ -93,7 +93,8 @@ export function launchWerkzeug(
   });
 
   return {
-    Workspace,
+    Workspace: workspace.Workspace,
+    close: workspace.close,
     mini,
     title: selected === undefined ? "Werkzeug" : selected.name
   };

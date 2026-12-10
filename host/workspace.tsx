@@ -1,8 +1,16 @@
-import { bounds, droppedFiles, parseJson, readData, signal } from "ziran";
+import {
+  bounds,
+  close as finishClose,
+  droppedFiles,
+  parseJson,
+  readData,
+  signal
+} from "ziran";
 import type { Resource } from "ziran";
 import { openEmbedded } from "ziran/embedded-app/embedded";
 import type { EmbeddedApp, EmbeddedBroker } from "ziran/embedded-app/embedded";
 import { modes } from "ziran/app/protocol";
+import { exit } from "ziran/process/process";
 import { isObject } from "ziran/json/json";
 import { systemTheme } from "ziran/mui/system";
 import { cancelAccount, ProfileScreen } from "waozi-apps/entity/profile";
@@ -59,6 +67,9 @@ export function createWorkspace(options: WorkspaceOptions) {
   let document: DocumentSession | undefined;
   let closeToolServices: (() => void) | undefined;
   let requested = options.initialTool;
+  let closing = false;
+  let closeStarted = -1;
+  const closeLimit = 5000;
 
   function command(
     app: EmbeddedApp,
@@ -223,6 +234,53 @@ export function createWorkspace(options: WorkspaceOptions) {
     return true;
   }
 
+  function saved(): boolean {
+    return child === undefined || command(child, modes.save) !== "failed";
+  }
+
+  function release(): void {
+    if (child !== undefined) {
+      child.close();
+      child = undefined;
+    }
+    if (closeToolServices !== undefined) {
+      closeToolServices();
+      closeToolServices = undefined;
+    }
+    if (document !== undefined) {
+      document.close();
+      document = undefined;
+    }
+    previews.close();
+  }
+
+  function closeWindow(): boolean {
+    if (closing) {
+      return false;
+    }
+    if (saved()) {
+      release();
+      return true;
+    }
+    closing = true;
+    closeStarted = -1;
+    return false;
+  }
+
+  function finishClosing(time: number): void {
+    if (closeStarted < 0) {
+      closeStarted = time;
+    }
+    const flushed = saved();
+    if (flushed || time - closeStarted > closeLimit) {
+      release();
+      if (!flushed) {
+        exit(1);
+      }
+      finishClose();
+    }
+  }
+
   function back() {
     requested = "";
     problem.value = "";
@@ -240,6 +298,10 @@ export function createWorkspace(options: WorkspaceOptions) {
     const storageChanged = data.frame();
     const accountChanged = account.poll();
     const themeChanged = appearance.frame(time);
+    if (closing) {
+      finishClosing(time);
+      return true;
+    }
     if (requested !== "" && open(requested)) {
       requested = "";
       return true;
@@ -339,5 +401,5 @@ export function createWorkspace(options: WorkspaceOptions) {
       </main>
     );
   }
-  return Workspace;
+  return { Workspace, close: closeWindow };
 }
