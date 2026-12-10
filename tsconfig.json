@@ -2,10 +2,10 @@
   "extends": "../../../tsconfig.json",
   "compilerOptions": {
     "paths": {
-      "ziran/*": ["./modules/*.zx.d.ts", "./modules/*"],
-      "waozi-apps/*": ["./modules/*.zx.d.ts", "./modules/*"]
+      "ziran/*": ["./modules/ziran/*.zx.d.ts", "./modules/ziran/*"],
+      "waozi-apps/*": ["./modules/waozi-apps/*.zx.d.ts", "./modules/waozi-apps/*"]
     }
   },
-  "include": ["app.tsx", "apps/**/*.ts", "apps/**/*.tsx", "host/**/*.ts", "host/**/*.tsx", "../../../types/**/*.d.ts"],
+  "include": ["app.tsx", "linux.tsx", "apps/**/*.ts", "apps/**/*.tsx", "host/**/*.ts", "host/**/*.tsx", "../../../types/**/*.d.ts"],
   "exclude": ["modules"]
 }

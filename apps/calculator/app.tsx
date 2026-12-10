@@ -1,5 +1,4 @@
-import { parseJson, signal } from "ziran";
-import { focus } from "ziran";
+import { bounds, focus, parseJson, signal } from "ziran";
 import type { KeyEvent } from "ziran";
 import { service } from "ziran";
 import { modes } from "ziran/app/protocol";
@@ -137,9 +136,14 @@ let resultLength = 0;
 let showing = false;
 let loaded = false;
 let dirty = false;
+let focused = false;
 let pending: DocumentWrite | undefined;
 
 function frame(): void {
+  if (!focused && bounds("calculator-display") !== undefined) {
+    focus("calculator-display");
+    focused = true;
+  }
   if (!loaded && documents.ready()) {
     const stored = documents.read(settingsName);
     if (stored.ok) {
@@ -173,6 +177,7 @@ function changeMode(enabled: boolean): void {
     scientific.value = enabled;
     dirty = true;
   }
+  focus("calculator-display");
 }
 
 function beginsValue(text: string): boolean {

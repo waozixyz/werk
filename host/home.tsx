@@ -3,6 +3,7 @@ import type { ImageHandle } from "ziran";
 import { dragGesture } from "ziran/ui/drag";
 import type { DragPoint } from "ziran/ui/drag";
 import { now } from "ziran/time/time";
+import { ProfilePicture, profilePicture } from "waozi-apps/entity/profile";
 import type { HomeTool } from "./catalog";
 import { hidden, pinned, widget } from "./dashboard";
 import type { DashboardEntry, DashboardState } from "./dashboard";
@@ -297,11 +298,28 @@ export function createHome(options: HomeOptions) {
             </div>
           ) : (
             <div className="werk-top-actions">
-              <button id="werk-edit" onClick={() => layout.begin()}>
-                Edit
+              <button
+                id="werk-edit"
+                className="werk-top-icon"
+                aria-label="Edit Home"
+                title="Edit Home"
+                onClick={() => layout.begin()}
+              >
+                <span aria-hidden={true}>✎</span>
               </button>
-              <button id="werk-profile" onClick={options.profile}>
-                Profile
+              <button
+                id="werk-profile"
+                className="werk-top-icon"
+                aria-label="Profile"
+                title="Profile"
+                onClick={options.profile}
+              >
+                <ProfilePicture
+                  choice={() => profilePicture("werk")}
+                  size={36}
+                  label={() => ""}
+                  avatar={true}
+                />
               </button>
             </div>
           )}

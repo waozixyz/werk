@@ -6,6 +6,7 @@ sequence = 1
 ui = true
 
 [dependencies]
+"kryon/workbook" = "latest"
 "waozi-apps/entity" = "latest"
 "waozi-apps/taskmgr" = "latest"
 "ziran/app" = "latest"
@@ -14,6 +15,7 @@ ui = true
 "ziran/crypto-module" = "latest"
 "ziran/device-secret" = "latest"
 "ziran/embedded-app" = "latest"
+"ziran/gnumeric" = "latest"
 "ziran/image-folders" = "latest"
 "ziran/json" = "latest"
 "ziran/mui" = "latest"

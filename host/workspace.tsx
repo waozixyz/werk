@@ -1,4 +1,4 @@
-import { bounds, parseJson, readData, signal } from "ziran";
+import { bounds, droppedFiles, parseJson, readData, signal } from "ziran";
 import type { Resource } from "ziran";
 import { openEmbedded } from "ziran/embedded-app/embedded";
 import type { EmbeddedApp, EmbeddedBroker } from "ziran/embedded-app/embedded";
@@ -27,6 +27,17 @@ import "./workspace.css";
 export interface WorkspaceTool extends HomeTool {
   image: Resource;
   broker?: EmbeddedBroker;
+  documentSession?: StartDocumentSession;
+}
+
+export type StartDocumentSession = (
+  grant: (token: number, image: Resource | undefined) => boolean
+) => DocumentSession;
+
+export interface DocumentSession {
+  broker: EmbeddedBroker;
+  importDocument: (path: string) => boolean;
+  close: () => void;
 }
 
 interface WorkspaceOptions {
@@ -48,11 +59,16 @@ export function createWorkspace(options: WorkspaceOptions) {
   const problem = signal("");
   const previews = galleryPreview(data.gallery);
   let child: EmbeddedApp | undefined;
+  let document: DocumentSession | undefined;
   let closeToolServices: (() => void) | undefined;
   let requested = options.initialTool;
 
-  function command(app: EmbeddedApp, mode: number): string | undefined {
-    const reply = app.command(JSON.stringify({ mode }));
+  function command(
+    app: EmbeddedApp,
+    mode: number,
+    command?: string
+  ): string | undefined {
+    const reply = app.command(JSON.stringify({ mode, command }));
     if (reply === undefined) {
       return undefined;
     }
@@ -75,6 +91,10 @@ export function createWorkspace(options: WorkspaceOptions) {
     if (closeToolServices !== undefined) {
       closeToolServices();
       closeToolServices = undefined;
+    }
+    if (document !== undefined) {
+      document.close();
+      document = undefined;
     }
     active.value = undefined;
     screen.value = "home";
@@ -106,7 +126,18 @@ export function createWorkspace(options: WorkspaceOptions) {
                   return child !== undefined && child.grantImage(token, image);
                 })
               : undefined;
+          const documentSession =
+            tool.documentSession === undefined
+              ? undefined
+              : tool.documentSession((token, image) => {
+                  return child !== undefined && child.grantImage(token, image);
+                });
           const broker: EmbeddedBroker = (name, request) => {
+            if (name === "workbook-document") {
+              return documentSession === undefined
+                ? undefined
+                : documentSession.broker(name, request);
+            }
             if (name === "gallery-local-v1") {
               return gallery === undefined ? undefined : gallery.call(request);
             }
@@ -158,9 +189,13 @@ export function createWorkspace(options: WorkspaceOptions) {
             if (gallery !== undefined) {
               gallery.close();
             }
+            if (documentSession !== undefined) {
+              documentSession.close();
+            }
             problem.value = "Unable to open " + tool.name + ".";
           } else {
             child = instance;
+            document = documentSession;
             if (pass !== undefined) {
               closeToolServices = () => {
                 pass.close();
@@ -201,6 +236,19 @@ export function createWorkspace(options: WorkspaceOptions) {
     if (requested !== "" && open(requested)) {
       requested = "";
       return true;
+    }
+    if (child !== undefined && document !== undefined) {
+      const files = droppedFiles();
+      if (files.length > 0) {
+        const saved = command(child, modes.save) !== "failed";
+        problem.value =
+          saved &&
+          document.importDocument(files[0]) &&
+          command(child, modes.command, "documentChanged") === "opened"
+            ? ""
+            : "Unable to open workbook.";
+        return true;
+      }
     }
     const previewChanged = screen.value === "home" && previews.frame();
     return storageChanged || accountChanged || themeChanged || previewChanged;

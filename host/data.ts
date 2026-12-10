@@ -2,7 +2,7 @@ import { privateDocuments, predecessorDocuments } from "ziran/private-storage/sc
 import { dashboard } from "./dashboard";
 import { passMigration } from "./migrate";
 
-const dataTree = {
+export const dataTree = {
   desktopDirectory: "werk",
   desktopOverride: "WERK_DATA",
   browserMount: "/pass-data",

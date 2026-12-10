@@ -1,9 +1,9 @@
-import type { Resource } from "ziran";
-import { argv } from "ziran/process/process";
+import { print, type Resource } from "ziran";
+import { argv, exit } from "ziran/process/process";
 import type { EmbeddedBroker } from "ziran/embedded-app/embedded";
 import { homeTools } from "./catalog";
 import { createWorkspace } from "./workspace";
-import type { WorkspaceTool } from "./workspace";
+import type { StartDocumentSession, WorkspaceTool } from "./workspace";
 import pass from "../build/pass.zx.bin";
 import auth from "../build/auth.zx.bin";
 import calculator from "../build/calculator.zx.bin";
@@ -25,11 +25,20 @@ const images: Record<string, Resource | undefined> = {
   gallery
 };
 
-export function launchWerkzeug(taskmgr?: Resource, taskmgrBroker?: EmbeddedBroker) {
+interface NativeTool {
+  image: Resource;
+  broker?: EmbeddedBroker;
+  documentSession?: StartDocumentSession;
+}
+
+export function launchWerkzeug(
+  nativeTools: Record<string, NativeTool | undefined> = {}
+) {
   const tools: WorkspaceTool[] = [];
   for (let index = 0; index < homeTools.length; index++) {
     const tool = homeTools[index];
-    const image = tool.id === "taskmgr" ? taskmgr : images[tool.id];
+    const nativeTool = nativeTools[tool.id];
+    const image = nativeTool === undefined ? images[tool.id] : nativeTool.image;
     if (image !== undefined) {
       tools.push({
         id: tool.id,
@@ -37,31 +46,55 @@ export function launchWerkzeug(taskmgr?: Resource, taskmgrBroker?: EmbeddedBroke
         detail: tool.detail,
         artwork: tool.artwork,
         image,
-        broker: tool.id === "taskmgr" ? taskmgrBroker : undefined
+        broker: nativeTool === undefined ? undefined : nativeTool.broker,
+        documentSession:
+          nativeTool === undefined ? undefined : nativeTool.documentSession
       });
     }
   }
 
   const args = argv();
   let initialTool = "";
+  let direct = false;
   let mini = false;
   for (let index = 1; index < args.length; index++) {
     const arg = args[index];
-    if (arg === "--app" && index + 1 < args.length) {
-      initialTool = args[++index];
+    if (arg === "--app") {
+      direct = true;
+      if (index + 1 < args.length && !args[index + 1].startsWith("--")) {
+        initialTool = args[++index];
+      } else {
+        initialTool = "";
+      }
     } else if (arg.startsWith("--app=")) {
+      direct = true;
       initialTool = arg.slice(6);
     } else if (arg === "--mini") {
       mini = true;
     }
   }
 
+  let selected: WorkspaceTool | undefined;
+  for (let index = 0; index < tools.length; index++) {
+    if (tools[index].id === initialTool) {
+      selected = tools[index];
+      break;
+    }
+  }
+  if (direct && selected === undefined) {
+    print("Werkzeug: app is unavailable");
+    exit(1);
+  }
   const Workspace = createWorkspace({
     tools,
-    initialTool,
+    initialTool: selected === undefined ? "" : selected.id,
     mini,
     unlocked: (app) => app === "werk"
   });
 
-  return { Workspace, mini };
+  return {
+    Workspace,
+    mini,
+    title: selected === undefined ? "Werkzeug" : selected.name
+  };
 }

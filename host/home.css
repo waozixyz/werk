@@ -31,6 +31,17 @@
 .werk-top-actions {
   gap: 6px;
 }
+.werk-top-actions .werk-top-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  padding: 0;
+  border-radius: 20px;
+  font-size: 22px;
+}
 .werk-home-body {
   min-height: 0;
   flex: 1;
