@@ -236,10 +236,18 @@ function saveDefaults(): void {
   }
 }
 
-function machineState(): void {
-  const response = request("master-status");
+function updateMachineState(response: Record<string, unknown> | undefined): void {
   saved.value = response !== undefined && response.saved === true;
   canSave.value = response !== undefined && response.available === true;
+}
+
+function machineState(): void {
+  const response = request("master-status");
+  if (response !== undefined && response.state === "pending") {
+    deviceJob = "master-status";
+  } else {
+    updateMachineState(response);
+  }
 }
 
 function masterCommand(command: string): void {
@@ -251,11 +259,20 @@ function masterCommand(command: string): void {
     return;
   }
   const response = request(command, command === "master-save" ? master.value : "");
-  if (response === undefined || response.state === "error") {
+  if (
+    response === undefined ||
+    response.state === "error" ||
+    response.state === "unavailable"
+  ) {
     status.value = "Secure master failed";
   } else if (response.state === "pending") {
     deviceJob = command;
-    status.value = command === "master-unlock" ? "Unlock requested" : "Saving master";
+    status.value =
+      command === "master-unlock"
+        ? "Unlock requested"
+        : command === "master-forget"
+          ? "Removing saved master"
+          : "Saving master";
   } else if (command === "master-forget") {
     master.value = "";
     machineState();
@@ -359,16 +376,28 @@ function frame(): boolean {
   if (deviceJob !== "") {
     const response = request("master-poll");
     if (response === undefined || response.state !== "pending") {
-      if (response === undefined || response.state !== "done") {
-        status.value = "Secure master failed or cancelled";
-      } else if (deviceJob === "master-unlock" && typeof response.value === "string") {
-        master.value = response.value;
-        status.value = "Master unlocked";
-      } else {
-        status.value = "Master password saved";
-      }
+      const completed = deviceJob;
       deviceJob = "";
-      machineState();
+      if (completed === "master-status") {
+        updateMachineState(response);
+      } else {
+        if (response === undefined || response.state !== "done") {
+          status.value = "Secure master failed or cancelled";
+        } else if (completed === "master-unlock") {
+          if (typeof response.value === "string") {
+            master.value = response.value;
+            status.value = "Master unlocked";
+          } else {
+            status.value = "Secure master returned no password";
+          }
+        } else if (completed === "master-forget") {
+          master.value = "";
+          status.value = "Saved master forgotten";
+        } else {
+          status.value = "Master password saved";
+        }
+        machineState();
+      }
       changed = true;
     }
   }
@@ -698,9 +727,9 @@ function Preferences() {
       <p>
         {canSave.value
           ? saved.value
-            ? "Saved master uses device authentication"
+            ? "Master password saved in device credentials"
             : "No saved master password"
-          : "Device authentication is not available"}
+          : "Device credentials are unavailable"}
       </p>
       <div className="pass-row">
         <button
