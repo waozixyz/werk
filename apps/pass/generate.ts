@@ -1,6 +1,6 @@
-import { start, poll, cancel } from "../../../../../modules/crypto/pbkdf2";
-import { digestSha256 } from "../../../../../modules/crypto/sha256";
-import { byteLength, encodeUtf8 } from "../../../../../modules/text/utf8";
+import { parseJson, service } from "ziran";
+import { isObject } from "ziran/json/json";
+import { byteLength, encodeUtf8 } from "ziran/text/utf8";
 
 export interface PassOptions {
   length: number;
@@ -24,6 +24,7 @@ export function defaultOptions(): PassOptions {
   };
 }
 
+const crypto = service("crypto");
 const saltLimit = 508;
 const hex = "0123456789abcdef";
 const sets = [
@@ -173,6 +174,17 @@ function clear(bytes: number[]): void {
   }
 }
 
+function derive(request: Record<string, unknown>): Record<string, unknown> {
+  const response = crypto(JSON.stringify(request));
+  if (response !== undefined) {
+    const decoded = parseJson(response);
+    if (decoded.ok && isObject(decoded.value)) {
+      return decoded.value;
+    }
+  }
+  return { state: "error" };
+}
+
 export function generate(
   site: string,
   login: string,
@@ -184,9 +196,9 @@ export function generate(
     return { ok: false, error: current };
   }
   const password = encodeUtf8(master);
-  const started = start(password, current.salt, 100000, 32);
+  const started = derive({ op: "start", password, salt: current.salt });
   clear(password);
-  if (started.state !== "started") {
+  if (started.state !== "started" || typeof started.id !== "number") {
     return { ok: false, error: deriveError };
   }
   const id = started.id;
@@ -198,21 +210,26 @@ export function generate(
         if (!active) {
           return { state: "cancelled" };
         }
-        const result = poll(id);
+        const result = derive({ op: "poll", id });
         if (result.state === "pending") {
-          return result;
+          return { state: "pending" };
         }
         active = false;
-        if (result.state !== "done" || result.bytes.length !== 32) {
+        if (
+          result.state !== "done" ||
+          !Array.isArray(result.bytes) ||
+          result.bytes.length !== 32
+        ) {
           return { state: "error", error: deriveError };
         }
-        const output = render(current, result.bytes);
-        clear(result.bytes);
+        const bytes = result.bytes as number[];
+        const output = render(current, bytes);
+        clear(bytes);
         return { state: "done", password: output };
       },
       cancel: () => {
         if (active) {
-          cancel(id);
+          crypto(JSON.stringify({ op: "cancel", id }));
           active = false;
         }
       }
@@ -289,11 +306,12 @@ const emoji = [
 
 export function fingerprint(master: string): string {
   const bytes = encodeUtf8(master);
-  const digest = digestSha256(bytes);
+  const reply = derive({ op: "fingerprint", bytes });
   clear(bytes);
-  if (digest === undefined) {
+  if (!Array.isArray(reply.bytes) || reply.bytes.length !== 4) {
     return "";
   }
+  const digest = reply.bytes as number[];
   const result =
     emoji[digest[0] & 63] +
     emoji[digest[1] & 63] +

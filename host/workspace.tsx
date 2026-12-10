@@ -1,21 +1,27 @@
-import { parseJson, readData, signal } from "ziran";
-import type { ImageHandle, Resource } from "ziran";
-import { bounds } from "ziran/ui";
-import { openEmbedded } from "../../../../modules/embedded-app/embedded";
-import type {
-  EmbeddedApp,
-  EmbeddedBroker
-} from "../../../../modules/embedded-app/embedded";
-import { modes } from "../../../../modules/app/protocol";
-import { isObject } from "../../../../modules/json/json";
-import { systemTheme } from "../../../../modules/mui/system";
-import { ProfileScreen } from "../../entity/screens/profile";
-import { startStandaloneAccounts } from "../../entity/account/standalone";
-import { cancelAccount } from "../../entity/account/state";
+import { bounds, parseJson, readData, signal } from "ziran";
+import type { Resource } from "ziran";
+import { openEmbedded } from "ziran/embedded-app/embedded";
+import type { EmbeddedApp, EmbeddedBroker } from "ziran/embedded-app/embedded";
+import { modes } from "ziran/app/protocol";
+import { isObject } from "ziran/json/json";
+import { systemTheme } from "ziran/mui/system";
+import {
+  cancelAccount,
+  ProfileScreen,
+  startStandaloneAccounts
+} from "waozi-apps/entity/profile";
 import type { HomeTool } from "./catalog";
 import { toolBroker } from "./broker";
 import { hostData } from "./data";
 import { createHome } from "./home";
+import { galleryPreview, galleryService } from "./gallery";
+import { authCrypto } from "./auth-crypto";
+import { authFiles } from "./auth-files";
+import { localKey } from "./local-key";
+import { recordsService } from "./record-service";
+import { passClipboard } from "./pass-clipboard";
+import { cancelPassDevice, passDevice } from "./pass-device";
+import { passServices } from "./pass-services";
 import "./workspace.css";
 
 export interface WorkspaceTool extends HomeTool {
@@ -27,19 +33,22 @@ interface WorkspaceOptions {
   tools: WorkspaceTool[];
   initialTool: string;
   mini: boolean;
-  previews: () => ImageHandle[];
   unlocked: (app: string) => boolean;
 }
 
 export function createWorkspace(options: WorkspaceOptions) {
   const appearance = systemTheme();
+  const clipboard = passClipboard();
+  const key = localKey();
   const data = hostData(options.tools.map((tool) => tool.id));
   const pollAccounts = startStandaloneAccounts();
   const locale = () => readData("entity", "language", 0);
   const active = signal<WorkspaceTool | undefined>(undefined);
   const screen = signal("home");
   const problem = signal("");
+  const previews = galleryPreview(data.gallery);
   let child: EmbeddedApp | undefined;
+  let closeToolServices: (() => void) | undefined;
   let requested = options.initialTool;
 
   function command(app: EmbeddedApp, mode: number): string | undefined {
@@ -63,6 +72,10 @@ export function createWorkspace(options: WorkspaceOptions) {
       child.close();
       child = undefined;
     }
+    if (closeToolServices !== undefined) {
+      closeToolServices();
+      closeToolServices = undefined;
+    }
     active.value = undefined;
     screen.value = "home";
     return true;
@@ -82,14 +95,82 @@ export function createWorkspace(options: WorkspaceOptions) {
       if (tool.id === id) {
         if (detach()) {
           problem.value = "";
+          previews.close();
+          const pass = tool.id === "pass" ? passServices() : undefined;
+          const records =
+            tool.id === "auth" ? recordsService(data.records, tool.id, key) : undefined;
+          const authImport = tool.id === "auth" ? authFiles() : undefined;
+          const gallery =
+            tool.id === "gallery"
+              ? galleryService(data.gallery, (token, image) => {
+                  return child !== undefined && child.grantImage(token, image);
+                })
+              : undefined;
+          const broker: EmbeddedBroker = (name, request) => {
+            if (name === "gallery-local-v1") {
+              return gallery === undefined ? undefined : gallery.call(request);
+            }
+            if (name === "werkzeug-records") {
+              return records === undefined ? undefined : records(request);
+            }
+            if (name === "auth-crypto") {
+              return records === undefined ? undefined : authCrypto(request);
+            }
+            if (name === "auth-import") {
+              return authImport === undefined ? undefined : authImport.call(request);
+            }
+            if (name === "auth-clipboard") {
+              if (records === undefined || request.length > 512) {
+                return undefined;
+              }
+              const parsed = parseJson(request);
+              return parsed.ok && isObject(parsed.value)
+                ? clipboard.auth(parsed.value)
+                : undefined;
+            }
+            if (name === "crypto") {
+              return pass === undefined ? undefined : pass.derive(request);
+            }
+            if (name === "pass-actions") {
+              if (pass === undefined || request.length > 8500) {
+                return undefined;
+              }
+              const parsed = parseJson(request);
+              if (!parsed.ok || !isObject(parsed.value)) {
+                return undefined;
+              }
+              const action = parsed.value.command;
+              return action === "copy" || action === "copy-status"
+                ? clipboard.call(parsed.value)
+                : passDevice(parsed.value);
+            }
+            return tool.broker === undefined ? undefined : tool.broker(name, request);
+          };
           const instance = openEmbedded(
             tool.image,
-            toolBroker(data.tool(tool.id), tool.broker)
+            toolBroker(data.tool(tool.id), broker)
           );
           if (instance === undefined) {
+            if (pass !== undefined) {
+              pass.close();
+              cancelPassDevice();
+            }
+            if (gallery !== undefined) {
+              gallery.close();
+            }
             problem.value = "Unable to open " + tool.name + ".";
           } else {
             child = instance;
+            if (pass !== undefined) {
+              closeToolServices = () => {
+                pass.close();
+                cancelPassDevice();
+              };
+            } else if (gallery !== undefined) {
+              closeToolServices = gallery.close;
+            } else if (authImport !== undefined) {
+              closeToolServices = authImport.close;
+            }
             active.value = tool;
             screen.value = "tool";
           }
@@ -113,6 +194,7 @@ export function createWorkspace(options: WorkspaceOptions) {
   }
 
   function frame(time: number): boolean {
+    clipboard.frame();
     const storageChanged = data.frame();
     const accountChanged = pollAccounts();
     const themeChanged = appearance.frame(time);
@@ -120,7 +202,8 @@ export function createWorkspace(options: WorkspaceOptions) {
       requested = "";
       return true;
     }
-    return storageChanged || accountChanged || themeChanged;
+    const previewChanged = screen.value === "home" && previews.frame();
+    return storageChanged || accountChanged || themeChanged || previewChanged;
   }
 
   const Home = createHome({
@@ -132,20 +215,23 @@ export function createWorkspace(options: WorkspaceOptions) {
     },
     profile: () => {
       requested = "";
+      previews.close();
       screen.value = "profile";
     },
-    previews: options.previews,
+    previews: previews.images,
     mini: options.mini
   });
 
   function ToolView() {
     const area = bounds("werk-tool-content");
-    return child !== undefined && area !== undefined ? child.view(area) : undefined;
+    return child !== undefined && area !== undefined
+      ? (child.view(area) ?? null)
+      : null;
   }
 
   function ToolTitle() {
     const tool = active.value;
-    return tool === undefined ? undefined : <h1>{tool.name}</h1>;
+    return tool === undefined ? null : <h1>{tool.name}</h1>;
   }
 
   function Workspace() {
@@ -177,6 +263,7 @@ export function createWorkspace(options: WorkspaceOptions) {
                 <ProfileScreen
                   active={() => screen.value === "profile"}
                   locale={locale}
+                  pictureApp="werk"
                   unlocked={options.unlocked}
                 />
               </div>

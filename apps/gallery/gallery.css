@@ -1,0 +1,76 @@
+.gallery-root {
+  height: 100%;
+  padding: 9px 12px;
+}
+
+.gallery-toolbar,
+.gallery-row,
+.gallery-cover-row {
+  display: flex;
+  gap: 8px;
+}
+
+.gallery-toolbar {
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.gallery-toolbar button {
+  background: var(--mui-secondary-container);
+  color: var(--mui-secondary-on-container);
+  border-radius: 8px;
+  min-height: 28px;
+  padding: 5px 10px;
+}
+
+.gallery-root h2 {
+  font-size: 16px;
+  margin: 4px 0;
+}
+
+.gallery-root p {
+  margin: 4px 0 9px;
+}
+
+.gallery-grid,
+.gallery-canvas {
+  overflow: clip;
+}
+
+.gallery-canvas {
+  background: var(--mui-surface-container);
+  margin-bottom: 6px;
+}
+
+.gallery-row {
+  margin-bottom: 8px;
+}
+
+.gallery-card {
+  display: flex;
+  appearance: none;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 4px;
+  gap: 7px;
+  border-radius: 10px;
+  color: var(--mui-text);
+  background: var(--mui-surface-container);
+  overflow: clip;
+}
+
+.gallery-cover {
+  border-radius: 6px;
+  background: var(--mui-surface-raised);
+  overflow: clip;
+}
+
+.gallery-cover-row {
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.gallery-card span {
+  display: block;
+  overflow: clip;
+}

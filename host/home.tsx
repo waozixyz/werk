@@ -1,8 +1,8 @@
-import { bounds, viewport } from "ziran/ui";
+import { bounds, viewport } from "ziran";
 import type { ImageHandle } from "ziran";
-import { dragGesture } from "../../../../modules/ui/drag";
-import type { DragPoint } from "../../../../modules/ui/drag";
-import { now } from "../../../../modules/time/time";
+import { dragGesture } from "ziran/ui/drag";
+import type { DragPoint } from "ziran/ui/drag";
+import { now } from "ziran/time/time";
 import type { HomeTool } from "./catalog";
 import { hidden, pinned, widget } from "./dashboard";
 import type { DashboardEntry, DashboardState } from "./dashboard";
@@ -216,7 +216,7 @@ export function createHome(options: HomeOptions) {
         onClick={() => options.open(props.tool.id)}
       >
         <img src={props.tool.artwork} alt="" width={edge} height={edge} />
-        <span>{props.tool.name}</span>
+        <span className="werk-slot-title">{props.tool.name}</span>
       </button>
     );
   }

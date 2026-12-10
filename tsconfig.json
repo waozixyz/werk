@@ -1,13 +1,11 @@
 {
+  "extends": "../../../tsconfig.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "jsx": "preserve",
-    "strict": true,
-    "noEmit": true,
-    "lib": ["ES2022"],
-    "types": []
+    "paths": {
+      "ziran/*": ["./modules/*.zx.d.ts", "./modules/*"],
+      "waozi-apps/*": ["./modules/*.zx.d.ts", "./modules/*"]
+    }
   },
-  "include": ["**/*.ts", "**/*.tsx", "../../../types/ziran-core.d.ts"]
+  "include": ["app.tsx", "apps/**/*.ts", "apps/**/*.tsx", "host/**/*.ts", "host/**/*.tsx", "../../../types/**/*.d.ts"],
+  "exclude": ["modules"]
 }

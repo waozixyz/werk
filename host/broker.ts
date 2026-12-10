@@ -1,11 +1,11 @@
 import { parseJson } from "ziran";
-import type { EmbeddedBroker } from "../../../../modules/embedded-app/embedded";
-import { isObject } from "../../../../modules/json/json";
+import type { EmbeddedBroker } from "ziran/embedded-app/embedded";
+import { isObject } from "ziran/json/json";
 import type {
   DocumentStorage,
   DocumentVersion,
   DocumentWrite
-} from "../../../../modules/storage/client";
+} from "ziran/storage/client";
 
 const failed = JSON.stringify({ ok: false });
 

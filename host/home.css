@@ -58,6 +58,7 @@
 }
 .werk-home .werk-card {
   display: flex;
+  appearance: none;
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
@@ -88,6 +89,7 @@
   text-align: start;
 }
 .werk-widget-title {
+  display: block;
   font-size: 18px;
   font-weight: 500;
 }
@@ -102,6 +104,7 @@
 }
 .werk-clock-time,
 .werk-clock-small {
+  display: block;
   padding-top: 9px;
   font-size: 48px;
   font-weight: 500;
@@ -110,6 +113,7 @@
   font-size: 38px;
 }
 .werk-widget-date {
+  display: block;
   font-size: 13px;
 }
 .werk-clock-arc {
@@ -139,6 +143,7 @@
   padding-top: 6px;
 }
 .werk-calendar-date {
+  display: block;
   margin-top: 10px;
   font-size: 16px;
 }
@@ -153,6 +158,12 @@
   gap: 5px;
   font-size: 11px;
   text-align: center;
+}
+.werk-week-day span,
+.werk-edit-name span,
+.werk-slot-title,
+.werk-widget-detail {
+  display: block;
 }
 .werk-day-current,
 .werk-day-number {

@@ -1,12 +1,8 @@
 import { parseJson } from "ziran";
-import { isObject } from "../../../../../modules/json/json";
-import {
-  calendarDate,
-  dayOrdinal,
-  lastDayOfMonth
-} from "../../../../../modules/time/calendar";
-import { clockMinute, clockText } from "../../../../../modules/time/time";
-import { byteLength } from "../../../../../modules/text/utf8";
+import { isObject } from "ziran/json/json";
+import { calendarDate, dayOrdinal, lastDayOfMonth } from "ziran/time/calendar";
+import { clockMinute, clockText } from "ziran/time/time";
+import { byteLength } from "ziran/text/utf8";
 
 export interface Event {
   id: number;

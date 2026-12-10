@@ -1,7 +1,4 @@
-import {
-  privateDocuments,
-  predecessorDocuments
-} from "../../../../modules/private-storage/scope";
+import { privateDocuments, predecessorDocuments } from "ziran/private-storage/scope";
 import { dashboard } from "./dashboard";
 import { passMigration } from "./migrate";
 
@@ -42,6 +39,16 @@ export function hostData(installed: string[]) {
   }
 
   const records = privateDocuments(dataTree, ["records"]);
+  const gallery = privateDocuments(dataTree, ["gallery"]);
 
-  return { layout, profile, pass, tool, records, frame, migration: () => migration };
+  return {
+    layout,
+    profile,
+    pass,
+    tool,
+    records,
+    gallery,
+    frame,
+    migration: () => migration
+  };
 }

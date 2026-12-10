@@ -34,7 +34,7 @@
   bottom: 0;
   margin: 16px;
   padding: 10px 16px;
-  color: var(--mui-error);
+  color: var(--mui-error-main);
   background: var(--mui-surface);
   border-radius: 12px;
 }

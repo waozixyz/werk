@@ -1,6 +1,6 @@
-import { decodeHex, encodeHex } from "../../../../modules/bytes/hex";
-import { open, seal } from "../../../../modules/crypto/xchacha20-poly1305";
-import { decodeUtf8, encodeUtf8 } from "../../../../modules/text/utf8";
+import { decodeHex, encodeHex } from "ziran/bytes/hex";
+import { open, seal } from "ziran/crypto-module/xchacha20-poly1305";
+import { decodeUtf8, encodeUtf8 } from "ziran/text/utf8";
 
 const marker = "werkzeug-sealed-v1\n";
 const context = "werkzeug-local-v1\n";

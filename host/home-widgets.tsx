@@ -1,7 +1,7 @@
 import { localTime } from "ziran";
 import type { ImageHandle } from "ziran";
-import { dayOrdinal, lastDayOfMonth, weekday } from "../../../../modules/time/calendar";
-import { clockText } from "../../../../modules/time/time";
+import { dayOrdinal, lastDayOfMonth, weekday } from "ziran/time/calendar";
+import { clockText } from "ziran/time/time";
 import type { HomeTool } from "./catalog";
 
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];

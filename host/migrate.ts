@@ -1,7 +1,4 @@
-import type {
-  DocumentStorage,
-  DocumentWrite
-} from "../../../../modules/storage/documents";
+import type { DocumentStorage, DocumentWrite } from "ziran/storage/documents";
 
 const settingPrefix = ".kryon_pass_";
 const settings = [

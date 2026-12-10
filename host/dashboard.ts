@@ -1,10 +1,10 @@
 import { parseJson } from "ziran";
-import { isObject } from "../../../../modules/json/json";
+import { isObject } from "ziran/json/json";
 import type {
   DocumentStorage,
   DocumentVersion,
   DocumentWrite
-} from "../../../../modules/storage/documents";
+} from "ziran/storage/documents";
 
 export const dashboardFile = "home.json";
 export const hidden = 0;

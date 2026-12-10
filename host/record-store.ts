@@ -1,10 +1,10 @@
 import { randomId } from "ziran";
-import { decodeHex } from "../../../../modules/bytes/hex";
+import { decodeHex } from "ziran/bytes/hex";
 import type {
   DocumentStorage,
   DocumentVersion,
   DocumentWrite
-} from "../../../../modules/storage/client";
+} from "ziran/storage/client";
 import { isLocalSeal, openLocalText, sealLocalText } from "./local-seal";
 import { readRecordTable, writeRecordTable } from "./record-table";
 import type { RecordRow } from "./record-table";
@@ -34,18 +34,18 @@ function copy(row: RecordRow): RecordRow {
 // device key and bind the ciphertext to the same purpose as legacy Werkzeug.
 export function protectedRecords(
   purpose: string,
-  getKey: () => number[] | undefined
+  getKey: (create: boolean) => number[] | undefined
 ): RecordCodec {
   return {
     open: (wire) => {
       if (!isLocalSeal(wire)) {
         return wire;
       }
-      const key = getKey();
+      const key = getKey(false);
       return key === undefined ? undefined : openLocalText(key, purpose, wire);
     },
     seal: (plain) => {
-      const key = getKey();
+      const key = getKey(true);
       if (key === undefined) {
         return undefined;
       }

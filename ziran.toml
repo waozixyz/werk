@@ -1,0 +1,25 @@
+[app]
+id = "werk"
+source = "app.tsx"
+api = 1
+sequence = 1
+ui = true
+
+[dependencies]
+"waozi-apps/entity" = "latest"
+"ziran/app" = "latest"
+"ziran/bytes" = "latest"
+"ziran/clipboard" = "latest"
+"ziran/crypto-module" = "latest"
+"ziran/device-secret" = "latest"
+"ziran/embedded-app" = "latest"
+"ziran/image-folders" = "latest"
+"ziran/json" = "latest"
+"ziran/mui" = "latest"
+"ziran/private-storage" = "latest"
+"ziran/process" = "latest"
+"ziran/qr" = "latest"
+"ziran/storage" = "latest"
+"ziran/text" = "latest"
+"ziran/time" = "latest"
+"ziran/ui" = "latest"

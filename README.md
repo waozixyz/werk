@@ -1,5 +1,13 @@
 # Werkzeug on Tao
 
+Run `../../../ziran install` in both `apps/waozi/werkzeug` and
+`apps/waozi/auth`. From the Werkzeug directory, `make check` checks the host
+and guest code and `make` builds `build/werkzeug.zx`. The host embeds Pass,
+Auth, Calculator, Clock, Calendar and Gallery as separate ZX images.
+Set `BUILD_DIR` to select the host image output directory.
+
+Pass `--app auth` to open a tool directly or `--mini` to open Mini Home.
+
 The host preserves the version-1 Home layout (`profile/home.json`) and the
 original Pass files (`profiles.tsv`, `settings.cfg`, and `.kryon_pass_*.txt`).
 The dashboard and migration modules accept host-scoped document storage so

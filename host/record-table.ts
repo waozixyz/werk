@@ -1,5 +1,5 @@
-import { concat } from "../../../../modules/text/concat";
-import { byteLength } from "../../../../modules/text/utf8";
+import { concat } from "ziran/text/concat";
+import { byteLength } from "ziran/text/utf8";
 
 const maxRecords = 256;
 const maxFileBytes = 360448;
