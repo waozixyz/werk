@@ -112,10 +112,11 @@ export function galleryService(
       return response("error", "save");
     }
     candidate = location;
-    pending = data.writeIf(locationFile, location, {
-      missing: before.missing,
-      text: before.text
-    });
+    pending = data.writeIf(
+      locationFile,
+      location,
+      before.missing ? { missing: true } : { text: before.text }
+    );
     if (pending === undefined) {
       candidate = "";
       return response("error", "save");
