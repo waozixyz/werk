@@ -5,11 +5,7 @@ import type { EmbeddedApp, EmbeddedBroker } from "ziran/embedded-app/embedded";
 import { modes } from "ziran/app/protocol";
 import { isObject } from "ziran/json/json";
 import { systemTheme } from "ziran/mui/system";
-import {
-  cancelAccount,
-  ProfileScreen,
-  startStandaloneAccounts
-} from "waozi-apps/entity/profile";
+import { cancelAccount, ProfileScreen } from "waozi-apps/entity/profile";
 import type { HomeTool } from "./catalog";
 import { toolBroker } from "./broker";
 import { hostData } from "./data";
@@ -17,6 +13,7 @@ import { createHome } from "./home";
 import { galleryPreview, galleryService } from "./gallery";
 import { authCrypto } from "./auth-crypto";
 import { authFiles } from "./auth-files";
+import { identity } from "./identity";
 import { localKey } from "./local-key";
 import { recordsService } from "./record-service";
 import { passClipboard } from "./pass-clipboard";
@@ -52,7 +49,7 @@ export function createWorkspace(options: WorkspaceOptions) {
   const clipboard = passClipboard();
   const key = localKey();
   const data = hostData(options.tools.map((tool) => tool.id));
-  const pollAccounts = startStandaloneAccounts();
+  const account = identity(key);
   const locale = () => readData("entity", "language", 0);
   const active = signal<WorkspaceTool | undefined>(undefined);
   const screen = signal("home");
@@ -102,6 +99,14 @@ export function createWorkspace(options: WorkspaceOptions) {
   }
 
   function open(id: string): boolean {
+    if (id === "auth" && account.status() !== "done") {
+      if (account.status() === "pending") {
+        requested = id;
+        return false;
+      }
+      problem.value = "Unable to migrate existing Auth data.";
+      return true;
+    }
     if (id === "pass" && data.migration() !== "done") {
       if (data.migration() === "pending") {
         requested = id;
@@ -118,7 +123,9 @@ export function createWorkspace(options: WorkspaceOptions) {
           previews.close();
           const pass = tool.id === "pass" ? passServices() : undefined;
           const records =
-            tool.id === "auth" ? recordsService(data.records, tool.id, key) : undefined;
+            tool.id === "auth"
+              ? recordsService(account.records, tool.id, key)
+              : undefined;
           const authImport = tool.id === "auth" ? authFiles() : undefined;
           const gallery =
             tool.id === "gallery"
@@ -231,7 +238,7 @@ export function createWorkspace(options: WorkspaceOptions) {
   function frame(time: number): boolean {
     clipboard.frame();
     const storageChanged = data.frame();
-    const accountChanged = pollAccounts();
+    const accountChanged = account.poll();
     const themeChanged = appearance.frame(time);
     if (requested !== "" && open(requested)) {
       requested = "";
@@ -263,6 +270,10 @@ export function createWorkspace(options: WorkspaceOptions) {
     },
     profile: () => {
       requested = "";
+      if (account.status() === "failed") {
+        problem.value = "Unable to migrate existing Werkzeug accounts.";
+        return;
+      }
       previews.close();
       screen.value = "profile";
     },

@@ -38,7 +38,6 @@ export function hostData(installed: string[]) {
     return privateDocuments(dataTree, ["apps", id]);
   }
 
-  const records = privateDocuments(dataTree, ["records"]);
   const gallery = privateDocuments(dataTree, ["gallery"]);
 
   return {
@@ -46,7 +45,6 @@ export function hostData(installed: string[]) {
     profile,
     pass,
     tool,
-    records,
     gallery,
     frame,
     migration: () => migration

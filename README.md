@@ -34,6 +34,10 @@ its own module.
 its own private directory through the host's document broker. Commit and
 compare-and-write IDs belong to that tool instance. Pass opens after migration
 has settled. Entity supplies the Profile screen and its local account state.
+On first native launch, Werkzeug imports the legacy account, profile and Auth
+records. The account recovery, device settings and Auth records are sealed with
+the device key before Werkzeug marks the migration complete. Legacy files stay
+available for the original app.
 
 ## Android packaging
 
