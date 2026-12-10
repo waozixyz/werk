@@ -4,7 +4,7 @@ const { Workspace, close, mini, title } = launchWerkzeug();
 
 export default (
   <window
-    title={title}
+    title={title()}
     w={mini ? 460 : 860}
     h={mini ? 420 : 720}
     onCloseRequest={close}

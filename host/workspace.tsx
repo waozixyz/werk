@@ -281,6 +281,19 @@ export function createWorkspace(options: WorkspaceOptions) {
     }
   }
 
+  function title(): string {
+    const tool = active.value;
+    if (tool !== undefined) {
+      return tool.name;
+    }
+    for (let index = 0; index < options.tools.length; index++) {
+      if (options.tools[index].id === requested) {
+        return options.tools[index].name;
+      }
+    }
+    return "Werkzeug";
+  }
+
   function back() {
     requested = "";
     problem.value = "";
@@ -401,5 +414,5 @@ export function createWorkspace(options: WorkspaceOptions) {
       </main>
     );
   }
-  return { Workspace, close: closeWindow };
+  return { Workspace, close: closeWindow, title };
 }

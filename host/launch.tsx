@@ -96,6 +96,6 @@ export function launchWerkzeug(
     Workspace: workspace.Workspace,
     close: workspace.close,
     mini,
-    title: selected === undefined ? "Werkzeug" : selected.name
+    title: workspace.title
   };
 }
