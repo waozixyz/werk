@@ -1,8 +1,7 @@
 import { parseJson } from "ziran";
-import { service } from "ziran";
 import { isObject } from "ziran/json/json";
+import { request as picker } from "ziran/qr/qr";
 
-const picker = service("qr");
 const error = '{"state":"error"}';
 
 export function authFiles() {
