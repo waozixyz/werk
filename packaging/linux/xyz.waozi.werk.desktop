@@ -2,7 +2,7 @@
 Type=Application
 Name=Werkzeug
 Comment=Private everyday tools
-Exec=werk --bundle %f
+Exec=sh -c "if [ \\$# -eq 0 ]; then exec werk; fi; exec werk --bundle \\"\\$1\\"" werk %f
 TryExec=werk
 Icon=werk
 Terminal=false
