@@ -1,3 +1,5 @@
+import { appRows } from "../../apps/catalog";
+import { appTiles } from "../../apps/tiles";
 import { bounds, viewport } from "ziran";
 import type { ImageHandle } from "ziran";
 import { dragGesture } from "ziran/ui/drag";
@@ -47,18 +49,6 @@ function tileGrid(width: number, height: number, count: number): TileGrid {
     ),
     height: Math.max(1, Math.min(240, Math.floor((height - 12 * (rows - 1)) / rows)))
   };
-}
-
-function rows(tools: HomeTool[], columns: number): HomeTool[][] {
-  const result: HomeTool[][] = [];
-  for (let index = 0; index < tools.length; index += columns) {
-    const row: HomeTool[] = [];
-    for (let at = index; at < Math.min(index + columns, tools.length); at++) {
-      row.push(tools[at]);
-    }
-    result.push(row);
-  }
-  return result;
 }
 
 export function createHome(options: HomeOptions) {
@@ -198,28 +188,27 @@ export function createHome(options: HomeOptions) {
     );
   }
 
-  function Tile(props: {
-    tool: HomeTool;
-    width: number;
-    height: number;
-    mini: boolean;
-    key: string;
-  }) {
-    const edge = props.mini
-      ? Math.max(1, Math.min(84, props.width - 12, props.height - 32))
-      : 32;
-    return (
-      <button
-        className="werk-card werk-tile"
-        key={props.key}
-        id={(props.mini ? "werk-mini-" : "werk-pin-") + props.tool.id}
-        style={"width:" + props.width + "px;height:" + props.height + "px"}
-        onClick={() => options.open(props.tool.id)}
-      >
-        <img src={props.tool.artwork} alt="" width={edge} height={edge} />
-        <span className="werk-slot-title">{props.tool.name}</span>
-      </button>
-    );
+  function tools(
+    items: HomeTool[],
+    columns: number,
+    width: number,
+    height: number,
+    mini: boolean
+  ) {
+    const edge = mini ? Math.max(1, Math.min(84, width - 12, height - 32)) : 32;
+    return appTiles({
+      items,
+      columns,
+      prefix: mini ? "werk-mini-" : "werk-pin-",
+      rowClass: "werk-row",
+      buttonClass: "werk-card werk-tile",
+      style: "width:" + width + "px;height:" + height + "px",
+      open: options.open,
+      content: (item) => [
+        <img src={catalog[item.id].artwork} alt="" width={edge} height={edge} />,
+        <span className="werk-slot-title">{item.name}</span>
+      ]
+    });
   }
 
   function Mini(props: { width: number; height: number }) {
@@ -229,19 +218,7 @@ export function createHome(options: HomeOptions) {
         className="werk-home werk-mini"
         style={"height:" + (props.height + 32) + "px"}
       >
-        {rows(options.tools, grid.columns).map((row, at) => (
-          <div className="werk-row" key={at}>
-            {row.map((tool) => (
-              <Tile
-                tool={tool}
-                width={grid.width}
-                height={grid.height}
-                mini={true}
-                key={tool.id}
-              />
-            ))}
-          </div>
-        ))}
+        {tools(options.tools, grid.columns, grid.width, grid.height, true)}
       </div>
     );
   }
@@ -340,11 +317,11 @@ export function createHome(options: HomeOptions) {
             </div>
           ) : (
             <div id="werk-dashboard" className="werk-dashboard">
-              {rows(widgets, columns).map((row, at) => (
-                <div className="werk-row" key={at}>
+              {appRows(widgets, columns).map((row) => (
+                <div className="werk-row" key={row[0].id}>
                   {row.map((tool) => (
                     <HomeWidget
-                      tool={tool}
+                      tool={catalog[tool.id]}
                       seconds={seconds}
                       open={options.open}
                       width={cardWidth}
@@ -369,19 +346,7 @@ export function createHome(options: HomeOptions) {
           aria-label="Pinned tools"
           when={!editing && pins.length > 0}
         >
-          {rows(pins, pinColumns).map((row, at) => (
-            <div className="werk-row" key={at}>
-              {row.map((tool) => (
-                <Tile
-                  tool={tool}
-                  width={pinWidth}
-                  height={80}
-                  mini={false}
-                  key={tool.id}
-                />
-              ))}
-            </div>
-          ))}
+          {tools(pins, pinColumns, pinWidth, 80, false)}
         </nav>
       </section>
     );
