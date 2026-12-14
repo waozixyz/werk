@@ -41,6 +41,9 @@ ui = true
 "ziran/ui" = "4d5b3cd11971b0e00d1c96f2c6bdc9bddc7bcdad"
 "ziran/zip" = "b8220c639266f6d0df485aa1b5f9f14aeb06c5b3"
 
+[services]
+clock = "build/clock-provider"
+
 [sources]
 "ziran/embedded-app" = "../../../modules/embedded-app"
 "ziran/mui" = "../../../modules/mui"

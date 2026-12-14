@@ -86,6 +86,37 @@ export function createWorkspace(options: WorkspaceOptions) {
   const screen = signal("home");
   const problem = signal("");
   const previews = galleryPreview(data.gallery);
+  const clockData = data.tool("clock");
+  let color = "";
+  let clockRead = false;
+  function clockColor() {
+    if (!clockRead && clockData.ready()) {
+      const stored = clockData.read("clock.json");
+      if (stored.ok) {
+        clockRead = true;
+        const value = stored.missing ? undefined : parseJson(stored.text).value;
+        const index = isObject(value) ? value.widget : undefined;
+        color =
+          index === 1
+            ? "#cf854d"
+            : index === 2
+              ? "#61a6eb"
+              : index === 3
+                ? "#4eb797"
+                : "";
+      }
+    }
+    return color;
+  }
+  function leaveClock() {
+    const tool = active.value;
+    if (tool?.id === "clock") {
+      clockRead = false;
+      if (tool.broker) {
+        tool.broker("clock-schedule", "leave");
+      }
+    }
+  }
   let child: EmbeddedApp | undefined;
   let waitingForLayout = false;
   let document: DocumentSession | undefined;
@@ -117,6 +148,7 @@ export function createWorkspace(options: WorkspaceOptions) {
       return false;
     }
     if (child !== undefined) {
+      leaveClock();
       child.close();
       child = undefined;
     }
@@ -276,6 +308,7 @@ export function createWorkspace(options: WorkspaceOptions) {
 
   function release(): void {
     if (child !== undefined) {
+      leaveClock();
       child.close();
       child = undefined;
     }
@@ -396,6 +429,7 @@ export function createWorkspace(options: WorkspaceOptions) {
       screen.value = "profile";
     },
     previews: previews.images,
+    clockColor,
     mini: options.mini
   });
 

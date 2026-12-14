@@ -2,12 +2,22 @@ import { service } from "ziran";
 import type { Resource } from "ziran";
 import { launchWerkzeug } from "./launch";
 import type { StartDocumentSession } from "./workspace";
+import clock from "../build/clock.zx.bin";
 import workbook from "../build/workbook.zx.bin";
 
-export function launchDevice(taskmgr: Resource, workbookSession: StartDocumentSession) {
+export function launchDevice(
+  taskmgr: Resource,
+  workbookSession: StartDocumentSession,
+  schedule?: (request: string) => string | undefined
+) {
   const monitor = service("taskmgr");
   const display = service("react");
   return launchWerkzeug({
+    clock: {
+      image: clock,
+      broker: (name, request) =>
+        name === "clock-schedule" && schedule ? schedule(request) : undefined
+    },
     taskmgr: {
       image: taskmgr,
       broker: (name, request) => {

@@ -19,6 +19,7 @@ interface HomeOptions {
   open: (id: string) => void;
   profile: () => void;
   previews: () => ImageHandle[];
+  clockColor: () => string;
   mini: boolean;
 }
 
@@ -328,6 +329,7 @@ export function createHome(options: HomeOptions) {
                       seconds={seconds}
                       open={options.open}
                       width={cardWidth}
+                      clockColor={tool.id === "clock" ? options.clockColor() : ""}
                       previews={previews}
                       key={tool.id}
                     />

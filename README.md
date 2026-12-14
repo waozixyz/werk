@@ -1,5 +1,9 @@
 # Werkzeug on Ziran
 
+Clock comes from the separate `../../kryon/clock` checkout. Its guest and
+Android scheduler share source with the standalone Clock app. Werkzeug keeps
+Clock data in its own private storage.
+
 Run `make setup` in this SDK checkout to install the application locks and
 link the host and guests against the same SDK. Run `make check` to check the
 entry points and build the embedded tools. `make` builds `build/werkzeug.zx`.

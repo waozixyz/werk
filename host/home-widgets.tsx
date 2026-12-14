@@ -60,10 +60,13 @@ function snapshot(seconds: number): Snapshot {
   };
 }
 
-function Clock(props: { seconds: number; narrow: boolean }) {
+function Clock(props: { seconds: number; narrow: boolean; color: string }) {
   const current = snapshot(props.seconds);
   return (
-    <div className="werk-widget-clock">
+    <div
+      className="werk-widget-clock"
+      style={props.color ? "color:" + props.color : ""}
+    >
       <span className={props.narrow ? "werk-clock-small" : "werk-clock-time"}>
         {current.time}
       </span>
@@ -115,6 +118,7 @@ export function HomeWidget(props: {
   width: number;
   key: string;
   previews: ImageHandle[];
+  clockColor: string;
 }) {
   const id = props.tool.id;
   const photos = id === "gallery" && props.previews.length > 0;
@@ -140,7 +144,11 @@ export function HomeWidget(props: {
         </Typography>
       </Box>
       {id === "clock" ? (
-        <Clock seconds={props.seconds} narrow={props.width < 180} />
+        <Clock
+          color={props.clockColor}
+          seconds={props.seconds}
+          narrow={props.width < 180}
+        />
       ) : id === "calendar" ? (
         <Calendar seconds={props.seconds} />
       ) : photos ? (

@@ -1,15 +1,15 @@
 ZIRAN ?= $(abspath ../../../ziran)
 BUILD_DIR ?= $(CURDIR)/build
-TOOLS := pass calculator clock calendar gallery
+TOOLS := pass calculator calendar gallery
 VERSION_CODE ?= 23
 
-.PHONY: all check guests linux android web taskmgr taskmgr-android workbook auth setup
+.PHONY: all check guests linux android web taskmgr taskmgr-android workbook auth setup clock clock-provider
 all: guests workbook
 	mkdir -p $(BUILD_DIR)
 	$(ZIRAN) build app.tsx --target zx -o $(BUILD_DIR)/werkzeug.zx
 
-setup:
-	for app in . ../auth ../taskmgr ../../kryon/workbook; do (cd $$app && $(ZIRAN) install) || exit 1; done
+setup: clock-provider
+	for app in . ../auth ../taskmgr ../../kryon/clock ../../kryon/workbook; do (cd $$app && $(ZIRAN) install) || exit 1; done
 	sh packaging/link-sdk.sh
 
 check: guests taskmgr taskmgr-android workbook
@@ -33,20 +33,32 @@ web: guests
 taskmgr:
 	mkdir -p build
 	$(ZIRAN) build ../taskmgr/src/app.tsx --target zx -o $(CURDIR)/build/taskmgr.zx.bin
+	$(RM) $(CURDIR)/build/taskmgr.zx.bin.d.ts
 
 taskmgr-android:
 	mkdir -p build
 	$(ZIRAN) build ../taskmgr/src/android.tsx --target zx -o $(CURDIR)/build/taskmgr-android.zx.bin
+	$(RM) $(CURDIR)/build/taskmgr-android.zx.bin.d.ts
 
 workbook:
 	mkdir -p build
 	$(ZIRAN) build ../../kryon/workbook/src/guest.tsx --target zx -o $(CURDIR)/build/workbook.zx.bin
+	$(RM) $(CURDIR)/build/workbook.zx.bin.d.ts
 
 auth:
 	mkdir -p build
 	$(ZIRAN) build ../auth/src/app.tsx --target zx -o $(CURDIR)/build/auth.zx.bin
+	$(RM) $(CURDIR)/build/auth.zx.bin.d.ts
 
-guests: auth
+clock-provider:
+	mkdir -p build/clock-provider
+	cp ../../kryon/clock/provider/clock/* build/clock-provider/
+
+clock: clock-provider
+	$(ZIRAN) build ../../kryon/clock/src/guest.tsx --target zx -o $(CURDIR)/build/clock.zx.bin
+	$(RM) $(CURDIR)/build/clock.zx.bin.d.ts
+
+guests: auth clock
 	set -e; for tool in $(TOOLS); do \
 	  $(ZIRAN) build apps/$$tool/app.tsx --target zx -o build/$$tool.zx.bin; \
 	  rm -f build/$$tool.zx.bin.d.ts; \
