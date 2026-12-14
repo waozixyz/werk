@@ -49,7 +49,6 @@ function bundleTool(path: string, taken: string[]): WorkspaceTool | undefined {
   return {
     id,
     name: first.identity.name,
-    detail: "",
     open: (broker) => {
       if (waiting !== undefined) {
         const app = waiting;
@@ -79,7 +78,6 @@ export function launchWerkzeug(
       tools.push({
         id: tool.id,
         name: tool.name,
-        detail: tool.detail,
         artwork: tool.artwork,
         image,
         view: nativeTool?.view,

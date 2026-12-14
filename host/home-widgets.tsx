@@ -1,3 +1,4 @@
+import { Box, ButtonBase, Typography } from "@mui/material";
 import { localTime } from "ziran";
 import type { ImageHandle } from "ziran";
 import { dayOrdinal, lastDayOfMonth, weekday } from "ziran/time/calendar";
@@ -116,35 +117,35 @@ export function HomeWidget(props: {
   previews: ImageHandle[];
 }) {
   const id = props.tool.id;
-  const gallery = id === "gallery";
-  const photos = gallery && props.previews.length > 0;
+  const photos = id === "gallery" && props.previews.length > 0;
+  const preview = id === "clock" || id === "calendar" || photos;
   return (
-    <button
+    <ButtonBase
       id={"werk-widget-" + id}
       key={props.key}
-      className="werk-card werk-widget mui-card"
+      className={
+        preview
+          ? "werk-card werk-widget mui-card"
+          : "werk-card werk-widget werk-shortcut mui-card"
+      }
       style={"width:" + props.width + "px"}
       aria-label={props.tool.name}
       name={props.tool.name}
       onClick={() => props.open(id)}
     >
-      <div className="werk-widget-header">
+      <Box className="werk-widget-header">
         <img src={props.tool.artwork} alt="" className="werk-widget-image" />
-        <span className="werk-widget-title">{props.tool.name}</span>
-      </div>
+        <Typography component="span" className="werk-widget-title">
+          {props.tool.name}
+        </Typography>
+      </Box>
       {id === "clock" ? (
         <Clock seconds={props.seconds} narrow={props.width < 180} />
       ) : id === "calendar" ? (
         <Calendar seconds={props.seconds} />
       ) : photos ? (
         <Photos images={props.previews} />
-      ) : (
-        <div className="werk-widget-art">
-          <span className="werk-widget-detail">
-            {gallery ? "Choose a folder" : props.tool.detail}
-          </span>
-        </div>
-      )}
-    </button>
+      ) : null}
+    </ButtonBase>
   );
 }

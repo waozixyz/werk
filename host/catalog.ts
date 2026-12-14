@@ -11,32 +11,28 @@ import taskmgr from "../assets/tools/taskmgr.png";
 export interface HomeTool {
   id: string;
   name: string;
-  detail: string;
   artwork: Resource;
 }
 
 export const homeTools: HomeTool[] = [
-  { id: "pass", name: "Pass", detail: "Generate a password", artwork: pass },
-  { id: "auth", name: "Auth", detail: "Open one-time codes", artwork: auth },
+  { id: "pass", name: "Pass", artwork: pass },
+  { id: "auth", name: "Auth", artwork: auth },
   {
     id: "calculator",
     name: "Calculator",
-    detail: "Start a calculation",
     artwork: calculator
   },
-  { id: "clock", name: "Clock", detail: "Time and timers", artwork: clock },
-  { id: "calendar", name: "Calendar", detail: "Open your calendar", artwork: calendar },
-  { id: "gallery", name: "Gallery", detail: "Choose a photo folder", artwork: gallery },
+  { id: "clock", name: "Clock", artwork: clock },
+  { id: "calendar", name: "Calendar", artwork: calendar },
+  { id: "gallery", name: "Gallery", artwork: gallery },
   {
     id: "workbook",
     name: "Workbook",
-    detail: "Open your workbooks",
     artwork: workbook
   },
   {
     id: "taskmgr",
     name: "Task Manager",
-    detail: "Manage running apps",
     artwork: taskmgr
   }
 ];

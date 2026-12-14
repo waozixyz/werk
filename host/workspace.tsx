@@ -35,7 +35,6 @@ import "./workspace.css";
 export interface WorkspaceTool {
   id: string;
   name: string;
-  detail: string;
   artwork?: Resource;
   image?: Resource;
   view?: () => Element;
@@ -76,7 +75,6 @@ export function createWorkspace(options: WorkspaceOptions) {
       listed.push({
         id: tool.id,
         name: tool.name,
-        detail: tool.detail,
         artwork: tool.artwork
       });
     }
