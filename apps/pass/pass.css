@@ -4,132 +4,220 @@
   width: 100%;
   height: 100%;
   min-height: 0;
-  color: var(--mui-text, #17212e);
+  background: var(--mui-background);
+  color: var(--mui-text);
 }
-
 .pass-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 14px 18px 22px;
+  padding: 20px 16px;
 }
-
 .pass-stack,
-.pass-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 100%;
-  max-width: 480px;
-  margin: 0 auto;
-}
-
-.pass-footer {
-  padding: 8px 18px 12px;
-}
-.pass-footer p,
-.pass-stack p {
-  margin: 0;
-}
-.pass-stack h2 {
-  margin: 10px 0 0;
-  font-size: 18px;
-}
-
+.pass-footer,
+.pass-card,
 .pass-field {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  gap: 14px;
   min-width: 0;
-  gap: 5px;
 }
-
+.pass-stack,
+.pass-footer {
+  width: 100%;
+  max-width: 510px;
+  margin: 0 auto;
+}
+.pass-stack p,
+.pass-footer p {
+  margin: 0;
+  color: var(--mui-text-secondary);
+  font-size: var(--mui-font-14);
+  line-height: 20px;
+}
+.pass-stack h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--mui-text);
+}
+.pass-heading,
 .pass-row,
-.pass-checks {
+.pass-checks,
+.pass-check {
   display: flex;
   flex-direction: row;
-  align-items: flex-end;
+  align-items: center;
   gap: 8px;
 }
-
-.pass-row .mui-input-root {
+.pass-heading {
+  gap: 12px;
+  margin: 0 2px 4px;
+}
+.pass-heading img {
+  flex-shrink: 0;
+  border-radius: 13px;
+}
+.pass-heading h2 {
+  font-size: var(--mui-font-22);
+  line-height: 29px;
+}
+.pass-heading p {
+  font-size: var(--mui-font-13);
+}
+.pass-heading > div {
+  min-width: 0;
+}
+.pass-card {
+  width: 100%;
+  border-radius: 18px;
+  background: var(--mui-surface);
+  border: 1px solid rgba(126, 133, 145, 0.28);
+  padding: 16px;
+}
+.pass-field {
+  gap: 6px;
+}
+.pass-row {
+  align-items: flex-end;
+}
+.pass-row > .pass-field,
+.pass-row > .mui-input-root {
   flex: 1;
+  min-width: 0;
 }
 .pass-checks {
   flex-wrap: wrap;
+  gap: 8px;
 }
 .pass-check {
-  display: flex;
-  align-items: center;
   gap: 4px;
+  min-height: 36px;
 }
-.pass-field > .pass-label,
-.pass-check > span {
+.pass-check > span,
+.pass-field > .pass-label {
   display: block;
 }
-.pass-card {
-  background: var(--mui-surface-container);
-  border-radius: 16px;
-  padding: 16px;
-}
-.pass-card p {
-  margin: 4px 0 8px;
-}
-.pass-fingerprint {
-  font-size: 24px;
-  letter-spacing: 4px;
-}
-
-.pass-root button,
-.pass-root button.mui-base-button,
-.pass-field .mui-input-root {
-  min-height: 42px;
-  min-width: 0;
-  padding: 6px 9px;
-  border: 1px solid var(--mui-outline, #bec7d1);
-  border-radius: 10px;
-  background: var(--mui-surface, #fff);
-  color: var(--mui-text, #17212e);
-}
-
-.pass-root button,
-.pass-root button.mui-base-button {
-  appearance: none;
-  text-transform: none;
-  border-radius: 22px;
-  border: 0px solid var(--mui-surface);
-  background: var(--mui-surface-container);
-  color: var(--mui-primary-main);
-}
-.pass-root button.pass-primary {
-  color: var(--mui-primary-contrast);
-  background: var(--mui-primary-main);
-}
 .pass-label {
-  font-size: 13px;
-  color: var(--mui-text-secondary);
+  font-size: var(--mui-font-14);
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--mui-text);
 }
-.pass-footer {
-  border-top: 1px solid rgba(128, 136, 146, 0.22);
+.pass-root .pass-card .mui-input-root {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 46px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--mui-surface-container);
+  border: 1px solid rgba(126, 133, 145, 0.48);
+  color: var(--mui-text);
 }
-.pass-root button[aria-pressed="true"] {
-  background: var(--mui-primary-container, #285eaf);
-  border-color: var(--mui-primary-container, #285eaf);
-  color: var(--mui-primary-on-container, #fff);
+.pass-root .pass-card .mui-input-root:focus-within {
+  border-color: var(--mui-primary-main);
 }
-
-.pass-root button:disabled {
-  opacity: 0.55;
-}
-.pass-footer button {
-  flex: 1;
-}
-
-.pass-root .mui-input-root > input {
+.pass-card .mui-input-root > input {
   padding: 0;
   min-width: 0;
   width: 100%;
   background: transparent;
-  color: inherit;
+  color: var(--mui-text);
+  font-size: var(--mui-font-16);
   border: none;
+}
+.pass-root .pass-card button {
+  min-height: 44px;
+  min-width: 0;
+  padding: 0 10px;
+  text-transform: none;
+  box-shadow: none;
+  border-radius: 12px;
+  color: var(--mui-primary-main);
+}
+.pass-root .pass-stepper {
+  gap: 2px;
+}
+.pass-root .pass-stepper button {
+  width: 36px;
+  padding: 0;
+  font-size: 20px;
+}
+.pass-root .pass-stepper .mui-input-root {
+  padding: 0 3px;
+}
+.pass-stepper input {
+  text-align: center;
+}
+.pass-root .pass-rules {
+  padding: 6px 16px;
+}
+.pass-rules > .pass-stack {
+  padding-bottom: 10px;
+}
+.pass-root .pass-card button.pass-disclosure {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--mui-text);
+}
+.pass-summary {
+  flex: 1;
+  font-weight: 400;
+  text-align: right;
+  font-size: var(--mui-font-14);
+  color: var(--mui-text-secondary);
+}
+.pass-toggle {
+  color: var(--mui-primary-main);
+  font-size: var(--mui-font-22);
+}
+.pass-root .pass-stack button.pass-primary {
+  width: 100%;
+  min-height: 50px;
+  font-size: var(--mui-font-16);
+  font-weight: 600;
+  text-transform: none;
+  border-radius: 14px;
+  box-shadow: none;
+  background: var(--mui-primary-main);
+  color: var(--mui-primary-contrast);
+}
+.pass-root button:disabled {
+  opacity: 0.55;
+}
+.pass-stack .pass-fingerprint {
+  font-size: 20px;
+  letter-spacing: 4px;
+  color: var(--mui-primary-main);
+}
+.pass-output {
+  gap: 6px;
+  border-color: var(--mui-primary-main);
+}
+.pass-output input {
+  font-family: monospace;
+}
+.pass-stack .pass-empty {
+  text-align: center;
+  padding: 36px 12px;
+  background: var(--mui-surface-container);
+  border-radius: 16px;
+}
+.pass-footer {
+  padding: 8px 16px 14px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.pass-footer p {
+  text-align: center;
 }

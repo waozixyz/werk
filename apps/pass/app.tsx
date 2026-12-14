@@ -1,4 +1,14 @@
-import { InputBase, Checkbox, ButtonBase, Button } from "@mui/material";
+import { createRoot } from "react";
+import {
+  Box,
+  Typography,
+  InputBase,
+  Checkbox,
+  ButtonBase,
+  Button,
+  Tabs,
+  Tab
+} from "@mui/material";
 import { parseJson, signal } from "ziran";
 import { focus } from "ziran";
 import { service } from "ziran";
@@ -20,6 +30,8 @@ import {
   writeSettings
 } from "./store";
 import type { Profile, Settings } from "./store";
+import artwork from "../../assets/tools/pass.webp";
+import "../modes.css";
 import "./pass.css";
 
 const documents = documentClient("", service("storage"));
@@ -29,6 +41,7 @@ const site = signal("");
 const login = signal("");
 const master = signal("");
 const profileName = signal("");
+const rulesOpen = signal(false);
 const revealed = signal(false);
 const result = signal("");
 const status = signal("Opening Pass…");
@@ -141,6 +154,9 @@ function beginProfile(profile: Profile): void {
     symbols: o.symbols,
     exclude: o.exclude
   };
+  site.value = profile.site;
+  login.value = profile.login;
+  changeSettings((next) => (next.options = options));
   tab.value = "generate";
   begin(profile.site, profile.login, options);
 }
@@ -308,7 +324,7 @@ function frame(): boolean {
     profiles.value = loaded.profiles;
     machineState();
     ready.value = true;
-    status.value = "Ready";
+    status.value = "";
     return true;
   }
   if (workingGeneration !== undefined) {
@@ -412,6 +428,7 @@ interface FieldProps {
   value: string;
   change: (text: string) => void;
   password?: boolean;
+  placeholder?: string;
 }
 
 function Field(props: FieldProps) {
@@ -421,6 +438,7 @@ function Field(props: FieldProps) {
       <InputBase
         id={props.id}
         type={props.password ? "password" : "text"}
+        placeholder={props.placeholder}
         autoComplete="off"
         inputProps={{ spellCheck: false }}
         value={props.value}
@@ -469,7 +487,7 @@ function Integer(props: IntegerProps) {
   return (
     <label className="pass-field" htmlFor={props.id}>
       <span className="pass-label">{props.label}</span>
-      <span className="pass-row">
+      <span className="pass-row pass-stepper">
         <ButtonBase
           type="button"
           aria-label={"Decrease " + props.label}
@@ -514,6 +532,8 @@ function Master() {
         />
         <ButtonBase
           type="button"
+          className="pass-reveal"
+          aria-pressed={revealed.value}
           onClick={() => {
             revealed.value = !revealed.value;
           }}
@@ -593,7 +613,7 @@ function Options() {
       </div>
       <Field
         id="pass-exclude"
-        label="Exclude"
+        label="Characters to exclude"
         value={options.exclude}
         change={(value) =>
           changeText(
@@ -608,49 +628,69 @@ function Options() {
 }
 
 function Generator() {
+  const current = settings.value;
   return (
     <section className="pass-stack">
-      <Field
-        id="pass-site"
-        label="Site"
-        value={site.value}
-        change={(value) => changeText((text) => (site.value = text), value, 256)}
-      />
-      <Field
-        id="pass-login"
-        label="Login"
-        value={login.value}
-        change={(value) => changeText((text) => (login.value = text), value, 256)}
-      />
-      <Master />
-      <Options />
+      <Box className="pass-card">
+        <Field
+          id="pass-site"
+          label="Site or app"
+          placeholder="Website or app name"
+          value={site.value}
+          change={(value) => changeText((text) => (site.value = text), value, 256)}
+        />
+        <Field
+          id="pass-login"
+          label="Login"
+          placeholder="Email or username"
+          value={login.value}
+          change={(value) => changeText((text) => (login.value = text), value, 256)}
+        />
+        <Master />
+      </Box>
+      {current ? (
+        <Box className="pass-card pass-rules">
+          <ButtonBase
+            id="pass-rules"
+            type="button"
+            className="pass-disclosure"
+            aria-expanded={rulesOpen.value}
+            onClick={() => {
+              rulesOpen.value = !rulesOpen.value;
+            }}
+          >
+            <span>Password rules</span>
+            <span className="pass-summary">
+              {current.options.length + " characters"}
+            </span>
+            <span className="pass-toggle">{rulesOpen.value ? "−" : "+"}</span>
+          </ButtonBase>
+          {rulesOpen.value ? <Options /> : null}
+        </Box>
+      ) : null}
       <Button
         variant="contained"
         type="button"
-        className="pass-primary mui-filled"
+        className="pass-primary"
         id="pass-generate"
         disabled={working.value || !ready.value}
         onClick={beginCurrent}
       >
-        Generate
+        {working.value ? "Generating…" : "Generate password"}
       </Button>
-      <label className="pass-field" htmlFor="pass-result">
-        Generated password
-        <InputBase
-          id="pass-result"
-          readOnly={true}
-          value={result.value}
-          placeholder="Password will appear here"
-        />
-      </label>
-      <Button
-        id="pass-copy"
-        variant="outlined"
-        disabled={result.value === ""}
-        onClick={copy}
-      >
-        Copy
-      </Button>
+      {result.value !== "" ? (
+        <Box className="pass-card pass-output">
+          <label className="pass-label" htmlFor="pass-result">
+            Generated password
+          </label>
+          <div className="pass-row">
+            <InputBase id="pass-result" readOnly={true} value={result.value} />
+            <Button id="pass-copy" variant="outlined" onClick={copy}>
+              Copy
+            </Button>
+          </div>
+        </Box>
+      ) : null}
     </section>
   );
 }
@@ -658,24 +698,37 @@ function Generator() {
 function Profiles() {
   return (
     <section className="pass-stack">
-      <Field
-        id="pass-profile-name"
-        label="Profile name"
-        value={profileName.value}
-        change={(value) => changeText((text) => (profileName.value = text), value, 64)}
-      />
-      <ButtonBase
-        id="pass-save-profile"
-        type="button"
-        className="pass-primary mui-filled"
-        disabled={!ready.value}
-        onClick={saveProfile}
-      >
-        Save Current Profile
-      </ButtonBase>
-      <p when={profiles.value.length === 0}>No saved profiles</p>
+      <Box className="pass-card">
+        <p>
+          Save the site, login and password rules from Generator. Your master password
+          stays out of the profile.
+        </p>
+        <Field
+          id="pass-profile-name"
+          placeholder="Name this profile"
+          label="Profile name"
+          value={profileName.value}
+          change={(value) =>
+            changeText((text) => (profileName.value = text), value, 64)
+          }
+        />
+        <Button
+          variant="contained"
+          id="pass-save-profile"
+          type="button"
+          className="pass-primary"
+          disabled={!ready.value}
+          onClick={saveProfile}
+        >
+          Save current profile
+        </Button>
+      </Box>
+      <h2>Saved profiles</h2>
+      <p className="pass-empty" when={profiles.value.length === 0}>
+        No profiles saved yet
+      </p>
       {profiles.value.map((profile) => (
-        <article className="pass-card">
+        <article key={profile.name} className="pass-card">
           <strong>{profile.name}</strong>
           <p>{profile.site}</p>
           <div className="pass-row">
@@ -699,116 +752,128 @@ function Preferences() {
   }
   return (
     <section className="pass-stack">
-      <Check
-        id="pass-auto-copy"
-        label="Auto-copy after Generate"
-        checked={current.autoCopy}
-        change={(value) => changeSettings((next) => (next.autoCopy = value))}
-      />
-      <Integer
-        id="pass-clear"
-        label="Clipboard seconds"
-        value={current.clearSeconds}
-        minimum={0}
-        maximum={3600}
-        change={(value) => changeSettings((next) => (next.clearSeconds = value))}
-      />
-      <Check
-        id="pass-show-fingerprint"
-        label="Show master fingerprint"
-        checked={current.showFingerprint}
-        change={(value) => changeSettings((next) => (next.showFingerprint = value))}
-      />
-      <h2>Generation defaults</h2>
-      <Options />
-      <ButtonBase
+      <Box className="pass-card">
+        <h2>Clipboard and display</h2>
+        <Check
+          id="pass-auto-copy"
+          label="Copy after generating"
+          checked={current.autoCopy}
+          change={(value) => changeSettings((next) => (next.autoCopy = value))}
+        />
+        <Integer
+          id="pass-clear"
+          label="Clear clipboard after (seconds)"
+          value={current.clearSeconds}
+          minimum={0}
+          maximum={3600}
+          change={(value) => changeSettings((next) => (next.clearSeconds = value))}
+        />
+        <Check
+          id="pass-show-fingerprint"
+          label="Show master fingerprint"
+          checked={current.showFingerprint}
+          change={(value) => changeSettings((next) => (next.showFingerprint = value))}
+        />
+      </Box>
+      <Box className="pass-card">
+        <h2>Default password rules</h2>
+        <Options />
+      </Box>
+      <Button
+        variant="contained"
         type="button"
         id="pass-save-settings"
-        className="pass-primary mui-filled"
+        className="pass-primary"
         onClick={saveDefaults}
       >
-        Save Settings
-      </ButtonBase>
-      <h2>Secure master password</h2>
-      <Master />
-      <p>
-        {canSave.value
-          ? saved.value
-            ? "Master password saved in device credentials"
-            : "No saved master password"
-          : "Device credentials are unavailable"}
-      </p>
-      <div className="pass-row">
-        <ButtonBase
-          type="button"
-          disabled={!canSave.value || deviceJob !== ""}
-          onClick={() => masterCommand("master-save")}
-        >
-          Save
-        </ButtonBase>
-        <ButtonBase
-          type="button"
-          disabled={!saved.value || deviceJob !== ""}
-          onClick={() => masterCommand("master-forget")}
-        >
-          Forget
-        </ButtonBase>
-      </div>
+        Save settings
+      </Button>
+      <Box className="pass-card">
+        <h2>Master password on this device</h2>
+        <Master />
+        <p>
+          {canSave.value
+            ? saved.value
+              ? "Master password saved in device credentials"
+              : "No saved master password"
+            : "Device credentials are unavailable"}
+        </p>
+        <div className="pass-row">
+          <ButtonBase
+            type="button"
+            disabled={!canSave.value || deviceJob !== ""}
+            onClick={() => masterCommand("master-save")}
+          >
+            Save
+          </ButtonBase>
+          <ButtonBase
+            type="button"
+            disabled={!saved.value || deviceJob !== ""}
+            onClick={() => masterCommand("master-forget")}
+          >
+            Forget
+          </ButtonBase>
+        </div>
+      </Box>
     </section>
   );
 }
 
-export function hostedView() {
+function PassView() {
+  const generateTab = tab.value === "generate";
+  const profilesTab = tab.value === "profiles";
   return (
     <main className="pass-root" onFrame={frame}>
       <div className="pass-scroll" key={tab.value}>
-        {tab.value === "generate" ? (
-          <Generator />
-        ) : tab.value === "profiles" ? (
-          <Profiles />
-        ) : (
-          <Preferences />
-        )}
+        <Box className="pass-stack">
+          <Box className="pass-heading">
+            <img src={artwork} alt="" width={46} height={46} />
+            <Box>
+              <Typography variant="h5" component="h2">
+                {generateTab
+                  ? "Password generator"
+                  : profilesTab
+                    ? "Profiles"
+                    : "Settings"}
+              </Typography>
+              <p>
+                {generateTab
+                  ? "Generated locally on this device"
+                  : profilesTab
+                    ? "Reuse your account details and rules"
+                    : "Choose how Pass works on this device"}
+              </p>
+            </Box>
+          </Box>
+          {generateTab ? <Generator /> : profilesTab ? <Profiles /> : <Preferences />}
+        </Box>
       </div>
       <footer className="pass-footer">
-        <p role="status" id="pass-status">
+        <p role="status" id="pass-status" when={status.value !== ""}>
           {status.value}
         </p>
-        <nav className="pass-row" aria-label="Pass">
-          <ButtonBase
-            type="button"
-            id="pass-tab-generate"
-            aria-pressed={tab.value === "generate"}
-            onClick={() => {
-              tab.value = "generate";
-            }}
-          >
-            Generate
-          </ButtonBase>
-          <ButtonBase
-            type="button"
-            id="pass-tab-profiles"
-            aria-pressed={tab.value === "profiles"}
-            onClick={() => {
-              tab.value = "profiles";
-            }}
-          >
-            Profiles
-          </ButtonBase>
-          <ButtonBase
-            type="button"
-            id="pass-tab-settings"
-            aria-pressed={tab.value === "settings"}
-            onClick={() => {
-              tab.value = "settings";
-            }}
-          >
-            Settings
-          </ButtonBase>
-        </nav>
+        <Tabs
+          className="werk-tabs"
+          aria-label="Pass"
+          value={generateTab ? 0 : profilesTab ? 1 : 2}
+          onChange={(_, value) => {
+            tab.value =
+              value === 0 ? "generate" : value === 1 ? "profiles" : "settings";
+          }}
+        >
+          <Tab id="pass-tab-generate" value={0} label="Generator" />
+          <Tab id="pass-tab-profiles" value={1} label="Profiles" />
+          <Tab id="pass-tab-settings" value={2} label="Settings" />
+        </Tabs>
       </footer>
     </main>
   );
+}
+
+const renderPass = createRoot(PassView);
+
+export function hostedView() {
+  return renderPass();
 }
 
 export function hostedCommand(raw: string): string | undefined {

@@ -66,7 +66,8 @@
   min-height: 0;
 }
 
-#werk-tool-content .wb-window.wb-touch:not(.wb-dark):not(.wb-light) {
+#werk-tool-content .wb-window,
+#werk-tool-content .wb-menu-list {
   --wb-bar: var(--mui-surface);
   --wb-header: var(--mui-surface-container);
   --wb-line: var(--mui-divider);
@@ -75,4 +76,16 @@
   --wb-active: var(--mui-primary-container);
   --wb-on-active: var(--mui-primary-on-container);
   --wb-accent: var(--mui-primary-main);
+  --wb-hover: var(--mui-hover);
+  --wb-range: var(--mui-selected);
+  --wb-disabled: var(--mui-text-disabled);
+}
+
+/* Workbook's hit testing assumes fixed-height formula and sheet rows. */
+#werk-tool-content .wb-formula input,
+#werk-tool-content .wb-formula button,
+#werk-tool-content .wb-tabs button {
+  min-width: 0;
+  min-height: 0;
+  line-height: 20px;
 }

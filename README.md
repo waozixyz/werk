@@ -53,6 +53,12 @@ original Pass files (`profiles.tsv`, `settings.cfg`, and `.kryon_pass_*.txt`).
 The dashboard and migration modules accept host-scoped document storage so
 writes can settle durably and compare against the last observed document.
 
+Open **Profile → Appearance** to change the theme, accent, text size,
+contrast or motion settings. Werkzeug uses the shared Entity profile for Home
+and its tools. The standalone Clock and Workbook retain their own preferences.
+In **Edit Home**, drag the handle to reorder an app or select its current
+placement to switch between Widget, Pinned and Hidden. Done saves the layout.
+
 `host/home.tsx` renders Home and Mini Home from the running host's tool catalog.
 The host supplies its tool and profile navigation, Gallery preview handles and
 private layout storage. Clock and Calendar cards use the local civil time.

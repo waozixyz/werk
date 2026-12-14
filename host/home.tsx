@@ -1,7 +1,7 @@
-import { Typography, Button } from "@mui/material";
+import { Typography, Button, ButtonBase } from "@mui/material";
 import { appRows } from "../../apps/catalog";
 import { appTiles } from "../../apps/tiles";
-import { bounds, viewport } from "ziran";
+import { bounds, signal, viewport } from "ziran";
 import type { ImageHandle } from "ziran";
 import { dragGesture } from "ziran/ui/drag";
 import type { DragPoint } from "ziran/ui/drag";
@@ -55,6 +55,7 @@ function tileGrid(width: number, height: number, count: number): TileGrid {
 
 export function createHome(options: HomeOptions) {
   const layout = options.layout;
+  const placement = signal("");
   const modes = [widget, pinned, hidden];
   const labels = ["Widget", "Pinned", "Hidden"];
   const catalog: Record<string, HomeTool> = {};
@@ -91,6 +92,7 @@ export function createHome(options: HomeOptions) {
   }
 
   const drag = dragGesture({
+    handle: true,
     tap: () => {},
     move: () => {},
     drop: reorder,
@@ -126,22 +128,26 @@ export function createHome(options: HomeOptions) {
     return tools;
   }
 
-  function EditorRow(props: { entry: DashboardEntry; narrow: boolean; key: string }) {
+  function EditorRow(props: { entry: DashboardEntry; key: string }) {
     const id = props.entry.id;
     const tool = catalog[id];
+    const expanded = placement.value === id;
+    const selected = props.entry.mode;
+    const label =
+      selected === widget ? "Widget" : selected === pinned ? "Pinned" : "Hidden";
     return (
-      <div
-        id={"werk-edit-" + id}
-        key={props.key}
-        className={props.narrow ? "werk-edit-row werk-edit-narrow" : "werk-edit-row"}
-      >
-        <div className="werk-edit-name">
-          <button
-            className={
-              drag.moving.value && drag.active.value === id
-                ? "werk-grip werk-lifted"
-                : "werk-grip"
-            }
+      <div id={"werk-edit-" + id} key={props.key} className="werk-edit-item">
+        <div
+          className={
+            drag.moving.value && drag.active.value === id
+              ? "werk-edit-row werk-lifted"
+              : "werk-edit-row"
+          }
+        >
+          <ButtonBase
+            type="button"
+            className="werk-grip"
+            disabled={layout.status() === "saving"}
             aria-label={"Reorder " + tool.name}
             title={"Reorder " + tool.name + " (Alt + Up or Down)"}
             onPointerDown={(event) => drag.start(id, event)}
@@ -163,29 +169,60 @@ export function createHome(options: HomeOptions) {
               return false;
             }}
           >
-            ≡
-          </button>
+            <svg width={20} height={20} viewBox="0 0 20 20" aria-hidden={true}>
+              <path
+                d="M7 5H7.1M13 5H13.1M7 10H7.1M13 10H13.1M7 15H7.1M13 15H13.1"
+                stroke="currentColor"
+                stroke-width={3}
+                stroke-linecap="round"
+              />
+            </svg>
+          </ButtonBase>
           <img src={tool.artwork} alt="" className="werk-edit-image" />
-          <span>{tool.name}</span>
+          <span className="werk-edit-name">{tool.name}</span>
+          <ButtonBase
+            id={"werk-placement-" + id}
+            type="button"
+            className="werk-placement"
+            aria-label={tool.name + " on Home, " + label}
+            aria-expanded={expanded}
+            disabled={layout.status() === "saving"}
+            onClick={() => {
+              placement.value = expanded ? "" : id;
+            }}
+          >
+            <span>{label}</span>
+            <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden={true}>
+              <path
+                d={expanded ? "M4 10L8 6L12 10" : "M4 6L8 10L12 6"}
+                fill="none"
+                stroke="currentColor"
+                stroke-width={1.8}
+                stroke-linecap="round"
+              />
+            </svg>
+          </ButtonBase>
         </div>
-        <div className="werk-modes" role="group" aria-label={tool.name + " on Home"}>
-          {modes.map((mode, at) => (
-            <button
-              key={mode}
-              id={"werk-mode-" + id + "-" + mode}
-              className={
-                props.entry.mode === mode ? "werk-mode mui-filled" : "werk-mode"
-              }
-              aria-pressed={props.entry.mode === mode}
-              disabled={layout.status() === "saving"}
-              onClick={() => {
-                layout.setMode(id, mode);
-              }}
-            >
-              {labels[at]}
-            </button>
-          ))}
-        </div>
+        {expanded ? (
+          <div className="werk-modes" role="group" aria-label={tool.name + " on Home"}>
+            {modes.map((mode, at) => (
+              <ButtonBase
+                type="button"
+                key={mode}
+                id={"werk-mode-" + id + "-" + mode}
+                className="werk-mode"
+                aria-pressed={selected === mode}
+                disabled={layout.status() === "saving"}
+                onClick={() => {
+                  layout.setMode(id, mode);
+                  placement.value = "";
+                }}
+              >
+                {labels[at]}
+              </ButtonBase>
+            ))}
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -255,7 +292,7 @@ export function createHome(options: HomeOptions) {
       >
         <header className="werk-top-bar" style={"width:" + width + "px"}>
           <Typography variant="h5" component="h1">
-            Werkzeug
+            {editing ? "Edit Home" : "Werkzeug"}
           </Typography>
           {editing ? (
             <div className="werk-top-actions">
@@ -284,7 +321,10 @@ export function createHome(options: HomeOptions) {
                 className="werk-top-icon mui-text"
                 aria-label="Edit Home"
                 title="Edit Home"
-                onClick={() => layout.begin()}
+                onClick={() => {
+                  placement.value = "";
+                  layout.begin();
+                }}
               >
                 <span className="werk-edit-label">Edit</span>
               </button>
@@ -314,10 +354,15 @@ export function createHome(options: HomeOptions) {
             {layout.status()}
           </p>
           {editing ? (
-            <div id="werk-home-editor" className="werk-editor">
-              {entries.map((entry) => (
-                <EditorRow entry={entry} narrow={width < 390} key={entry.id} />
-              ))}
+            <div className="werk-layout-settings">
+              <p className="werk-instructions">
+                Drag to reorder. Tap a label to pin or hide an app.
+              </p>
+              <div id="werk-home-editor" className="werk-editor">
+                {entries.map((entry) => (
+                  <EditorRow entry={entry} key={entry.id} />
+                ))}
+              </div>
             </div>
           ) : (
             <div id="werk-dashboard" className="werk-dashboard">

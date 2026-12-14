@@ -14,8 +14,7 @@ import type { EmbeddedApp, EmbeddedBroker } from "ziran/embedded-app/embedded";
 import { modes } from "ziran/app/protocol";
 import { exit } from "ziran/process/process";
 import { isObject } from "ziran/json/json";
-import { systemTheme } from "ziran/mui/system";
-import { cancelAccount, ProfileScreen } from "waozi/entity/profile";
+import { cancelAccount, profileTheme, ProfileScreen } from "waozi/entity/profile";
 import type { HomeTool } from "./catalog";
 import { toolBroker } from "./broker";
 import { hostData } from "./data";
@@ -65,7 +64,7 @@ interface WorkspaceOptions {
 }
 
 export function createWorkspace(options: WorkspaceOptions) {
-  const appearance = systemTheme();
+  const appearance = profileTheme();
   const clipboard = passClipboard();
   const key = localKey();
   const listed: HomeTool[] = [];
@@ -84,6 +83,7 @@ export function createWorkspace(options: WorkspaceOptions) {
   const locale = () => readData("entity", "language", 0);
   const active = signal<WorkspaceTool | undefined>(undefined);
   const screen = signal("home");
+  const profilePage = signal<Element | undefined>(undefined);
   const problem = signal("");
   const previews = galleryPreview(data.gallery);
   const clockData = data.tool("clock");
@@ -162,6 +162,7 @@ export function createWorkspace(options: WorkspaceOptions) {
     }
     active.value = undefined;
     screen.value = "home";
+    profilePage.value = undefined;
     return true;
   }
 
@@ -426,6 +427,15 @@ export function createWorkspace(options: WorkspaceOptions) {
         return;
       }
       previews.close();
+      // Keep Entity's dialogs mounted across account and palette refreshes.
+      profilePage.value = (
+        <ProfileScreen
+          active={() => screen.value === "profile"}
+          locale={locale}
+          pictureApp="werk"
+          unlocked={options.unlocked}
+        />
+      );
       screen.value = "profile";
     },
     previews: previews.images,
@@ -473,8 +483,15 @@ export function createWorkspace(options: WorkspaceOptions) {
         style={appearance.style()}
         onFrame={frame}
         onKeyDown={(event) => {
-          if (event.key !== "Escape" || screen.value === "home") {
+          if (event.key !== "Escape") {
             return false;
+          }
+          if (screen.value === "home") {
+            if (!data.layout.editing()) {
+              return false;
+            }
+            data.layout.cancel();
+            return true;
           }
           back();
           return true;
@@ -498,12 +515,7 @@ export function createWorkspace(options: WorkspaceOptions) {
             </View>
             {screen.value === "profile" ? (
               <div className="werk-profile-content">
-                <ProfileScreen
-                  active={() => screen.value === "profile"}
-                  locale={locale}
-                  pictureApp="werk"
-                  unlocked={options.unlocked}
-                />
+                {profilePage.value}
                 <p id="werk-about" className="werk-about">
                   Werkzeug {version}
                 </p>

@@ -11,7 +11,6 @@
 .werk-top-bar,
 .werk-top-actions,
 .werk-row,
-.werk-edit-name,
 .werk-modes,
 .werk-week {
   display: flex;
@@ -149,7 +148,6 @@
   text-align: center;
 }
 .werk-week-day span,
-.werk-edit-name span,
 .werk-slot-title {
   display: block;
 }
@@ -188,43 +186,103 @@
   border-radius: 12px;
   object-fit: cover;
 }
+.werk-layout-settings {
+  max-width: 620px;
+  margin: 0 auto;
+}
+.werk-instructions {
+  margin: 0 0 14px 4px;
+  font-size: var(--mui-font-14);
+  line-height: 21px;
+  color: var(--mui-text-secondary);
+}
+.werk-home .werk-editor {
+  gap: 0;
+  border-radius: 18px;
+  background: var(--mui-surface);
+  border: 1px solid rgba(126, 133, 145, 0.25);
+  overflow: hidden;
+}
+.werk-edit-item {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 0 10px 0 4px;
+}
+.werk-edit-item + .werk-edit-item {
+  border-top: 1px solid rgba(126, 133, 145, 0.25);
+}
 .werk-edit-row {
   display: flex;
   flex-direction: row;
-  justify-content: space-between;
   align-items: center;
-  background: var(--mui-surface);
-  border-radius: 14px;
-  padding: 8px;
   gap: 6px;
-  min-height: 68px;
+  min-height: 64px;
 }
-.werk-edit-narrow {
-  align-items: flex-start;
-  flex-direction: column;
+.werk-edit-name {
+  flex: 1;
+  min-width: 0;
+  padding-left: 5px;
+  font-size: var(--mui-font-16);
+  font-weight: 500;
+  color: var(--mui-text);
 }
-.werk-edit-name,
-.werk-modes {
-  gap: 6px;
+.werk-edit-image {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
-.werk-home .werk-grip {
-  min-width: 32px;
-  font-size: 20px;
+.werk-editor button.werk-grip,
+.werk-editor button.werk-placement,
+.werk-editor button.werk-mode {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--mui-text-secondary);
+  background: transparent;
+  text-transform: none;
+  box-shadow: none;
   padding: 0;
+  border: none;
+  border-radius: 10px;
+}
+.werk-editor button.werk-grip {
+  width: 38px;
   cursor: grab;
   touch-action: none;
 }
-.werk-home .werk-lifted {
+.werk-editor .werk-lifted {
   cursor: grabbing;
   background: var(--mui-primary-container);
 }
-.werk-edit-image {
-  width: 24px;
-  height: 24px;
+.werk-editor button.werk-placement {
+  gap: 6px;
+  padding: 0 6px;
+  color: var(--mui-primary-main);
+  font-size: var(--mui-font-14);
 }
-.werk-home .werk-mode {
-  min-width: 0;
-  padding: 4px 9px;
+.werk-editor button.werk-placement[aria-expanded="true"] {
+  background: var(--mui-primary-container);
+  color: var(--mui-primary-on-container);
+}
+.werk-editor .werk-modes {
+  margin: 0 0 10px 6px;
+  padding: 4px;
+  gap: 4px;
+  background: var(--mui-surface-container);
+  border-radius: 14px;
+}
+.werk-editor button.werk-mode {
+  flex: 1;
+  font-size: var(--mui-font-14);
+}
+.werk-editor button.werk-mode[aria-pressed="true"] {
+  background: var(--mui-primary-main);
+  color: var(--mui-primary-contrast);
 }
 .werk-status {
   margin: 0 0 12px;
@@ -264,4 +322,12 @@
 }
 .werk-top-bar .werk-top-actions button {
   text-transform: none;
+  box-shadow: none;
+  min-width: 0;
+}
+.werk-top-bar .werk-top-actions #werk-save {
+  border-radius: 12px;
+  min-height: 40px;
+  color: var(--mui-primary-contrast);
+  background: var(--mui-primary-main);
 }

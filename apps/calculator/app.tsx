@@ -60,7 +60,7 @@ const renderView = createRoot(() => (
     id="calculator-host"
     tabIndex={0}
     onFrame={frame}
-    onKeyDown={model.keyboard}
+    onKeyDown={(event) => event.key !== "Escape" && model.keyboard(event)}
   >
     <Calculator model={model} />
   </main>
