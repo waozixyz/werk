@@ -4,24 +4,23 @@
     "paths": {
       "@mui/material": ["../../../modules/mui/material.ts"],
       "ziran/*": [
-        "./modules/ziran/*.zx.d.ts",
-        "./modules/ziran/*"
+        "../../../modules/*"
       ],
+      "waozi/entity/profile": ["../entity/profile/api.ts"],
       "waozi/*": [
-        "./modules/waozi/*.zx.d.ts",
-        "./modules/waozi/*"
+        "../*"
       ],
       "react": [
-        "../../../modules/react/index.ts"
+        "../../../modules/react/index"
       ],
       "react-native": [
         "../../../modules/react/native.d.ts"
       ],
       "react-dom": [
-        "../../../modules/react/dom.ts"
+        "../../../modules/react/dom"
       ],
       "react-dom/client": [
-        "../../../modules/react/client.ts"
+        "../../../modules/react/client"
       ]
     }
   },

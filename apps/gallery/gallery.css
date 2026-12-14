@@ -15,7 +15,7 @@
   margin-bottom: 6px;
 }
 
-.gallery-toolbar button {
+.gallery-toolbar button.mui-base-button {
   background: var(--mui-secondary-container);
   color: var(--mui-secondary-on-container);
   border-radius: 20px;
@@ -50,7 +50,7 @@
   margin-bottom: 8px;
 }
 
-.gallery-card {
+button.gallery-card.mui-base-button {
   display: flex;
   appearance: none;
   flex-direction: column;

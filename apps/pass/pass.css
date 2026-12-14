@@ -1,4 +1,4 @@
-:scope.pass-root {
+.pass-root {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -52,7 +52,7 @@
   gap: 8px;
 }
 
-.pass-row input {
+.pass-row .mui-input-root {
   flex: 1;
 }
 .pass-checks {
@@ -81,7 +81,8 @@
 }
 
 .pass-root button,
-.pass-field input {
+.pass-root button.mui-base-button,
+.pass-field .mui-input-root {
   min-height: 42px;
   min-width: 0;
   padding: 6px 9px;
@@ -91,7 +92,8 @@
   color: var(--mui-text, #17212e);
 }
 
-.pass-root button {
+.pass-root button,
+.pass-root button.mui-base-button {
   appearance: none;
   text-transform: none;
   border-radius: 22px;
@@ -121,4 +123,13 @@
 }
 .pass-footer button {
   flex: 1;
+}
+
+.pass-root .mui-input-root > input {
+  padding: 0;
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  border: none;
 }

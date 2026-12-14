@@ -1,5 +1,13 @@
 import { createRoot } from "react";
-import { Tabs, Tab } from "@mui/material";
+import {
+  InputBase,
+  Checkbox,
+  NativeSelect,
+  TextareaAutosize,
+  ButtonBase,
+  Tabs,
+  Tab
+} from "@mui/material";
 import "../modes.css";
 import { parseJson, signal } from "ziran";
 import { focus } from "ziran";
@@ -377,7 +385,7 @@ function EventButton({
   showDate: boolean;
 }) {
   return (
-    <button
+    <ButtonBase
       key={event.id + "-" + date}
       className={
         event.location === ""
@@ -396,7 +404,7 @@ function EventButton({
           (event.repeat === 0 ? "" : " · " + recurrences[event.repeat])}
       </span>
       {event.location !== "" ? <span>{event.location}</span> : null}
-    </button>
+    </ButtonBase>
   );
 }
 
@@ -404,7 +412,7 @@ function DateRow({ days }: { days: number[] }) {
   return (
     <div className="calendar-grid-row" key={days[0]}>
       {days.map((date) => (
-        <button
+        <ButtonBase
           type="button"
           key={date}
           aria-label={longDate(date)}
@@ -424,7 +432,7 @@ function DateRow({ days }: { days: number[] }) {
               •
             </span>
           ) : null}
-        </button>
+        </ButtonBase>
       ))}
     </div>
   );
@@ -469,23 +477,23 @@ function DayEvents({ date, week }: { date: number; week: boolean }) {
     <section key={date} className="calendar-events" aria-label={longDate(date)}>
       <div className="calendar-toolbar">
         {week ? (
-          <button
+          <ButtonBase
             type="button"
             aria-pressed={date === selected.value}
             onClick={() => choose(date)}
           >
             {longDate(date) + (date === todayValue ? " (Today)" : "")}
-          </button>
+          </ButtonBase>
         ) : (
           <h2>{longDate(date)}</h2>
         )}
-        <button
+        <ButtonBase
           type="button"
           disabled={busy.value}
           onClick={() => openEditor(undefined, date)}
         >
           New event
-        </button>
+        </ButtonBase>
       </div>
       <EventsOnDay events={events} date={date} />
     </section>
@@ -541,22 +549,22 @@ function Agenda() {
   return (
     <section className="calendar-events" aria-label="Agenda">
       <div className="calendar-toolbar">
-        <input
+        <InputBase
           type="search"
           aria-label="Search events"
           placeholder="Search events"
           value={query.value}
-          onInput={(value) => {
-            query.value = value;
+          onChange={(event) => {
+            query.value = event.target.value;
           }}
         />
-        <button
+        <ButtonBase
           type="button"
           disabled={busy.value}
           onClick={() => openEditor(undefined, selected.value)}
         >
           New event
-        </button>
+        </ButtonBase>
       </div>
       <AgendaResults events={events} />
     </section>
@@ -569,12 +577,13 @@ function Editor({ item }: { item: Draft }) {
       <h2>{item.id === 0 ? "New event" : "Edit event"}</h2>
       <label>
         <span>Title</span>
-        <input
+        <InputBase
           id="calendar-title"
           value={item.title}
-          maxLength={127}
-          onInput={(value) =>
+          inputProps={{ maxLength: 127 }}
+          onChange={(event) =>
             field((d) => {
+              const value = event.target.value;
               if (byteLength(value) < 128) {
                 d.title = value;
               }
@@ -584,30 +593,30 @@ function Editor({ item }: { item: Draft }) {
       </label>
       <label>
         <span>Date</span>
-        <input
+        <InputBase
           value={item.date}
           aria-label="Date"
           placeholder="YYYY-MM-DD"
-          maxLength={10}
-          onInput={(value) =>
+          inputProps={{ maxLength: 10 }}
+          onChange={(event) =>
             field((d) => {
+              const value = event.target.value;
               d.date = value;
             })
           }
         />
       </label>
       <div className="calendar-toolbar">
-        <button type="button" onClick={() => changeDate(-1)}>
+        <ButtonBase type="button" onClick={() => changeDate(-1)}>
           Previous day
-        </button>
-        <button type="button" onClick={() => changeDate(1)}>
+        </ButtonBase>
+        <ButtonBase type="button" onClick={() => changeDate(1)}>
           Next day
-        </button>
+        </ButtonBase>
         <label className="calendar-check">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={item.allDay}
-            onChange={(value) =>
+            onChange={(_, value) =>
               field((d) => {
                 d.allDay = value;
               })
@@ -620,12 +629,13 @@ function Editor({ item }: { item: Draft }) {
         <div className="calendar-toolbar calendar-times">
           <label>
             <span>Start</span>
-            <input
+            <InputBase
               value={item.start}
-              maxLength={5}
+              inputProps={{ maxLength: 5 }}
               placeholder="09:00"
-              onInput={(value) =>
+              onChange={(event) =>
                 field((d) => {
+                  const value = event.target.value;
                   d.start = value;
                 })
               }
@@ -633,12 +643,13 @@ function Editor({ item }: { item: Draft }) {
           </label>
           <label>
             <span>End</span>
-            <input
+            <InputBase
               value={item.end}
-              maxLength={5}
+              inputProps={{ maxLength: 5 }}
               placeholder="10:00"
-              onInput={(value) =>
+              onChange={(event) =>
                 field((d) => {
+                  const value = event.target.value;
                   d.end = value;
                 })
               }
@@ -648,11 +659,12 @@ function Editor({ item }: { item: Draft }) {
       )}
       <label>
         <span>Location</span>
-        <input
+        <InputBase
           value={item.location}
-          maxLength={127}
-          onInput={(value) =>
+          inputProps={{ maxLength: 127 }}
+          onChange={(event) =>
             field((d) => {
+              const value = event.target.value;
               if (byteLength(value) < 128) {
                 d.location = value;
               }
@@ -662,11 +674,13 @@ function Editor({ item }: { item: Draft }) {
       </label>
       <label>
         <span>Notes</span>
-        <textarea
+        <TextareaAutosize
+          minRows={3}
           value={item.notes}
           maxLength={255}
-          onInput={(value) =>
+          onChange={(event) =>
             field((d) => {
+              const value = event.target.value;
               if (byteLength(value) < 256) {
                 d.notes = value;
               }
@@ -676,11 +690,11 @@ function Editor({ item }: { item: Draft }) {
       </label>
       <label>
         <span>Repeat</span>
-        <select
+        <NativeSelect
           value={String(item.repeat)}
-          onChange={(value) =>
+          onChange={(event) =>
             field((d) => {
-              d.repeat = Number(value);
+              d.repeat = Number(event.target.value);
             })
           }
         >
@@ -689,11 +703,11 @@ function Editor({ item }: { item: Draft }) {
               {repeat}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <div className="calendar-swatches" aria-label="Event color">
         {colors.map((color, index) => (
-          <button
+          <ButtonBase
             key={color}
             type="button"
             aria-label={color}
@@ -711,33 +725,33 @@ function Editor({ item }: { item: Draft }) {
       {confirming.value ? (
         <div className="calendar-toolbar" role="alert">
           <span>Delete this event and all its occurrences?</span>
-          <button type="button" disabled={busy.value} onClick={() => commit(true)}>
+          <ButtonBase type="button" disabled={busy.value} onClick={() => commit(true)}>
             Delete event
-          </button>
-          <button
+          </ButtonBase>
+          <ButtonBase
             type="button"
             onClick={() => {
               confirming.value = false;
             }}
           >
             Keep event
-          </button>
+          </ButtonBase>
         </div>
       ) : (
         <div className="calendar-toolbar">
-          <button
+          <ButtonBase
             type="button"
             className="calendar-primary"
             disabled={busy.value}
             onClick={() => commit(false)}
           >
             Save
-          </button>
-          <button type="button" disabled={busy.value} onClick={closeEditor}>
+          </ButtonBase>
+          <ButtonBase type="button" disabled={busy.value} onClick={closeEditor}>
             Cancel
-          </button>
+          </ButtonBase>
           {item.id !== 0 ? (
-            <button
+            <ButtonBase
               type="button"
               disabled={busy.value}
               onClick={() => {
@@ -745,7 +759,7 @@ function Editor({ item }: { item: Draft }) {
               }}
             >
               Delete
-            </button>
+            </ButtonBase>
           ) : null}
         </div>
       )}
@@ -775,24 +789,28 @@ function Content() {
       ) : (
         <div className="calendar-layout">
           <div className="calendar-toolbar calendar-navigation">
-            <button type="button" aria-label="Previous" onClick={() => navigate(-1)}>
+            <ButtonBase
+              type="button"
+              aria-label="Previous"
+              onClick={() => navigate(-1)}
+            >
               ‹
-            </button>
+            </ButtonBase>
             <h2>{navigationLabel(date)}</h2>
-            <button type="button" aria-label="Next" onClick={() => navigate(1)}>
+            <ButtonBase type="button" aria-label="Next" onClick={() => navigate(1)}>
               ›
-            </button>
-            <button type="button" onClick={() => choose(todayValue)}>
+            </ButtonBase>
+            <ButtonBase type="button" onClick={() => choose(todayValue)}>
               Today
-            </button>
-            <button
+            </ButtonBase>
+            <ButtonBase
               type="button"
               title="First day of week"
               disabled={busy.value}
               onClick={toggleWeek}
             >
               {saved.value.week_starts_monday ? "Mon" : "Sun"}
-            </button>
+            </ButtonBase>
           </div>
           {view.value === 0 ? (
             <div className="calendar-layout">

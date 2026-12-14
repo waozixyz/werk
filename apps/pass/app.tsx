@@ -1,4 +1,4 @@
-import { Button } from "@mui/material";
+import { InputBase, Checkbox, ButtonBase, Button } from "@mui/material";
 import { parseJson, signal } from "ziran";
 import { focus } from "ziran";
 import { service } from "ziran";
@@ -418,13 +418,13 @@ function Field(props: FieldProps) {
   return (
     <label className="pass-field" htmlFor={props.id}>
       <span className="pass-label">{props.label}</span>
-      <input
+      <InputBase
         id={props.id}
         type={props.password ? "password" : "text"}
         autoComplete="off"
-        spellCheck={false}
+        inputProps={{ spellCheck: false }}
         value={props.value}
-        onInput={props.change}
+        onChange={(event) => props.change(event.target.value)}
       />
     </label>
   );
@@ -440,11 +440,10 @@ interface CheckProps {
 function Check(props: CheckProps) {
   return (
     <label className="pass-check" htmlFor={props.id}>
-      <input
+      <Checkbox
         id={props.id}
-        type="checkbox"
         checked={props.checked}
-        onChange={props.change}
+        onChange={(_, checked) => props.change(checked)}
       />
       <span>{props.label}</span>
     </label>
@@ -471,30 +470,29 @@ function Integer(props: IntegerProps) {
     <label className="pass-field" htmlFor={props.id}>
       <span className="pass-label">{props.label}</span>
       <span className="pass-row">
-        <button
+        <ButtonBase
           type="button"
           aria-label={"Decrease " + props.label}
           disabled={props.value <= props.minimum}
           onClick={() => update(String(props.value - 1))}
         >
           −
-        </button>
-        <input
+        </ButtonBase>
+        <InputBase
           id={props.id}
           type="number"
-          min={props.minimum}
-          max={props.maximum}
+          inputProps={{ min: props.minimum, max: props.maximum }}
           value={props.value}
-          onInput={update}
+          onChange={(event) => update(event.target.value)}
         />
-        <button
+        <ButtonBase
           type="button"
           aria-label={"Increase " + props.label}
           disabled={props.value >= props.maximum}
           onClick={() => update(String(props.value + 1))}
         >
           +
-        </button>
+        </ButtonBase>
       </span>
     </label>
   );
@@ -514,26 +512,27 @@ function Master() {
           password={!revealed.value}
           change={(value) => changeText((text) => (master.value = text), value, 1024)}
         />
-        <button
+        <ButtonBase
           type="button"
           onClick={() => {
             revealed.value = !revealed.value;
           }}
         >
           {revealed.value ? "Hide" : "Show"}
-        </button>
+        </ButtonBase>
       </div>
       <p className="pass-fingerprint" id="pass-fingerprint" when={visible}>
         {visible ? fingerprint(master.value) : ""}
       </p>
-      <button
-        when={saved.value}
-        type="button"
-        disabled={deviceJob !== ""}
-        onClick={() => masterCommand("master-unlock")}
-      >
-        Unlock master password
-      </button>
+      {saved.value ? (
+        <ButtonBase
+          type="button"
+          disabled={deviceJob !== ""}
+          onClick={() => masterCommand("master-unlock")}
+        >
+          Unlock master password
+        </ButtonBase>
+      ) : null}
     </section>
   );
 }
@@ -637,7 +636,7 @@ function Generator() {
       </Button>
       <label className="pass-field" htmlFor="pass-result">
         Generated password
-        <input
+        <InputBase
           id="pass-result"
           readOnly={true}
           value={result.value}
@@ -665,7 +664,7 @@ function Profiles() {
         value={profileName.value}
         change={(value) => changeText((text) => (profileName.value = text), value, 64)}
       />
-      <button
+      <ButtonBase
         id="pass-save-profile"
         type="button"
         className="pass-primary mui-filled"
@@ -673,19 +672,19 @@ function Profiles() {
         onClick={saveProfile}
       >
         Save Current Profile
-      </button>
+      </ButtonBase>
       <p when={profiles.value.length === 0}>No saved profiles</p>
       {profiles.value.map((profile) => (
         <article className="pass-card">
           <strong>{profile.name}</strong>
           <p>{profile.site}</p>
           <div className="pass-row">
-            <button type="button" onClick={() => beginProfile(profile)}>
+            <ButtonBase type="button" onClick={() => beginProfile(profile)}>
               Generate
-            </button>
-            <button type="button" onClick={() => removeProfile(profile)}>
+            </ButtonBase>
+            <ButtonBase type="button" onClick={() => removeProfile(profile)}>
               Delete
-            </button>
+            </ButtonBase>
           </div>
         </article>
       ))}
@@ -722,14 +721,14 @@ function Preferences() {
       />
       <h2>Generation defaults</h2>
       <Options />
-      <button
+      <ButtonBase
         type="button"
         id="pass-save-settings"
         className="pass-primary mui-filled"
         onClick={saveDefaults}
       >
         Save Settings
-      </button>
+      </ButtonBase>
       <h2>Secure master password</h2>
       <Master />
       <p>
@@ -740,20 +739,20 @@ function Preferences() {
           : "Device credentials are unavailable"}
       </p>
       <div className="pass-row">
-        <button
+        <ButtonBase
           type="button"
           disabled={!canSave.value || deviceJob !== ""}
           onClick={() => masterCommand("master-save")}
         >
           Save
-        </button>
-        <button
+        </ButtonBase>
+        <ButtonBase
           type="button"
           disabled={!saved.value || deviceJob !== ""}
           onClick={() => masterCommand("master-forget")}
         >
           Forget
-        </button>
+        </ButtonBase>
       </div>
     </section>
   );
@@ -776,7 +775,7 @@ export function hostedView() {
           {status.value}
         </p>
         <nav className="pass-row" aria-label="Pass">
-          <button
+          <ButtonBase
             type="button"
             id="pass-tab-generate"
             aria-pressed={tab.value === "generate"}
@@ -785,8 +784,8 @@ export function hostedView() {
             }}
           >
             Generate
-          </button>
-          <button
+          </ButtonBase>
+          <ButtonBase
             type="button"
             id="pass-tab-profiles"
             aria-pressed={tab.value === "profiles"}
@@ -795,8 +794,8 @@ export function hostedView() {
             }}
           >
             Profiles
-          </button>
-          <button
+          </ButtonBase>
+          <ButtonBase
             type="button"
             id="pass-tab-settings"
             aria-pressed={tab.value === "settings"}
@@ -805,7 +804,7 @@ export function hostedView() {
             }}
           >
             Settings
-          </button>
+          </ButtonBase>
         </nav>
       </footer>
     </main>

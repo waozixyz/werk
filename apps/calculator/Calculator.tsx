@@ -426,13 +426,16 @@ export function Calculator({ model }: { model: Model }) {
           {advanced ? (
             <Button
               type="button"
+              className="calc-angle"
               aria-label="Switch angle units"
               onClick={model.toggleDegrees}
             >
               {model.degrees() ? "DEG" : "RAD"}
             </Button>
           ) : null}
-          <Typography role="status">{model.status()}</Typography>
+          <Typography className="calc-status" role="status">
+            {model.status()}
+          </Typography>
         </Box>
       </Box>
       <Keypad

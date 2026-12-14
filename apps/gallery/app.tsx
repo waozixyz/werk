@@ -1,4 +1,4 @@
-import { Button, Typography } from "@mui/material";
+import { ButtonBase, Button, Typography } from "@mui/material";
 import { parseJson, signal } from "ziran";
 import type { ImageHandle } from "ziran";
 import { service } from "ziran";
@@ -463,7 +463,7 @@ function AlbumCover({ index, width }: { index: number; width: number }) {
 function Card({ entry, index, tile }: { entry: Entry; index: number; tile: number }) {
   const edge = tile - 8;
   return (
-    <button
+    <ButtonBase
       className="gallery-card"
       key={entry.index}
       title={entry.name}
@@ -487,7 +487,7 @@ function Card({ entry, index, tile }: { entry: Entry; index: number; tile: numbe
         </div>
       )}
       <span>{(entry.folder ? "Album · " : "") + entry.name}</span>
-    </button>
+    </ButtonBase>
   );
 }
 
@@ -584,14 +584,14 @@ function Browse() {
   return (
     <div className="gallery-browse">
       <div className="gallery-toolbar">
-        <button
+        <ButtonBase
           type="button"
           disabled={!available.value || pending.value !== ""}
           onClick={choose}
         >
           Choose folder
-        </button>
-        <button
+        </ButtonBase>
+        <ButtonBase
           type="button"
           disabled={
             !available.value || pending.value !== "" || folder.value.title === ""
@@ -599,15 +599,15 @@ function Browse() {
           onClick={() => navigate("refresh", -1)}
         >
           Refresh
-        </button>
+        </ButtonBase>
         {folder.value.depth > 0 ? (
-          <button
+          <ButtonBase
             type="button"
             disabled={pending.value !== ""}
             onClick={() => navigate("up", -1)}
           >
             Up
-          </button>
+          </ButtonBase>
         ) : null}
       </div>
       {folder.value.title !== "" ? <h2>{folder.value.title}</h2> : null}
@@ -625,9 +625,9 @@ function ViewerImage({ state }: { state: Photo }) {
     return (
       <div>
         <p role="alert">{issue(state.reason)}</p>
-        <button type="button" onClick={() => open(selected.value)}>
+        <ButtonBase type="button" onClick={() => open(selected.value)}>
           Retry image
-        </button>
+        </ButtonBase>
       </div>
     );
   }
@@ -675,15 +675,19 @@ function Viewer({ state }: { state: Photo }) {
   return (
     <section className="gallery-viewer" aria-label="Photo viewer">
       <div className="gallery-toolbar">
-        <button type="button" onClick={leave}>
+        <ButtonBase type="button" onClick={leave}>
           Albums
-        </button>
-        <button type="button" disabled={previous < 0} onClick={() => open(previous)}>
+        </ButtonBase>
+        <ButtonBase
+          type="button"
+          disabled={previous < 0}
+          onClick={() => open(previous)}
+        >
           Previous
-        </button>
-        <button type="button" disabled={next < 0} onClick={() => open(next)}>
+        </ButtonBase>
+        <ButtonBase type="button" disabled={next < 0} onClick={() => open(next)}>
           Next
-        </button>
+        </ButtonBase>
       </div>
       <h2>{folder.value.entries[selected.value].name}</h2>
       <div
@@ -711,53 +715,53 @@ function Viewer({ state }: { state: Photo }) {
         <ViewerImage state={state} />
       </div>
       <div className="gallery-toolbar gallery-pan">
-        <button
+        <ButtonBase
           type="button"
           disabled={!ready || panX.value <= 0}
           onClick={() => pan(-width / 4, 0)}
         >
           Pan left
-        </button>
-        <button
+        </ButtonBase>
+        <ButtonBase
           type="button"
           disabled={!ready || panX.value >= area.maxX}
           onClick={() => pan(width / 4, 0)}
         >
           Pan right
-        </button>
-        <button
+        </ButtonBase>
+        <ButtonBase
           type="button"
           disabled={!ready || panY.value <= 0}
           onClick={() => pan(0, -height / 4)}
         >
           Pan up
-        </button>
-        <button
+        </ButtonBase>
+        <ButtonBase
           type="button"
           disabled={!ready || panY.value >= area.maxY}
           onClick={() => pan(0, height / 4)}
         >
           Pan down
-        </button>
+        </ButtonBase>
       </div>
       <div className="gallery-toolbar">
-        <button
+        <ButtonBase
           type="button"
           disabled={!ready || zoom.value <= 1}
           onClick={() => scale(-1)}
         >
           Zoom out
-        </button>
-        <button type="button" onClick={() => scale(1 - zoom.value)}>
+        </ButtonBase>
+        <ButtonBase type="button" onClick={() => scale(1 - zoom.value)}>
           Fit
-        </button>
-        <button
+        </ButtonBase>
+        <ButtonBase
           type="button"
           disabled={!ready || zoom.value >= 4}
           onClick={() => scale(1)}
         >
           Zoom in
-        </button>
+        </ButtonBase>
       </div>
     </section>
   );
