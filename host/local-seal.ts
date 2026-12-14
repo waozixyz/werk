@@ -1,5 +1,5 @@
 import { decodeHex, encodeHex } from "ziran/bytes/hex";
-import { open, seal } from "ziran/crypto-module/xchacha20-poly1305";
+import { open, seal } from "ziran/crypto/xchacha20-poly1305";
 import { decodeUtf8, encodeUtf8 } from "ziran/text/utf8";
 
 const marker = "werkzeug-sealed-v1\n";

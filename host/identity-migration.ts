@@ -1,13 +1,13 @@
 import { parseJson } from "ziran";
 import { isObject } from "ziran/json/json";
-import { readRecovery, writeRecovery } from "ziran/mesh-module/recovery";
-import type { Recovery } from "ziran/mesh-module/recovery";
+import { readRecovery, writeRecovery } from "ziran/mesh/recovery";
+import type { Recovery } from "ziran/mesh/recovery";
 import type {
   DocumentWrite,
   ReadableDocuments,
   RemovableDocuments
 } from "ziran/storage/client";
-import { profileStore } from "waozi-apps/entity/profile";
+import { profileStore } from "waozi/entity/profile";
 import { accountFile, meshDeviceFile } from "./account-storage";
 import { accountKeys, applyLegacyProfile, legacyAccount } from "./legacy-identity";
 import type { LegacyAccount } from "./legacy-identity";

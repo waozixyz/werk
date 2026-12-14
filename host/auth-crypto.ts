@@ -1,6 +1,6 @@
 import { parseJson } from "ziran";
-import { hmacSha1, hmacSha256, hmacSha512 } from "ziran/crypto-module/hmac";
-import { sha256 } from "ziran/crypto-module/sha256";
+import { hmacSha1, hmacSha256, hmacSha512 } from "ziran/crypto/hmac";
+import { sha256 } from "ziran/crypto/sha256";
 import { isObject } from "ziran/json/json";
 
 export function authCrypto(raw: string): string | undefined {

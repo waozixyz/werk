@@ -18,8 +18,12 @@
 .gallery-toolbar button {
   background: var(--mui-secondary-container);
   color: var(--mui-secondary-on-container);
-  border-radius: 8px;
-  min-height: 28px;
+  border-radius: 20px;
+  min-height: 38px;
+  min-width: 0;
+  appearance: none;
+  border: 0px solid var(--mui-surface);
+  text-transform: none;
   padding: 5px 10px;
 }
 
@@ -53,7 +57,8 @@
   align-items: stretch;
   padding: 4px;
   gap: 7px;
-  border-radius: 10px;
+  border-radius: 14px;
+  border: 0px solid var(--mui-surface);
   color: var(--mui-text);
   background: var(--mui-surface-container);
   overflow: clip;
@@ -73,4 +78,27 @@
 .gallery-card span {
   display: block;
   overflow: clip;
+}
+
+.gallery-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+.gallery-empty h2 {
+  font-size: 24px;
+  font-weight: 500;
+}
+.gallery-empty p {
+  color: var(--mui-text-secondary);
+  max-width: 340px;
+}
+.gallery-empty button {
+  text-transform: none;
+  min-height: 44px;
 }

@@ -1,3 +1,6 @@
+import { createRoot } from "react";
+import { Tabs, Tab } from "@mui/material";
+import "../modes.css";
 import { parseJson, signal } from "ziran";
 import { focus } from "ziran";
 import { service } from "ziran";
@@ -758,32 +761,15 @@ function Content() {
   const date = view.value === 0 ? shown.value : selected.value;
   return (
     <div className="calendar-layout">
-      <nav className="calendar-toolbar" aria-label="Calendar view">
-        <button
-          type="button"
-          aria-pressed={view.value === 0}
-          disabled={busy.value}
-          onClick={() => changeView(0)}
-        >
-          Month
-        </button>
-        <button
-          type="button"
-          aria-pressed={view.value === 1}
-          disabled={busy.value}
-          onClick={() => changeView(1)}
-        >
-          Week
-        </button>
-        <button
-          type="button"
-          aria-pressed={view.value === 2}
-          disabled={busy.value}
-          onClick={() => changeView(2)}
-        >
-          Agenda
-        </button>
-      </nav>
+      <Tabs
+        className="werk-tabs"
+        value={view.value}
+        onChange={(_, value) => changeView(value)}
+      >
+        <Tab value={0} label="Month" disabled={busy.value} />
+        <Tab value={1} label="Week" disabled={busy.value} />
+        <Tab value={2} label="Agenda" disabled={busy.value} />
+      </Tabs>
       {view.value === 2 ? (
         <Agenda />
       ) : (
@@ -822,7 +808,7 @@ function Content() {
   );
 }
 
-export function hostedView() {
+function CalendarView() {
   return (
     <main
       className="calendar-root"
@@ -841,6 +827,12 @@ export function hostedView() {
       </p>
     </main>
   );
+}
+
+const renderView = createRoot(CalendarView);
+
+export function hostedView() {
+  return renderView();
 }
 
 export function hostedCommand(raw: string): string | undefined {

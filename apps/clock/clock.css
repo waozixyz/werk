@@ -21,21 +21,13 @@
   gap: 8px;
 }
 
-.clock-root button {
+.clock-row button {
   flex: 1;
-  min-height: 40px;
-  border: 1px solid var(--mui-outline, #bec7d1);
-  border-radius: 8px;
-  background: var(--mui-surface, #fff);
-  color: inherit;
+  min-width: 0;
+  min-height: 46px;
+  border-radius: 24px;
+  text-transform: none;
 }
-
-.clock-root button.clock-primary,
-.clock-root button[aria-pressed="true"] {
-  color: var(--mui-primary-on-container, #fff);
-  background: var(--mui-primary-container, #285eaf);
-}
-
 .clock-root button:disabled {
   opacity: 0.55;
 }
@@ -45,7 +37,7 @@
   flex: 1;
   flex-direction: column;
   justify-content: center;
-  gap: 18px;
+  gap: 26px;
   padding-bottom: 48px;
 }
 
@@ -55,12 +47,14 @@
 }
 
 #clock-display {
-  font-size: 56px;
+  font-size: 52px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
 #clock-date {
-  font-size: 18px;
+  font-size: 17px;
+  color: var(--mui-text-secondary);
 }
 
 .clock-status {

@@ -1,18 +1,43 @@
-# Werkzeug on Tao
+# Werkzeug on Ziran
 
-Run `../../../ziran install` in both `apps/waozi/werkzeug` and
-`apps/waozi/auth`. From the Werkzeug directory, `make check` checks the host
-and guest code and `make` builds `build/werkzeug.zx`. The host embeds Pass,
-Auth, Calculator, Clock, Calendar and Gallery as separate ZX images.
-Set `BUILD_DIR` to select the host image output directory.
+Run `make setup` in this SDK checkout to install the application locks and
+link the host and guests against the same SDK. Run `make check` to check the
+entry points and build the embedded tools. `make` builds `build/werkzeug.zx`.
+The TSX screens use the Ziran compiler and SDK implementations of `react`,
+`react-native` and `@mui/material`. Pass, Auth, Calculator, Clock, Calendar and
+Gallery run as separate ZX images. Linux and Android also load Task Manager
+and Workbook. `make web` bundles the browser Workbook editor in Werkzeug and
+writes `build/werkzeug-web.html`. The browser has no OS process service.
 
 Pass `--app auth` to open a tool directly or `--mini` to open Mini Home.
+`--bundle PATH` opens an external app image as its own tool with private
+storage and no Werkzeug services. A file that is not an app image, does not
+identify itself or uses a built-in tool id exits with status 1 and
+`Werkzeug: incompatible app bundle`.
 
-On Linux, run `make linux` in the Werkzeug directory to build `build/werk`.
-This executable embeds Task Manager and Workbook from their locked packages.
+On Linux, Workbook links to Gnumeric. Ensure `pkg-config` can resolve
+`libspreadsheet-1.12`, `libgsf-1`, `libgoffice-0.10` and `librsvg-2.0`.
+If using the Workbook sysroot, include its `usr/lib/pkgconfig` and
+architecture-specific `usr/lib` pkg-config directory in `PKG_CONFIG_PATH`.
+Run `make linux` in the Werkzeug directory to build `build/werk`.
+This executable embeds Task Manager and Workbook from the SDK checkout.
 Run `build/werk --app taskmgr` or
 `build/werk --app workbook` to open either directly. The Task Manager guest
 has exclusive access to its Linux process and X11 window service.
+
+`make linux` also builds `build/pass`, the command-line Pass generator. It
+takes the same options, `profiles.json` settings and exit statuses as the
+original `pass` command. It reads the master password from an argument,
+`LESSPASS_MASTER_PASSWORD`, a hidden prompt or an `openssl enc` vault, and
+`--copy` keeps the password on the X11 clipboard after the command exits
+without `xclip`.
+
+`build/werk auth list|code|import|rename|sites|remove` reads and changes Auth's
+accounts without opening a window. It loads the embedded Auth guest with the
+same record and crypto services as the tool, so its JSON, messages and exit
+statuses match the original `werk auth`. It reads otpauth links, Google
+Authenticator export links and unencrypted Aegis JSON from FILE or standard
+input, and works on this device's records until `werk sync` arrives.
 
 Workbook uses the host's Gnumeric module and private workspace document
 storage. Drag a supported spreadsheet onto the open Workbook tool to import
@@ -44,9 +69,14 @@ available for the original app.
 ## Android packaging
 
 `packaging/android/build.sh` takes an edition (`debug`, `unsigned`, or
-`signed`), the Tao entry, an APK path, a version code above 22, and the version
-name. It keeps the `xyz.waozi.pass` package, target SDK 36, and Werkzeug label
-and icon. `debug` supports private emulator builds. `unsigned` prepares an APK
+`signed`), the TSX entry, an APK path and a version code above 22. It reads the
+version name from `version.ts`, which also sets `werk --version` and
+`pass --version`. It keeps the `xyz.waozi.pass` package, target SDK 36, and Werkzeug label
+and icon. `make android` builds `build/werkzeug.apk` as Werkzeug Dev
+(`xyz.waozi.werkzeug.debug`). It installs beside the signed app. Full Android
+process visibility requires the DUMP and Usage Access grants described in
+Task Manager's README, applied to the Werkzeug Dev package. The host exposes
+that service only to the Task Manager guest. `unsigned` prepares an APK
 for an external signer. `signed` reads `WERK_RELEASE_KEYSTORE`, `KEY_ALIAS`,
 and `KEYSTORE_PASSWORD` from the environment and verifies the original Pass
 certificate fingerprint before putting the APK at its final path.

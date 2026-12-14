@@ -1,3 +1,4 @@
+import { Button, Typography } from "@mui/material";
 import { parseJson, signal } from "ziran";
 import type { ImageHandle } from "ziran";
 import { service } from "ziran";
@@ -565,6 +566,21 @@ function Grid() {
 }
 
 function Browse() {
+  if (folder.value.title === "" && folder.value.entries.length === 0) {
+    return (
+      <div className="gallery-empty">
+        <Typography variant="h5" component="h2">
+          Photos
+        </Typography>
+        <p role="status">{status.value}</p>
+        {available.value ? (
+          <Button variant="contained" disabled={pending.value !== ""} onClick={choose}>
+            Choose folder
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div className="gallery-browse">
       <div className="gallery-toolbar">

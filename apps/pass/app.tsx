@@ -1,3 +1,4 @@
+import { Button } from "@mui/material";
 import { parseJson, signal } from "ziran";
 import { focus } from "ziran";
 import { service } from "ziran";
@@ -7,7 +8,8 @@ import { documentClient } from "ziran/storage/client";
 import type { DocumentVersion, DocumentWrite } from "ziran/storage/client";
 import { byteLength } from "ziran/text/utf8";
 import { generate, fingerprint } from "./generate";
-import type { GenerationResult, PassOptions } from "./generate";
+import type { GenerationResult } from "./generate";
+import type { PassOptions } from "./recipe";
 import {
   clamp,
   profileError,
@@ -623,15 +625,16 @@ function Generator() {
       />
       <Master />
       <Options />
-      <button
+      <Button
+        variant="contained"
         type="button"
-        className="pass-primary"
+        className="pass-primary mui-filled"
         id="pass-generate"
         disabled={working.value || !ready.value}
         onClick={beginCurrent}
       >
         Generate
-      </button>
+      </Button>
       <label className="pass-field" htmlFor="pass-result">
         Generated password
         <input
@@ -641,9 +644,14 @@ function Generator() {
           placeholder="Password will appear here"
         />
       </label>
-      <button type="button" id="pass-copy" onClick={copy}>
+      <Button
+        id="pass-copy"
+        variant="outlined"
+        disabled={result.value === ""}
+        onClick={copy}
+      >
         Copy
-      </button>
+      </Button>
     </section>
   );
 }
@@ -660,7 +668,7 @@ function Profiles() {
       <button
         id="pass-save-profile"
         type="button"
-        className="pass-primary"
+        className="pass-primary mui-filled"
         disabled={!ready.value}
         onClick={saveProfile}
       >
@@ -717,7 +725,7 @@ function Preferences() {
       <button
         type="button"
         id="pass-save-settings"
-        className="pass-primary"
+        className="pass-primary mui-filled"
         onClick={saveDefaults}
       >
         Save Settings

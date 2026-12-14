@@ -1,4 +1,4 @@
-import { startStandaloneAccounts } from "waozi-apps/entity/profile";
+import { startStandaloneAccounts } from "waozi/entity/profile";
 import { privateDocuments } from "ziran/private-storage/scope";
 import { documents } from "ziran/storage/documents";
 import type { RemovableDocuments } from "ziran/storage/documents";

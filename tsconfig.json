@@ -2,10 +2,41 @@
   "extends": "../../../tsconfig.json",
   "compilerOptions": {
     "paths": {
-      "ziran/*": ["./modules/ziran/*.zx.d.ts", "./modules/ziran/*"],
-      "waozi-apps/*": ["./modules/waozi-apps/*.zx.d.ts", "./modules/waozi-apps/*"]
+      "@mui/material": ["../../../modules/mui/material.ts"],
+      "ziran/*": [
+        "./modules/ziran/*.zx.d.ts",
+        "./modules/ziran/*"
+      ],
+      "waozi/*": [
+        "./modules/waozi/*.zx.d.ts",
+        "./modules/waozi/*"
+      ],
+      "react": [
+        "../../../modules/react/index.ts"
+      ],
+      "react-native": [
+        "../../../modules/react/native.d.ts"
+      ],
+      "react-dom": [
+        "../../../modules/react/dom.ts"
+      ],
+      "react-dom/client": [
+        "../../../modules/react/client.ts"
+      ]
     }
   },
-  "include": ["app.tsx", "linux.tsx", "apps/**/*.ts", "apps/**/*.tsx", "host/**/*.ts", "host/**/*.tsx", "../../../types/**/*.d.ts"],
-  "exclude": ["modules"]
+  "include": [
+    "app.tsx",
+    "android.tsx",
+    "web.tsx",
+    "linux.tsx",
+    "apps/**/*.ts",
+    "apps/**/*.tsx",
+    "host/**/*.ts",
+    "host/**/*.tsx",
+    "../../../types/**/*.d.ts"
+  ],
+  "exclude": [
+    "modules"
+  ]
 }

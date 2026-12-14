@@ -1,16 +1,41 @@
 import { parseJson } from "ziran";
 import type { Resource } from "ziran";
 import { hasText, read, write } from "ziran/clipboard/clipboard";
-import { createWorkbook, openWorkbook } from "ziran/gnumeric/workbook";
+
 import type { Clipboard, Snapshot, Workbook } from "ziran/gnumeric/workbook";
 import { isObject } from "ziran/json/json";
+import { exportFile, importFile, poll as pollTransfer } from "ziran/files/transfer";
 import { privateDocumentPath } from "ziran/private-storage/scope";
-import { access } from "ziran/process/process";
+import { access, readText, rename, unlink, writeNewText } from "ziran/process/process";
+import { equalIgnoringCase } from "ziran/text/ascii";
 import { dataTree } from "./data";
 import type { DocumentSession } from "./workspace";
 
-const name = "workbook.gnumeric";
+export interface WorkbookEngine {
+  open: (path: string) => Workbook | null;
+  create: () => Workbook | null;
+  privateName: string;
+}
+
+const incoming = "incoming";
 const failed = JSON.stringify({ ok: false });
+const transferLimit = 67108864;
+const documentTypes = [
+  "application/x-gnumeric",
+  "application/vnd.oasis.opendocument.spreadsheet",
+  "text/csv"
+];
+const documentExtensions = ["gnumeric", "ods", "csv"];
+
+function lastIndex(text: string, mark: string): number {
+  let found = -1;
+  for (let index = 0; index < text.length; index++) {
+    if (text.charAt(index) === mark) {
+      found = index;
+    }
+  }
+  return found;
+}
 
 function result(value: unknown): string {
   return JSON.stringify({ ok: true, value });
@@ -87,18 +112,40 @@ function validArgs(op: string, args: unknown[]): boolean {
 }
 
 export function workbookSession(
+  engine: WorkbookEngine,
   grant: (token: number, image: Resource | undefined) => boolean
 ): DocumentSession {
   const folders = ["apps", "workbook", "documents"];
-  const path = privateDocumentPath(dataTree, folders, name);
+  const pointer = privateDocumentPath(dataTree, folders, "active.txt");
+  function fileName(index: number): string {
+    return index === 0
+      ? engine.privateName
+      : String(index + 1) + "-" + engine.privateName;
+  }
+  function file(index: number): string | undefined {
+    return privateDocumentPath(dataTree, folders, fileName(index));
+  }
+  function exists(index: number): boolean {
+    const path = file(index);
+    return path !== undefined && access(path);
+  }
+  const previous = pointer === undefined ? undefined : readText(pointer, 20);
+  const stored = previous === undefined ? 0 : Number(previous);
+  let slot =
+    stored > 0 && stored < 2147483647 && stored === Math.floor(stored) && exists(stored)
+      ? stored
+      : 0;
+  const path = file(slot);
   let workbook: Workbook | null =
-    path === undefined ? null : access(path) ? openWorkbook(path) : createWorkbook();
+    path === undefined ? null : access(path) ? engine.open(path) : engine.create();
   let id = 1;
   let nextSnapshot = 1;
   let snapshots: ({ token: number; snapshot: Snapshot } | undefined)[] = [];
   let nextRange = 0;
   let range: Clipboard | null = null;
   let chartTokens: boolean[] = [];
+  let transfer = 0;
+  let exporting = false;
 
   function close() {
     if (workbook !== null) {
@@ -115,23 +162,133 @@ export function workbookSession(
     chartTokens = [];
   }
 
-  function importDocument(selected: string): boolean {
-    const target = privateDocumentPath(dataTree, folders, name);
-    if (target === undefined) {
+  function activate(index: number, next: Workbook): boolean {
+    if (pointer === undefined) {
       return false;
     }
-    const imported = openWorkbook(selected);
-    if (!imported) {
-      return false;
-    }
-    if (!imported.save(target, true)) {
-      imported.free();
+    const temporary = pointer + ".tmp";
+    unlink(temporary);
+    if (!writeNewText(temporary, String(index)) || !rename(temporary, pointer)) {
+      unlink(temporary);
       return false;
     }
     close();
-    workbook = imported;
+    workbook = next;
+    slot = index;
     id++;
     return true;
+  }
+
+  function move(direction: number): boolean {
+    const index = slot + direction;
+    if (transfer !== 0 || index < 0) {
+      return false;
+    }
+    const path = file(index);
+    const next = path === undefined ? null : engine.open(path);
+    if (next === null) {
+      return false;
+    }
+    if (activate(index, next)) {
+      return true;
+    }
+    next.free();
+    return false;
+  }
+
+  function add(next: Workbook | null): boolean {
+    if (next === null) {
+      return false;
+    }
+    let index = slot;
+    while (exists(index)) {
+      index++;
+    }
+    const target = file(index);
+    if (transfer === 0 && target !== undefined && next.save(target, true)) {
+      if (activate(index, next)) {
+        return true;
+      }
+      unlink(target);
+    }
+    next.free();
+    return false;
+  }
+
+  function importDocument(selected: string): boolean {
+    return add(engine.open(selected));
+  }
+
+  function folder(): string | undefined {
+    const target = file(slot);
+    return target === undefined ? undefined : target.slice(0, lastIndex(target, "/"));
+  }
+
+  function startPick(saveAs: boolean): string {
+    const root = folder();
+    if (transfer !== 0 || root === undefined) {
+      return result("error");
+    }
+    const picker = {
+      title: saveAs ? "Save document" : "Open document",
+      confirm: saveAs ? "Save" : "Open",
+      cancel: "Cancel",
+      types: documentTypes
+    };
+    const output = "outgoing.gnumeric";
+    if (saveAs && (workbook === null || !workbook.save(root + "/" + output, true))) {
+      return result("error");
+    }
+    const started = saveAs
+      ? exportFile(picker, root, output, "workbook.gnumeric", transferLimit)
+      : importFile(picker, root, incoming, transferLimit);
+    if (started.state !== "started") {
+      return result("error");
+    }
+    transfer = started.id;
+    exporting = saveAs;
+    return result("pending");
+  }
+
+  function adopt(chosen: string): boolean {
+    const root = folder();
+    if (root === undefined) {
+      return false;
+    }
+    const source = root + "/" + incoming;
+    const dot = lastIndex(chosen, ".");
+    let extension = "";
+    for (let index = 0; dot >= 0 && index < documentExtensions.length; index++) {
+      if (equalIgnoringCase(chosen.slice(dot + 1), documentExtensions[index])) {
+        extension = documentExtensions[index];
+      }
+    }
+    const typed = source + "." + extension;
+    if (extension === "" || !rename(source, typed)) {
+      unlink(source);
+      return false;
+    }
+    const imported = importDocument(typed);
+    unlink(typed);
+    return imported;
+  }
+
+  function pollPick(): string {
+    if (transfer === 0) {
+      return result("error");
+    }
+    const status = pollTransfer(transfer);
+    if (status.state === "pending") {
+      return result("pending");
+    }
+    transfer = 0;
+    if (status.state === "cancelled") {
+      return result("cancelled");
+    }
+    if (status.state !== "done") {
+      return result("error");
+    }
+    return result(exporting || adopt(status.name) ? "ready" : "error");
   }
 
   function remember(snapshot: Snapshot | null): string {
@@ -179,7 +336,7 @@ export function workbookSession(
       return result(true);
     }
     if (op === "save") {
-      const target = privateDocumentPath(dataTree, folders, name);
+      const target = file(slot);
       return result(target !== undefined && book.save(target, true));
     }
     if (op === "isOds") {
@@ -350,7 +507,7 @@ export function workbookSession(
       return failed;
     }
     if (op === "document") {
-      return workbook ? result({ id, name }) : failed;
+      return workbook ? result({ id, name: fileName(slot) }) : failed;
     }
     if (op === "clipboardRead") {
       return result(read());
@@ -361,10 +518,26 @@ export function workbookSession(
     if (op === "clipboardHasText") {
       return result(hasText());
     }
+    if (op === "newDocument") {
+      return result(transfer === 0 && add(engine.create()));
+    }
+    if (op === "pick") {
+      return typeof args[0] === "boolean" ? startPick(args[0]) : failed;
+    }
+    if (op === "pickPoll") {
+      return pollPick();
+    }
     return workbook && request.id === id && validArgs(op, args)
       ? call(op, workbook, args)
       : failed;
   }
 
-  return { broker, importDocument, close };
+  return {
+    broker,
+    importDocument,
+    close,
+    move,
+    hasPrevious: () => slot > 0,
+    hasNext: () => exists(slot + 1)
+  };
 }

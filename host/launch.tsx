@@ -1,6 +1,7 @@
-import { print, type Resource } from "ziran";
-import { argv, exit } from "ziran/process/process";
-import type { EmbeddedBroker } from "ziran/embedded-app/embedded";
+import type { Element, Resource } from "ziran";
+import { argv, exit, writeError } from "ziran/process/process";
+import { openEmbeddedFile } from "ziran/embedded-app/embedded";
+import type { EmbeddedBroker, ExternalApp } from "ziran/embedded-app/embedded";
 import { homeTools } from "./catalog";
 import { createWorkspace } from "./workspace";
 import type { StartDocumentSession, WorkspaceTool } from "./workspace";
@@ -26,9 +27,44 @@ const images: Record<string, Resource | undefined> = {
 };
 
 interface NativeTool {
-  image: Resource;
+  image?: Resource;
+  view?: () => Element;
+  save?: () => boolean;
   broker?: EmbeddedBroker;
   documentSession?: StartDocumentSession;
+}
+
+function bundleTool(path: string, taken: string[]): WorkspaceTool | undefined {
+  let target: EmbeddedBroker | undefined;
+  const first = openEmbeddedFile(
+    path,
+    (name, request) => (target === undefined ? undefined : target(name, request)),
+    taken
+  );
+  if (first === undefined) {
+    return undefined;
+  }
+  const id = first.identity.id;
+  let waiting: ExternalApp | undefined = first;
+  return {
+    id,
+    name: first.identity.name,
+    detail: "",
+    open: (broker) => {
+      if (waiting !== undefined) {
+        const app = waiting;
+        waiting = undefined;
+        target = broker;
+        return app;
+      }
+      const app = openEmbeddedFile(path, broker, taken);
+      if (app !== undefined && app.identity.id !== id) {
+        app.close();
+        return undefined;
+      }
+      return app;
+    }
+  };
 }
 
 export function launchWerkzeug(
@@ -39,13 +75,15 @@ export function launchWerkzeug(
     const tool = homeTools[index];
     const nativeTool = nativeTools[tool.id];
     const image = nativeTool === undefined ? images[tool.id] : nativeTool.image;
-    if (image !== undefined) {
+    if (image !== undefined || nativeTool?.view !== undefined) {
       tools.push({
         id: tool.id,
         name: tool.name,
         detail: tool.detail,
         artwork: tool.artwork,
         image,
+        view: nativeTool?.view,
+        save: nativeTool?.save,
         broker: nativeTool === undefined ? undefined : nativeTool.broker,
         documentSession:
           nativeTool === undefined ? undefined : nativeTool.documentSession
@@ -57,6 +95,7 @@ export function launchWerkzeug(
   let initialTool = "";
   let direct = false;
   let mini = false;
+  let bundle: string | undefined;
   for (let index = 1; index < args.length; index++) {
     const arg = args[index];
     if (arg === "--app") {
@@ -69,8 +108,28 @@ export function launchWerkzeug(
     } else if (arg.startsWith("--app=")) {
       direct = true;
       initialTool = arg.slice(6);
+    } else if (arg === "--bundle") {
+      bundle = index + 1 < args.length ? args[++index] : "";
+    } else if (arg.startsWith("--bundle=")) {
+      bundle = arg.slice(9);
     } else if (arg === "--mini") {
       mini = true;
+    }
+  }
+
+  if (bundle !== undefined) {
+    const taken: string[] = [];
+    for (let index = 0; index < homeTools.length; index++) {
+      taken.push(homeTools[index].id);
+    }
+    const external = bundle === "" ? undefined : bundleTool(bundle, taken);
+    if (external === undefined) {
+      writeError("Werkzeug: incompatible app bundle\n");
+      exit(1);
+    } else {
+      tools.push(external);
+      direct = true;
+      initialTool = external.id;
     }
   }
 
@@ -82,7 +141,7 @@ export function launchWerkzeug(
     }
   }
   if (direct && selected === undefined) {
-    print("Werkzeug: app is unavailable");
+    writeError("Werkzeug: app is unavailable\n");
     exit(1);
   }
   const workspace = createWorkspace({

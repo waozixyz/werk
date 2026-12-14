@@ -1,3 +1,6 @@
+import { createRoot } from "react";
+import { Tabs, Tab } from "@mui/material";
+import "../modes.css";
 import { bounds, focus, parseJson, signal } from "ziran";
 import type { KeyEvent } from "ziran";
 import { service } from "ziran";
@@ -332,7 +335,13 @@ function press(key: PadKey): void {
 }
 
 function Key({ value, index, wide }: { value: PadKey; index: number; wide: boolean }) {
-  const active = value.highlighted ? " calc-active" : "";
+  const active = value.highlighted
+    ? " calc-active"
+    : value.label === "C"
+      ? " calc-clear"
+      : ["+", "−", "×", "÷", "⌫", "(", ")"].includes(value.label)
+        ? " calc-operation"
+        : "";
   const width = wide ? " calc-wide" : "";
   return (
     <button
@@ -353,7 +362,7 @@ function Pad() {
   const rows: number[] = advanced ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 1, 2, 3, 4];
   const indices: number[] = advanced ? [0, 1, 2, 3, 4] : [0, 1, 2, 3];
   return (
-    <div className="calc-pad">
+    <div className={advanced ? "calc-pad calc-advanced" : "calc-pad"}>
       {rows.map((row) => (
         <div className="calc-row" key={row}>
           {indices.map((column) => {
@@ -372,26 +381,18 @@ function Pad() {
   );
 }
 
-export function hostedView() {
+function Calculator() {
   return (
     <main className="calc-root" onFrame={frame} onKeyDown={keyboard}>
       <div className="calc-panel">
-        <nav className="calc-row" aria-label="Calculator mode">
-          <button
-            type="button"
-            aria-pressed={!scientific.value}
-            onClick={() => changeMode(false)}
-          >
-            Basic
-          </button>
-          <button
-            type="button"
-            aria-pressed={scientific.value}
-            onClick={() => changeMode(true)}
-          >
-            Scientific
-          </button>
-        </nav>
+        <Tabs
+          className="werk-tabs"
+          value={scientific.value ? 1 : 0}
+          onChange={(_, value) => changeMode(value === 1)}
+        >
+          <Tab value={0} label="Basic" />
+          <Tab value={1} label="Scientific" />
+        </Tabs>
         <div
           className="calc-display"
           id="calculator-display"
@@ -422,6 +423,12 @@ export function hostedView() {
       </div>
     </main>
   );
+}
+
+const renderView = createRoot(Calculator);
+
+export function hostedView() {
+  return renderView();
 }
 
 export function hostedCommand(raw: string): string | undefined {

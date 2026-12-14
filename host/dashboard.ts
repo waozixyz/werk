@@ -218,6 +218,10 @@ export function dashboard(
     return true;
   }
 
+  function status(): string {
+    return message;
+  }
+
   function save(): boolean {
     const current = draft;
     if (current === undefined || pending !== undefined) {
@@ -235,7 +239,8 @@ export function dashboard(
     }
     message = "saving";
     poll();
-    return message === "saving" || message === "saved";
+    const result = status();
+    return result === "saving" || result === "saved";
   }
 
   return {
@@ -248,6 +253,6 @@ export function dashboard(
     move,
     save,
     poll,
-    status: () => message
+    status
   };
 }

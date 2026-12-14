@@ -1,3 +1,5 @@
+import { View } from "react-native";
+import { Button, Typography } from "@mui/material";
 import {
   bounds,
   close as finishClose,
@@ -6,14 +8,14 @@ import {
   readData,
   signal
 } from "ziran";
-import type { Resource } from "ziran";
+import type { Element, Resource } from "ziran";
 import { openEmbedded } from "ziran/embedded-app/embedded";
 import type { EmbeddedApp, EmbeddedBroker } from "ziran/embedded-app/embedded";
 import { modes } from "ziran/app/protocol";
 import { exit } from "ziran/process/process";
 import { isObject } from "ziran/json/json";
 import { systemTheme } from "ziran/mui/system";
-import { cancelAccount, ProfileScreen } from "waozi-apps/entity/profile";
+import { cancelAccount, ProfileScreen } from "waozi/entity/profile";
 import type { HomeTool } from "./catalog";
 import { toolBroker } from "./broker";
 import { hostData } from "./data";
@@ -27,10 +29,18 @@ import { recordsService } from "./record-service";
 import { passClipboard } from "./pass-clipboard";
 import { cancelPassDevice, passDevice } from "./pass-device";
 import { passServices } from "./pass-services";
+import { version } from "../version";
 import "./workspace.css";
 
-export interface WorkspaceTool extends HomeTool {
-  image: Resource;
+export interface WorkspaceTool {
+  id: string;
+  name: string;
+  detail: string;
+  artwork?: Resource;
+  image?: Resource;
+  view?: () => Element;
+  save?: () => boolean;
+  open?: (broker: EmbeddedBroker) => EmbeddedApp | undefined;
   broker?: EmbeddedBroker;
   documentSession?: StartDocumentSession;
 }
@@ -42,6 +52,9 @@ export type StartDocumentSession = (
 export interface DocumentSession {
   broker: EmbeddedBroker;
   importDocument: (path: string) => boolean;
+  move: (direction: number) => boolean;
+  hasNext: () => boolean;
+  hasPrevious: () => boolean;
   close: () => void;
 }
 
@@ -56,7 +69,19 @@ export function createWorkspace(options: WorkspaceOptions) {
   const appearance = systemTheme();
   const clipboard = passClipboard();
   const key = localKey();
-  const data = hostData(options.tools.map((tool) => tool.id));
+  const listed: HomeTool[] = [];
+  for (let index = 0; index < options.tools.length; index++) {
+    const tool = options.tools[index];
+    if (tool.artwork !== undefined) {
+      listed.push({
+        id: tool.id,
+        name: tool.name,
+        detail: tool.detail,
+        artwork: tool.artwork
+      });
+    }
+  }
+  const data = hostData(listed.map((tool) => tool.id));
   const account = identity(key);
   const locale = () => readData("entity", "language", 0);
   const active = signal<WorkspaceTool | undefined>(undefined);
@@ -64,6 +89,7 @@ export function createWorkspace(options: WorkspaceOptions) {
   const problem = signal("");
   const previews = galleryPreview(data.gallery);
   let child: EmbeddedApp | undefined;
+  let waitingForLayout = false;
   let document: DocumentSession | undefined;
   let closeToolServices: (() => void) | undefined;
   let requested = options.initialTool;
@@ -88,11 +114,11 @@ export function createWorkspace(options: WorkspaceOptions) {
   }
 
   function detach(): boolean {
+    if (!saved()) {
+      problem.value = "Unable to save changes.";
+      return false;
+    }
     if (child !== undefined) {
-      if (command(child, modes.save) === "failed") {
-        problem.value = "Unable to save changes.";
-        return false;
-      }
       child.close();
       child = undefined;
     }
@@ -132,6 +158,11 @@ export function createWorkspace(options: WorkspaceOptions) {
         if (detach()) {
           problem.value = "";
           previews.close();
+          if (tool.view !== undefined) {
+            active.value = tool;
+            screen.value = "tool";
+            return true;
+          }
           const pass = tool.id === "pass" ? passServices() : undefined;
           const records =
             tool.id === "auth"
@@ -195,10 +226,13 @@ export function createWorkspace(options: WorkspaceOptions) {
             }
             return tool.broker === undefined ? undefined : tool.broker(name, request);
           };
-          const instance = openEmbedded(
-            tool.image,
-            toolBroker(data.tool(tool.id), broker)
-          );
+          const toolServices = toolBroker(data.tool(tool.id), broker);
+          const instance =
+            tool.open !== undefined
+              ? tool.open(toolServices)
+              : tool.image === undefined
+                ? undefined
+                : openEmbedded(tool.image, toolServices);
           if (instance === undefined) {
             if (pass !== undefined) {
               pass.close();
@@ -235,6 +269,10 @@ export function createWorkspace(options: WorkspaceOptions) {
   }
 
   function saved(): boolean {
+    const tool = active.value;
+    if (tool !== undefined && tool.save !== undefined) {
+      return tool.save();
+    }
     return child === undefined || command(child, modes.save) !== "failed";
   }
 
@@ -332,12 +370,19 @@ export function createWorkspace(options: WorkspaceOptions) {
         return true;
       }
     }
+    if (
+      child !== undefined &&
+      waitingForLayout &&
+      bounds("werk-tool-content") !== undefined
+    ) {
+      return true;
+    }
     const previewChanged = screen.value === "home" && previews.frame();
     return storageChanged || accountChanged || themeChanged || previewChanged;
   }
 
   const Home = createHome({
-    tools: options.tools,
+    tools: listed,
     layout: data.layout,
     open: (id) => {
       requested = "";
@@ -357,15 +402,36 @@ export function createWorkspace(options: WorkspaceOptions) {
   });
 
   function ToolView() {
+    const tool = active.value;
+    if (tool !== undefined && tool.view !== undefined) {
+      return tool.view();
+    }
     const area = bounds("werk-tool-content");
+    waitingForLayout = area === undefined;
     return child !== undefined && area !== undefined
       ? (child.view(area) ?? null)
       : null;
   }
 
+  function moveDocument(direction: number) {
+    if (child === undefined || document === undefined) {
+      return;
+    }
+    problem.value =
+      command(child, modes.save) === "saved" &&
+      document.move(direction) &&
+      command(child, modes.command, "documentChanged") === "opened"
+        ? ""
+        : "Unable to switch workbooks.";
+  }
+
   function ToolTitle() {
     const tool = active.value;
-    return tool === undefined ? null : <h1>{tool.name}</h1>;
+    return tool === undefined ? null : (
+      <Typography component="h1" variant="h6" className="werk-tool-title">
+        {tool.name}
+      </Typography>
+    );
   }
 
   function Workspace() {
@@ -386,12 +452,18 @@ export function createWorkspace(options: WorkspaceOptions) {
           <Home />
         ) : (
           <div className="werk-open-screen">
-            <header className="werk-open-toolbar">
-              <button id="werk-back" onClick={back}>
-                Home
-              </button>
+            <View className="werk-open-toolbar" style={{ flexDirection: "row" }}>
+              <Button id="werk-back" onClick={back}>
+                ‹ Home
+              </Button>
               <ToolTitle />
-            </header>
+              {document !== undefined && document.hasPrevious() ? (
+                <Button onClick={() => moveDocument(-1)}>Previous</Button>
+              ) : null}
+              {document !== undefined && document.hasNext() ? (
+                <Button onClick={() => moveDocument(1)}>Next</Button>
+              ) : null}
+            </View>
             {screen.value === "profile" ? (
               <div className="werk-profile-content">
                 <ProfileScreen
@@ -400,6 +472,9 @@ export function createWorkspace(options: WorkspaceOptions) {
                   pictureApp="werk"
                   unlocked={options.unlocked}
                 />
+                <p id="werk-about" className="werk-about">
+                  Werkzeug {version}
+                </p>
               </div>
             ) : (
               <section id="werk-tool-content">

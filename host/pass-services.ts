@@ -1,7 +1,7 @@
 import { parseJson } from "ziran";
-import { start, poll, cancel } from "ziran/crypto-module/pbkdf2";
-import type { Result } from "ziran/crypto-module/pbkdf2";
-import { digestSha256 } from "ziran/crypto-module/sha256";
+import { start, poll, cancel } from "ziran/crypto/pbkdf2";
+import type { Result } from "ziran/crypto/pbkdf2";
+import { digestSha256 } from "ziran/crypto/sha256";
 import { isObject } from "ziran/json/json";
 
 const rejected = JSON.stringify({ state: "error", error: "request" });

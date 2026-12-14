@@ -1,3 +1,4 @@
+import { Typography, Button } from "@mui/material";
 import { appRows } from "../../apps/catalog";
 import { appTiles } from "../../apps/tiles";
 import { bounds, viewport } from "ziran";
@@ -5,7 +6,7 @@ import type { ImageHandle } from "ziran";
 import { dragGesture } from "ziran/ui/drag";
 import type { DragPoint } from "ziran/ui/drag";
 import { now } from "ziran/time/time";
-import { ProfilePicture, profilePicture } from "waozi-apps/entity/profile";
+import { ProfilePicture, profilePicture } from "waozi/entity/profile";
 import type { HomeTool } from "./catalog";
 import { hidden, pinned, widget } from "./dashboard";
 import type { DashboardEntry, DashboardState } from "./dashboard";
@@ -228,7 +229,7 @@ export function createHome(options: HomeOptions) {
     if (options.mini) {
       return <Mini width={view.width - 32} height={view.height - 32} />;
     }
-    const margin = view.width < 360 ? 12 : 20;
+    const margin = view.width < 360 ? 12 : 16;
     const width = Math.max(1, Math.min(1100, Math.floor(view.width - 2 * margin)));
     const columns = width < 300 ? 1 : width < 600 ? 2 : width < 900 ? 3 : 4;
     const cardWidth = Math.floor((width - 12 * (columns - 1)) / columns);
@@ -252,41 +253,43 @@ export function createHome(options: HomeOptions) {
         onFrame={frame}
       >
         <header className="werk-top-bar" style={"width:" + width + "px"}>
-          <h1>Werkzeug</h1>
+          <Typography variant="h5" component="h1">
+            Werkzeug
+          </Typography>
           {editing ? (
             <div className="werk-top-actions">
-              <button
+              <Button
                 id="werk-cancel"
                 disabled={layout.status() === "saving"}
                 onClick={() => layout.cancel()}
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 id="werk-save"
-                className="mui-filled"
+                variant="contained"
                 disabled={layout.status() === "saving"}
                 onClick={() => {
                   layout.save();
                 }}
               >
                 Done
-              </button>
+              </Button>
             </div>
           ) : (
             <div className="werk-top-actions">
               <button
                 id="werk-edit"
-                className="werk-top-icon"
+                className="werk-top-icon mui-text"
                 aria-label="Edit Home"
                 title="Edit Home"
                 onClick={() => layout.begin()}
               >
-                <span aria-hidden={true}>✎</span>
+                <span className="werk-edit-label">Edit</span>
               </button>
               <button
                 id="werk-profile"
-                className="werk-top-icon"
+                className="werk-top-icon mui-text"
                 aria-label="Profile"
                 title="Profile"
                 onClick={options.profile}

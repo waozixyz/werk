@@ -1,6 +1,11 @@
 import { launchWerkzeug } from "./host/launch";
 
-const { Workspace, close, mini, title } = launchWerkzeug();
+import { nativeWorkbook } from "./host/native-workbook";
+import workbook from "./build/workbook.zx.bin";
+
+const { Workspace, close, mini, title } = launchWerkzeug({
+  workbook: { image: workbook, documentSession: nativeWorkbook }
+});
 
 export default (
   <window

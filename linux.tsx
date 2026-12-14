@@ -1,21 +1,21 @@
-import { service } from "ziran";
-import { launchWerkzeug } from "./host/launch";
-import { workbookSession } from "./host/workbook";
+import { nativeWorkbook } from "./host/native-workbook";
 import taskmgr from "./build/taskmgr.zx.bin";
-import workbook from "./build/workbook.zx.bin";
+import { print } from "ziran";
+import { argv, exit } from "ziran/process/process";
+import { authCommand } from "./host/auth-command";
+import { launchDevice } from "./host/device";
+import { version } from "./version";
 
-const monitor = service("taskmgr");
+const words = argv();
+if (words.length === 2 && (words[1] === "--version" || words[1] === "-v")) {
+  print("werk " + version);
+  exit(0);
+}
+if (words.length > 1 && words[1] === "auth") {
+  exit(authCommand(words));
+}
 
-const { Workspace, close, mini, title } = launchWerkzeug({
-  taskmgr: {
-    image: taskmgr,
-    broker: (name, request) => (name === "taskmgr" ? monitor(request) : undefined)
-  },
-  workbook: {
-    image: workbook,
-    documentSession: workbookSession
-  }
-});
+const { Workspace, close, mini, title } = launchDevice(taskmgr, nativeWorkbook);
 
 export default (
   <window

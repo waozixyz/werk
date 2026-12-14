@@ -9,14 +9,19 @@
 .werk-open-toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 56px;
+  gap: 4px;
+  min-height: 52px;
+  background: var(--mui-surface);
+  border-bottom: 1px solid var(--mui-divider);
   flex-shrink: 0;
-  padding: 0 16px;
+  padding: 0 8px;
 }
-.werk-open-toolbar h1 {
+.werk-tool-title {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  font-size: 21px;
+  font-weight: 500;
+  font-size: 18px;
 }
 .werk-profile-content,
 #werk-tool-content {
@@ -26,8 +31,17 @@
 }
 .werk-profile-content {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   padding: 0 12px;
+}
+.werk-about {
+  align-self: stretch;
+  text-align: center;
+  margin: 24px 0 16px;
+  font-size: var(--mui-caption-size);
+  line-height: var(--mui-caption-line-height);
+  color: var(--mui-text-secondary);
 }
 .werk-workspace-error {
   position: fixed;
@@ -37,4 +51,28 @@
   color: var(--mui-error-main);
   background: var(--mui-surface);
   border-radius: 12px;
+}
+
+.werk-workspace .werk-open-toolbar button {
+  min-width: 0;
+  padding: 6px 8px;
+  text-transform: none;
+}
+#werk-tool-content {
+  background: var(--mui-surface);
+}
+#werk-tool-content > div[data-ziran-scope] {
+  height: 100%;
+  min-height: 0;
+}
+
+#werk-tool-content .wb-window.wb-touch:not(.wb-dark):not(.wb-light) {
+  --wb-bar: var(--mui-surface);
+  --wb-header: var(--mui-surface-container);
+  --wb-line: var(--mui-divider);
+  --wb-ink: var(--mui-text);
+  --wb-field: var(--mui-surface);
+  --wb-active: var(--mui-primary-container);
+  --wb-on-active: var(--mui-primary-on-container);
+  --wb-accent: var(--mui-primary-main);
 }

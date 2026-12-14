@@ -77,8 +77,9 @@
   min-height: 0;
   flex-shrink: 0;
   overflow: hidden;
-  border-radius: 20px;
-  border: 1px solid transparent;
+  border-radius: 16px;
+  box-shadow: none;
+  border: 1px solid rgba(128, 136, 146, 0.22);
   background: var(--mui-surface);
   color: var(--mui-text);
 }
@@ -94,14 +95,15 @@
   border-color: var(--mui-primary-main);
 }
 .werk-home .werk-widget {
-  height: 210px;
+  height: 148px;
   gap: 7px;
-  padding: 14px 15px;
-  text-align: start;
+  padding: 14px;
+  text-align: left;
+  text-transform: none;
 }
 .werk-widget-title {
   display: block;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 500;
 }
 .werk-widget-clock,
@@ -116,39 +118,16 @@
 .werk-clock-time,
 .werk-clock-small {
   display: block;
-  padding-top: 9px;
-  font-size: 48px;
+  padding-top: 4px;
+  font-size: 34px;
   font-weight: 500;
 }
 .werk-clock-small {
-  font-size: 38px;
+  font-size: 30px;
 }
 .werk-widget-date {
   display: block;
   font-size: 13px;
-}
-.werk-clock-arc {
-  width: 82%;
-  height: 32px;
-  margin: auto auto 0;
-  border: 2px solid #d8c7e5;
-  border-bottom: 0;
-  border-radius: 100px 100px 0 0;
-  align-items: flex-end;
-  padding: 5px 14px 0 0;
-}
-.werk-clock-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 8px;
-  background: #d2b3f3;
-}
-.werk-clock-horizon {
-  width: 23px;
-  height: 8px;
-  margin: 0 auto;
-  border: 1px solid #83738f;
-  border-radius: 12px 12px 0 0;
 }
 .werk-widget-calendar {
   padding-top: 6px;
@@ -186,7 +165,6 @@
   color: var(--mui-primary-on-container);
   background: var(--mui-primary-container);
 }
-.werk-widget-art,
 .werk-home .werk-tile {
   align-items: center;
   justify-content: center;
@@ -195,8 +173,8 @@
   padding: 0 4px;
 }
 .werk-widget-image {
-  width: 80px;
-  height: 80px;
+  width: 30px;
+  height: 30px;
   object-fit: contain;
 }
 .werk-widget-detail,
@@ -257,4 +235,27 @@
 }
 .werk-empty {
   padding: 20px 0;
+}
+
+.werk-widget-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.werk-widget-art {
+  justify-content: flex-end;
+}
+.werk-widget-detail,
+.werk-widget-date {
+  font-weight: 400;
+  color: var(--mui-text-secondary);
+  line-height: 19px;
+}
+.werk-home .werk-edit-label {
+  font-size: 14px;
+  text-transform: none;
+}
+.werk-top-bar .werk-top-actions button {
+  text-transform: none;
 }

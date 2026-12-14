@@ -67,10 +67,6 @@ function Clock(props: { seconds: number; narrow: boolean }) {
         {current.time}
       </span>
       <span className="werk-widget-date">{current.date}</span>
-      <div className="werk-clock-arc" aria-hidden="true">
-        <div className="werk-clock-dot" />
-      </div>
-      <div className="werk-clock-horizon" aria-hidden="true" />
     </div>
   );
 }
@@ -80,7 +76,7 @@ function Calendar(props: { seconds: number }) {
   return (
     <div className="werk-widget-calendar">
       <span className="werk-widget-date">{current.month}</span>
-      <span className="werk-calendar-date">{current.date}</span>
+
       <div className="werk-week">
         {current.days.map((day, at) => (
           <div className="werk-week-day" key={day}>
@@ -126,13 +122,16 @@ export function HomeWidget(props: {
     <button
       id={"werk-widget-" + id}
       key={props.key}
-      className={"werk-card werk-widget" + (id === "pass" ? " werk-card-accent" : "")}
+      className="werk-card werk-widget mui-card"
       style={"width:" + props.width + "px"}
       aria-label={props.tool.name}
       name={props.tool.name}
       onClick={() => props.open(id)}
     >
-      <span className="werk-widget-title">{props.tool.name}</span>
+      <div className="werk-widget-header">
+        <img src={props.tool.artwork} alt="" className="werk-widget-image" />
+        <span className="werk-widget-title">{props.tool.name}</span>
+      </div>
       {id === "clock" ? (
         <Clock seconds={props.seconds} narrow={props.width < 180} />
       ) : id === "calendar" ? (
@@ -141,7 +140,6 @@ export function HomeWidget(props: {
         <Photos images={props.previews} />
       ) : (
         <div className="werk-widget-art">
-          <img src={props.tool.artwork} alt="" className="werk-widget-image" />
           <span className="werk-widget-detail">
             {gallery ? "Choose a folder" : props.tool.detail}
           </span>

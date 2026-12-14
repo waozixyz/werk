@@ -1,8 +1,8 @@
 import { decodeHex, encodeHex } from "ziran/bytes/hex";
 import { generate, publicKey, sign, verify } from "ziran/mldsa44/keys";
-import { publicId, validate } from "ziran/mesh-module/keys";
-import { nodeOrigin } from "ziran/mesh-module/origin";
-import type { Recovery } from "ziran/mesh-module/recovery";
+import { publicId, validate } from "ziran/mesh/keys";
+import { nodeOrigin } from "ziran/mesh/origin";
+import type { Recovery } from "ziran/mesh/recovery";
 import { byteLength } from "ziran/text/utf8";
 
 export const accountKeys = { generate, publicKey, sign, verify };

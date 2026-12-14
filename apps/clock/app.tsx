@@ -1,3 +1,6 @@
+import { createRoot } from "react";
+import { Tabs, Tab, Button } from "@mui/material";
+import "../modes.css";
 import { localTime, parseJson, signal } from "ziran";
 import { service } from "ziran";
 import { modes } from "ziran/app/protocol";
@@ -154,45 +157,38 @@ function change(reset: boolean): void {
   }
 }
 
-export function hostedView() {
+function Clock() {
   return (
     <main className="clock-root" onFrame={frame}>
       <div className="clock-panel">
-        <nav className="clock-row" aria-label="Clock view">
-          <button
-            type="button"
-            aria-pressed={!showStopwatch.value}
-            onClick={() => switchView(false)}
-          >
-            Clock
-          </button>
-          <button
-            type="button"
-            aria-pressed={showStopwatch.value}
-            onClick={() => switchView(true)}
-          >
-            Stopwatch
-          </button>
-        </nav>
+        <Tabs
+          className="werk-tabs"
+          value={showStopwatch.value ? 1 : 0}
+          onChange={(_, value) => switchView(value === 1)}
+        >
+          <Tab value={0} label="Clock" />
+          <Tab value={1} label="Stopwatch" />
+        </Tabs>
         <div className="clock-face">
           <p id="clock-display">{display.value}</p>
           {showStopwatch.value ? (
             <div className="clock-row">
-              <button
+              <Button
                 type="button"
-                className="clock-primary"
+                variant="contained"
+                color={running.value ? "error" : "primary"}
                 disabled={!canChange.value}
                 onClick={() => change(false)}
               >
                 {running.value ? "Stop" : "Start"}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={!canChange.value}
                 onClick={() => change(true)}
               >
                 Reset
-              </button>
+              </Button>
             </div>
           ) : (
             <p id="clock-date">{date.value}</p>
@@ -204,6 +200,12 @@ export function hostedView() {
       </div>
     </main>
   );
+}
+
+const renderView = createRoot(Clock);
+
+export function hostedView() {
+  return renderView();
 }
 
 export function hostedCommand(raw: string): string | undefined {

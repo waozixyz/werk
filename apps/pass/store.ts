@@ -4,8 +4,8 @@ import type {
   DocumentVersion,
   DocumentWrite
 } from "ziran/storage/client";
-import { defaultOptions } from "./generate";
-import type { PassOptions } from "./generate";
+import { defaultOptions } from "./recipe";
+import type { PassOptions } from "./recipe";
 
 export interface Settings {
   autoCopy: boolean;

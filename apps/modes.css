@@ -1,0 +1,28 @@
+.werk-tabs {
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+  padding: 4px;
+  background: var(--mui-surface-container);
+  border-radius: 24px;
+  flex-shrink: 0;
+}
+.werk-tabs button.mui-nav-tab {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0px solid var(--mui-surface-container);
+  border-radius: 20px;
+  text-transform: none;
+  font-size: 14px;
+  font-weight: 500;
+  background: var(--mui-surface-container);
+  color: var(--mui-text-secondary);
+}
+.werk-tabs button.mui-nav-tab[aria-selected="true"] {
+  background: var(--mui-primary-container);
+  color: var(--mui-primary-on-container);
+  border-color: var(--mui-primary-container);
+}

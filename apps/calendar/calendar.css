@@ -42,7 +42,8 @@
 }
 
 .calendar-root h2 {
-  font-size: 16px;
+  font-size: 18px;
+  font-weight: 500;
 }
 
 .calendar-root button,
@@ -57,6 +58,19 @@
   color: inherit;
 }
 
+.calendar-root button {
+  appearance: none;
+  min-width: 0;
+  border: 0px solid var(--mui-surface);
+  border-radius: 20px;
+  min-height: 38px;
+  color: var(--mui-primary-main);
+  text-transform: none;
+}
+.calendar-weekdays {
+  font-size: 12px;
+  color: var(--mui-text-secondary);
+}
 .calendar-root button:disabled {
   opacity: 0.55;
 }
@@ -89,6 +103,9 @@
 }
 
 .calendar-root .calendar-day {
+  color: var(--mui-text);
+  font-size: 15px;
+  justify-content: center;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -101,9 +118,9 @@
   opacity: 0.65;
 }
 
-.calendar-today {
+.calendar-root .calendar-today {
   font-weight: 700;
-  text-decoration: underline;
+  border: 1px solid var(--mui-primary-main);
 }
 
 .calendar-dot {
@@ -122,6 +139,9 @@
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
+  border-radius: 12px;
+  background: var(--mui-surface-container);
+  color: var(--mui-text);
   border-left-width: 4px;
   width: 100%;
   min-height: 52px;

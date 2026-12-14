@@ -1,7 +1,7 @@
 import { parseJson } from "ziran";
 import { service } from "ziran";
 import { decodeHex, encodeHex } from "ziran/bytes/hex";
-import { blake2b } from "ziran/crypto-module/blake2b";
+import { blake2b } from "ziran/crypto/blake2b";
 import { isObject } from "ziran/json/json";
 import { encodeUtf8 } from "ziran/text/utf8";
 
