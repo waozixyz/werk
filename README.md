@@ -90,3 +90,17 @@ that service only to the Task Manager guest. `unsigned` prepares an APK
 for an external signer. `signed` reads `WERK_RELEASE_KEYSTORE`, `KEY_ALIAS`,
 and `KEYSTORE_PASSWORD` from the environment and verifies the original Pass
 certificate fingerprint before putting the APK at its final path.
+
+## Website
+
+[Werkzeug](https://werk.waozi.xyz/) links to the [browser app](https://werk.waozi.xyz/app/).
+Run `make site` after setup with Python 3.11+ and ImageMagick installed. Serve
+an extracted `build/werkzeug-site.zip` at the site root to preview it. With
+Cloudflare Pages access, `make deploy-site` rebuilds and publishes to the
+existing `pass` project, shared by werk.waozi.xyz and pass.waozi.xyz.
+
+The landing page lives in `site/`. The build reads tool names from the app
+catalog and resizes its artwork. Add a description to `packaging/web/site.py`
+when adding a browser tool. Each direct link uses the app’s `--app` argument.
+Runtime files share a content-addressed directory, so one deployment updates
+JavaScript, Wasm, workers and the ZX image together.

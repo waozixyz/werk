@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Werkzeug — Everyday browser tools by Waozi Studio</title>
+  <meta name="description" content="Open a calculator, check your calendar, edit a spreadsheet or generate a password. Werkzeug brings free, open-source tools to your browser. No install needed.">
+  <link rel="canonical" href="https://werk.waozi.xyz/">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#ffdbb1">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Waozi Studio">
+  <meta property="og:url" content="https://werk.waozi.xyz/">
+  <meta property="og:title" content="Werkzeug — Your everyday toolbox">
+  <meta property="og:description" content="From quick calculations to spreadsheets, open the tool you need right in your browser.">
+  <meta property="og:image" content="https://werk.waozi.xyz/images/werkzeug.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Werkzeug above a lakeside desk with a purple clock and calculator">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Werkzeug — Your everyday toolbox">
+  <meta name="twitter:description" content="Free, open-source tools for your browser, from a calculator to a spreadsheet editor.">
+  <meta name="twitter:image" content="https://werk.waozi.xyz/images/werkzeug.jpg">
+  <meta name="twitter:image:alt" content="Werkzeug above a lakeside desk with a purple clock and calculator">
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"WebApplication","name":"Werkzeug",
+     "url":"https://werk.waozi.xyz/","image":"https://werk.waozi.xyz/images/werkzeug.jpg",
+     "applicationCategory":"UtilitiesApplication","operatingSystem":"Web browser",
+     "author":{"@type":"Organization","name":"Waozi Studio","url":"https://waozi.xyz/"},
+     "offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+  </script>
+  <script>
+    const query = new URLSearchParams(location.search);
+    if (self !== top || query.has('mini') || query.has('arg') || matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+      if (query.has('mini')) query.append('arg', '--mini');
+      location.replace('/app/' + (query.size ? '?' + query : ''));
+    }
+  </script>
+  <link rel="preload" href="/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/home.css?v=$style">
+</head>
+<body>
+  <header>
+    <a href="https://waozi.xyz/"><span aria-hidden="true">←</span> Waozi Studio</a>
+    <nav aria-label="Main"><a href="#tools">Tools</a><a href="/app/">Open app <span aria-hidden="true">↗</span></a></nav>
+  </header>
+  <main>
+    <section class="vista" aria-labelledby="name">
+      <picture>
+        <source media="(max-width: 680px)" srcset="/images/workshop-mobile.webp">
+        <img src="/images/workshop.webp" width="1600" height="900" fetchpriority="high" alt="">
+      </picture>
+      <h1 id="name">Werkzeug</h1>
+      <p>Your everyday toolbox.</p>
+      <a class="action" href="/app/">Open Werkzeug <span aria-hidden="true">→</span></a>
+    </section>
+    <section id="tools" aria-labelledby="pick">
+      <h2 id="pick">Pick a tool</h2>
+      <p>Open one here or pin your favorites on the Werkzeug home screen.</p>
+      <ul>
+$tools
+      </ul>
+    </section>
+  </main>
+  <footer><a href="https://waozi.xyz/">Waozi Studio</a><a href="https://git.waozi.xyz/waozi/werkzeug">Source code ↗</a><a href="https://waozi.xyz/#feedback">Feedback</a></footer>
+</body>
+</html>

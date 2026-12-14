@@ -1,3 +1,4 @@
+import "./host/web.css";
 import { launchWerkzeug } from "./host/launch";
 import {
   browserWorkbook,

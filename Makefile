@@ -28,6 +28,7 @@ android: guests taskmgr-android workbook
 	sh packaging/android/build.sh debug android.tsx $(BUILD_DIR)/werkzeug.apk $(VERSION_CODE)
 
 web: guests
+	$(RM) $(BUILD_DIR)/werkzeug-web.* $(BUILD_DIR)/werkzeug-web-*
 	sh packaging/web/build.sh $(BUILD_DIR)/werkzeug-web
 
 taskmgr:
@@ -63,3 +64,13 @@ guests: auth clock
 	  $(ZIRAN) build apps/$$tool/app.tsx --target zx -o build/$$tool.zx.bin; \
 	  rm -f build/$$tool.zx.bin.d.ts; \
 	done
+
+.PHONY: site deploy-site
+site: web
+	python3 packaging/web/site.py "$(BUILD_DIR)" "$(ZIRAN)"
+
+deploy-site: site
+	set -eu; pages=$$(mktemp -d); trap 'rm -rf "$$pages"' EXIT; \
+	unzip -q "$(BUILD_DIR)/werkzeug-site.zip" -d "$$pages"; \
+	npm exec --yes --package=wrangler@4.152.0 -- wrangler pages deploy "$$pages" \
+	  --project-name=pass --branch=master --commit-hash="$$(git rev-parse HEAD)"

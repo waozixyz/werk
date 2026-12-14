@@ -1,0 +1,4 @@
+/* Size the host before the embedded tools measure their content area. */
+main.werk-workspace {
+  height: 100dvh;
+}
