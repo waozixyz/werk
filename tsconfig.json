@@ -16,6 +16,16 @@
       "react-native": [
         "../../../modules/react/native.d.ts"
       ],
+      "@react-native-async-storage/async-storage": ["../../../modules/react/async-storage.d.ts"],
+      "@react-native-community/netinfo": ["../../../modules/react/netinfo.d.ts"],
+      "react-native-safe-area-context": ["../../../modules/react/safe-area.d.ts"],
+      "react-native-webview": ["../../../modules/react/webview.d.ts"],
+      "react-native-svg": ["../../../modules/react/svg.d.ts"],
+      "react-native-screens": ["../../../modules/react/screens.d.ts"],
+      "react-native-reanimated": ["../../../modules/react/reanimated.d.ts"],
+      "react-native-gesture-handler": ["../../../modules/react/gesture-handler.d.ts"],
+      "@react-navigation/native": ["../../../modules/react/navigation.d.ts"],
+      "@react-navigation/native-stack": ["../../../modules/react/navigation.d.ts"],
       "react-dom": [
         "../../../modules/react/dom"
       ],
