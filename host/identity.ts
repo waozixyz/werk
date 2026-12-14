@@ -1,3 +1,4 @@
+import { profileTransport } from "./profile-events";
 import { startStandaloneAccounts } from "waozi/entity/profile";
 import { privateDocuments } from "ziran/private-storage/scope";
 import { documents } from "ziran/storage/documents";
@@ -17,7 +18,7 @@ export function identity(key: LocalKey): Identity {
   if (key.platform() === "web") {
     return {
       records: privateDocuments(dataTree, ["records"]),
-      poll: startStandaloneAccounts(),
+      poll: startStandaloneAccounts(undefined, undefined, profileTransport(true)),
       status: () => "done"
     };
   }
@@ -45,7 +46,11 @@ export function identity(key: LocalKey): Identity {
       const changed = current !== next;
       current = next;
       if (next === "done" && pollAccount === undefined) {
-        pollAccount = startStandaloneAccounts(account);
+        pollAccount = startStandaloneAccounts(
+          account,
+          undefined,
+          profileTransport(false)
+        );
       }
       return pollAccount === undefined ? changed : pollAccount() || changed;
     }
