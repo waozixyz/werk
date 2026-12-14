@@ -1,5 +1,5 @@
 import { createRoot } from "react";
-import { Tabs, Tab, Button } from "@mui/material";
+import { Clock } from "./Clock";
 import "../modes.css";
 import { localTime, parseJson, signal } from "ziran";
 import { service } from "ziran";
@@ -157,52 +157,20 @@ function change(reset: boolean): void {
   }
 }
 
-function Clock() {
-  return (
-    <main className="clock-root" onFrame={frame}>
-      <div className="clock-panel">
-        <Tabs
-          className="werk-tabs"
-          value={showStopwatch.value ? 1 : 0}
-          onChange={(_, value) => switchView(value === 1)}
-        >
-          <Tab value={0} label="Clock" />
-          <Tab value={1} label="Stopwatch" />
-        </Tabs>
-        <div className="clock-face">
-          <p id="clock-display">{display.value}</p>
-          {showStopwatch.value ? (
-            <div className="clock-row">
-              <Button
-                type="button"
-                variant="contained"
-                color={running.value ? "error" : "primary"}
-                disabled={!canChange.value}
-                onClick={() => change(false)}
-              >
-                {running.value ? "Stop" : "Start"}
-              </Button>
-              <Button
-                type="button"
-                disabled={!canChange.value}
-                onClick={() => change(true)}
-              >
-                Reset
-              </Button>
-            </div>
-          ) : (
-            <p id="clock-date">{date.value}</p>
-          )}
-          <p className="clock-status" role="status">
-            {status.value}
-          </p>
-        </div>
-      </div>
-    </main>
-  );
-}
-
-const renderView = createRoot(Clock);
+const renderView = createRoot(() => (
+  <main className="clock-root" onFrame={frame}>
+    <Clock
+      showStopwatch={showStopwatch.value}
+      date={date.value}
+      display={display.value}
+      status={status.value}
+      running={running.value}
+      canChange={canChange.value}
+      switchView={switchView}
+      change={change}
+    />
+  </main>
+));
 
 export function hostedView() {
   return renderView();
