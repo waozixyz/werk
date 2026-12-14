@@ -28,6 +28,10 @@ export function accountStorage(
   const account = protectedRecords("account/recovery", key.get);
   const meshDevice = protectedRecords("account/mesh-device", key.get);
 
+  // Entity polls for account changes while a tool is open. Read the file on
+  // every poll, but open an unchanged selection only once per local key.
+  let selection: { wire: string; local: number[]; text: string } | undefined;
+
   function protectedDocument(name: string) {
     return name === accountFile
       ? account
@@ -39,19 +43,41 @@ export function accountStorage(
   function read(name: string): { ok: boolean; missing: boolean; text: string } {
     const saved = documents.read(name);
     const codec = protectedDocument(name);
+    if (name === accountFile) {
+      if (
+        saved.ok &&
+        !saved.missing &&
+        selection !== undefined &&
+        selection.wire === saved.text &&
+        selection.local === key.get(false)
+      ) {
+        return { ok: true, missing: false, text: selection.text };
+      }
+      selection = undefined;
+    }
     if (codec === undefined || !saved.ok || saved.missing) {
       return saved;
     }
     const decoded = isLocalSeal(saved.text) ? codec.open(saved.text) : undefined;
-    return decoded === undefined
-      ? unreadable
-      : { ok: true, missing: false, text: decoded };
+    if (decoded === undefined) {
+      return unreadable;
+    }
+    if (name === accountFile) {
+      const local = key.get(false);
+      if (local !== undefined) {
+        selection = { wire: saved.text, local, text: decoded };
+      }
+    }
+    return { ok: true, missing: false, text: decoded };
   }
 
   function expectedWire(
     name: string,
     expected: DocumentVersion
   ): DocumentVersion | null | undefined {
+    if (name === accountFile) {
+      selection = undefined;
+    }
     const codec = protectedDocument(name);
     const saved = documents.read(name);
     if (!saved.ok) {

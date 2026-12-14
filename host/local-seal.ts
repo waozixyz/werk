@@ -17,12 +17,6 @@ function associatedData(purpose: string): number[] | undefined {
   return bytes.length < 128 && !purpose.includes("\u0000") ? bytes : undefined;
 }
 
-function clear(bytes: number[]) {
-  for (let at = 0; at < bytes.length; at++) {
-    bytes[at] = 0;
-  }
-}
-
 export function sealLocalText(
   key: number[],
   nonce: number[],
@@ -35,7 +29,7 @@ export function sealLocalText(
   }
   const data = encodeUtf8(text);
   const encrypted = data.length <= maxPlain ? seal(key, nonce, data, aad) : undefined;
-  clear(data);
+  data.fill(0);
   return encrypted === undefined
     ? undefined
     : marker + encodeHex(nonce) + encodeHex(encrypted) + "\n";
@@ -71,6 +65,6 @@ export function openLocalText(
     return undefined;
   }
   const value = decodeUtf8(data);
-  clear(data);
+  data.fill(0);
   return value;
 }
