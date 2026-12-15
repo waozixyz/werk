@@ -4,7 +4,7 @@ Clock comes from the separate `../../kryon/clock` checkout. Its guest and
 Android scheduler share source with the standalone Clock app. Werkzeug keeps
 Clock data in its own private storage.
 
-Run `make setup` in this SDK checkout to install the application locks and
+Run `make setup` in `Projects/waozi/werkzeug` to install the application locks and
 link the host and guests against the same SDK. Run `make check` to check the
 entry points and build the embedded tools. `make` builds `build/werkzeug.zx`.
 The TSX screens use the Ziran compiler and SDK implementations of `react`,
@@ -24,7 +24,7 @@ On Linux, Workbook links to Gnumeric. Ensure `pkg-config` can resolve
 If using the Workbook sysroot, include its `usr/lib/pkgconfig` and
 architecture-specific `usr/lib` pkg-config directory in `PKG_CONFIG_PATH`.
 Run `make linux` in the Werkzeug directory to build `build/werk`.
-This executable embeds Task Manager and Workbook from the SDK checkout.
+This executable embeds Task Manager and Workbook from their sibling repositories.
 Run `build/werk --app taskmgr` or
 `build/werk --app workbook` to open either directly. The Task Manager guest
 has exclusive access to its Linux process and X11 window service.

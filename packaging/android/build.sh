@@ -27,7 +27,7 @@ if [ "$version_code" -le 22 ]; then
     exit 2
 fi
 
-root=$(CDPATH='' cd -- "$here/../../../../.." && pwd)
+root=$(CDPATH='' cd -- "$here/../../../../ziran" && pwd)
 mkdir -p -- "$(dirname -- "$output")"
 
 signing=unsigned
@@ -57,7 +57,7 @@ case "$edition" in
         ;;
 esac
 
-C_INCLUDE_PATH="${WORKBOOK_ENGINE_DIR:-$root/apps/harmony/native/linux/sessions}${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}" \
+C_INCLUDE_PATH="${WORKBOOK_ENGINE_DIR:-$root/../harmony/harmony/native/linux/sessions}${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}" \
 ZIRAN_ANDROID_APK="$apk" \
 ZIRAN_ANDROID_MANIFEST="$manifest" \
 ZIRAN_ANDROID_RES="$here/res" \
