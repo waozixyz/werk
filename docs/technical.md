@@ -1,0 +1,110 @@
+[Back to the app](../README.md)
+
+Commands below run from the repository root unless stated otherwise.
+
+# Werkzeug on Ziran
+
+Clock comes from the separate `../../kryon/clock` checkout. Its guest and
+Android scheduler share source with the standalone Clock app. Werkzeug keeps
+Clock data in its own private storage.
+
+Run `make setup` in `Projects/waozi/werkzeug` to install the application locks and
+link the host and guests against the same SDK. Run `make check` to check the
+entry points and build the embedded tools. `make` builds `build/werkzeug.zx`.
+The TSX screens use the Ziran compiler and SDK implementations of `react`,
+`react-native` and `@mui/material`. Pass, Auth, Calculator, Clock, Calendar and
+Gallery run as separate ZX images. Linux and Android also load Task Manager
+and Workbook. `make web` bundles the browser Workbook editor in Werkzeug and
+writes `build/werkzeug-web.html`. The browser has no OS process service.
+
+Pass `--app auth` to open a tool directly or `--mini` to open Mini Home.
+`--bundle PATH` opens an external app image as its own tool with private
+storage and no Werkzeug services. A file that is not an app image, does not
+identify itself or uses a built-in tool id exits with status 1 and
+`Werkzeug: incompatible app bundle`.
+
+On Linux, Workbook links to Gnumeric. Ensure `pkg-config` can resolve
+`libspreadsheet-1.12`, `libgsf-1`, `libgoffice-0.10` and `librsvg-2.0`.
+If using the Workbook sysroot, include its `usr/lib/pkgconfig` and
+architecture-specific `usr/lib` pkg-config directory in `PKG_CONFIG_PATH`.
+Run `make linux` in the Werkzeug directory to build `build/werk`.
+This executable embeds Task Manager and Workbook from their sibling repositories.
+Run `build/werk --app taskmgr` or
+`build/werk --app workbook` to open either directly. The Task Manager guest
+has exclusive access to its Linux process and X11 window service.
+
+`make linux` also builds `build/pass`, the command-line Pass generator. It
+takes the same options, `profiles.json` settings and exit statuses as the
+original `pass` command. It reads the master password from an argument,
+`LESSPASS_MASTER_PASSWORD`, a hidden prompt or an `openssl enc` vault, and
+`--copy` keeps the password on the X11 clipboard after the command exits
+without `xclip`.
+
+`build/werk auth list|code|import|rename|sites|remove` reads and changes Auth's
+accounts without opening a window. It loads the embedded Auth guest with the
+same record and crypto services as the tool, so its JSON, messages and exit
+statuses match the original `werk auth`. It reads otpauth links, Google
+Authenticator export links and unencrypted Aegis JSON from FILE or standard
+input, and works on this device's records until `werk sync` arrives.
+
+Workbook uses the host's Gnumeric module and private workspace document
+storage. Drag a supported spreadsheet onto the open Workbook tool to import
+it into that workspace. The guest requests edits, saves, clipboard operations
+and chart rendering through the host document service.
+
+The host preserves the version-1 Home layout (`profile/home.json`) and the
+original Pass files (`profiles.tsv`, `settings.cfg`, and `.kryon_pass_*.txt`).
+The dashboard and migration modules accept host-scoped document storage so
+writes can settle durably and compare against the last observed document.
+
+Open **Profile → Appearance** to change the theme, accent, text size,
+contrast or motion settings. Werkzeug uses the shared Entity profile for Home
+and its tools. The standalone Clock and Workbook retain their own preferences.
+In **Edit Home**, drag the handle to reorder an app or select its current
+placement to switch between Widget, Pinned and Hidden. Done saves the layout.
+
+`host/home.tsx` renders Home and Mini Home from the running host's tool catalog.
+The host supplies its tool and profile navigation, Gallery preview handles and
+private layout storage. Clock and Calendar cards use the local civil time.
+Gallery previews arrive as handles from the host, keeping filesystem access in
+its own module.
+
+`host/workspace.tsx` opens each tool as an embedded ZX image. The tool receives
+its own private directory through the host's document broker. Commit and
+compare-and-write IDs belong to that tool instance. When the window manager
+closes Werkzeug, the open tool saves first. The window stays open while its
+writes settle, and Werkzeug exits with status 1 if they have not saved after
+five seconds. Pass opens after migration has settled. Entity supplies the Profile screen and its local account state.
+On first native launch, Werkzeug imports the legacy account, profile and Auth
+records. The account recovery, device settings and Auth records are sealed with
+the device key before Werkzeug marks the migration complete. Legacy files stay
+available for the original app.
+
+## Android packaging
+
+`packaging/android/build.sh` takes an edition (`debug`, `unsigned`, or
+`signed`), the TSX entry, an APK path and a version code above 22. It reads the
+version name from `version.ts`, which also sets `werk --version` and
+`pass --version`. It keeps the `xyz.waozi.pass` package, target SDK 36, and Werkzeug label
+and icon. `make android` builds `build/werkzeug.apk` as Werkzeug Dev
+(`xyz.waozi.werkzeug.debug`). It installs beside the signed app. Full Android
+process visibility requires the DUMP and Usage Access grants described in
+[Task Manager’s Android setup](../../taskmgr/docs/technical.md#android), applied to the Werkzeug Dev package. The host exposes
+that service only to the Task Manager guest. `unsigned` prepares an APK
+for an external signer. `signed` reads `WERK_RELEASE_KEYSTORE`, `KEY_ALIAS`,
+and `KEYSTORE_PASSWORD` from the environment and verifies the original Pass
+certificate fingerprint before putting the APK at its final path.
+
+## Website
+
+[Werkzeug](https://werk.waozi.xyz/) links to the [browser app](https://werk.waozi.xyz/app/).
+Run `make site` after setup with Python 3.11+ and ImageMagick installed. Serve
+an extracted `build/werkzeug-site.zip` at the site root to preview it. With
+Cloudflare Pages access, `make deploy-site` rebuilds and publishes to the
+existing `pass` project, shared by werk.waozi.xyz and pass.waozi.xyz.
+
+The landing page lives in `site/`. The build reads tool names from the app
+catalog and resizes its artwork. Add a description to `packaging/web/site.py`
+when adding a browser tool. Each direct link uses the app’s `--app` argument.
+Runtime files share a content-addressed directory, so one deployment updates
+JavaScript, Wasm, workers and the ZX image together.
