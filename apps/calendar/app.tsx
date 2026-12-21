@@ -1,3 +1,4 @@
+import { Snackbar } from "ziran/mui/snackbar";
 import { createRoot } from "react";
 import {
   InputBase,
@@ -76,30 +77,40 @@ let pending: DocumentWrite | undefined;
 let proposal: Calendar | undefined;
 let afterSave: (() => void) | undefined;
 let loaded = false;
+let loadProblem = "";
 let todayValue = startDate;
 let clockCheck = 0;
+
+/** Loading retries every frame. Report each problem once. */
+function loadFailed(problem: string): void {
+  if (loadProblem !== problem) {
+    loadProblem = problem;
+    status.value = problem;
+  }
+}
 
 function load(): void {
   if (!documents.ready()) {
     if (documents.failed()) {
-      status.value = "Could not open Calendar storage";
+      loadFailed("Could not open Calendar storage");
     }
     return;
   }
   const stored = documents.read(filename);
   if (!stored.ok) {
-    status.value = "Could not open saved events";
+    loadFailed("Could not open saved events");
     return;
   }
   const calendar = stored.missing ? emptyCalendar() : readCalendar(stored.text);
   if (calendar === undefined) {
-    status.value = "Could not read saved events";
+    loadFailed("Could not read saved events");
     return;
   }
   version = stored.missing ? { missing: true } : { text: stored.text };
   saved.value = calendar;
   view.value = calendar.default_view;
   loaded = true;
+  loadProblem = "";
   busy.value = false;
 }
 
@@ -840,9 +851,15 @@ function CalendarView() {
       }}
     >
       <Content />
-      <p role="status" className="calendar-status">
-        {status.value}
-      </p>
+      <Snackbar
+        id="calendar-status"
+        open={() => status.value !== ""}
+        message={() => status.value}
+        autoHideDuration={6000}
+        onClose={() => {
+          status.value = "";
+        }}
+      />
     </main>
   );
 }

@@ -38,6 +38,7 @@ export interface DashboardState {
   save: () => boolean;
   poll: () => boolean;
   status: () => string;
+  dismiss: () => void;
 }
 
 function knownMode(mode: unknown): mode is number {
@@ -253,6 +254,9 @@ export function dashboard(
     move,
     save,
     poll,
-    status
+    status,
+    dismiss: () => {
+      message = "";
+    }
   };
 }

@@ -43,15 +43,6 @@
   line-height: var(--mui-caption-line-height);
   color: var(--mui-text-secondary);
 }
-.werk-workspace-error {
-  position: fixed;
-  bottom: 0;
-  margin: 16px;
-  padding: 10px 16px;
-  color: var(--mui-error-main);
-  background: var(--mui-surface);
-  border-radius: 12px;
-}
 
 .werk-workspace .werk-open-toolbar button {
   min-width: 0;

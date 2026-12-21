@@ -193,12 +193,6 @@
   border: 3px solid var(--mui-text, #17212e);
 }
 
-.calendar-root .calendar-status {
-  max-width: 720px;
-  margin: 8px auto 0;
-  color: var(--mui-error-main, #b02d3b);
-}
-
 .calendar-root .mui-input-root > input {
   padding: 0;
   min-width: 0;

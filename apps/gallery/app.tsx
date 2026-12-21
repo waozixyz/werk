@@ -1,3 +1,4 @@
+import { Snackbar } from "ziran/mui/snackbar";
 import { ButtonBase, Button, Typography } from "@mui/material";
 import { parseJson, signal } from "ziran";
 import type { ImageHandle } from "ziran";
@@ -37,7 +38,7 @@ interface Area {
 
 const native = service("gallery-local-v1");
 const folder = signal<Listing>({ title: "", depth: 0, limited: false, entries: [] });
-const status = signal("Choose a folder to browse photos on this device");
+const status = signal("");
 const pending = signal("list");
 const available = signal(true);
 const selected = signal(-1);
@@ -143,14 +144,9 @@ function listing(result: Record<string, unknown>): void {
     };
     offset.value = 0;
     status.value =
-      result.limited === true
-        ? "Showing the first 512 items by name."
-        : entries.length === 0
-          ? "No supported photos or albums in this folder."
-          : "Name order · Folders first";
+      result.limited === true ? "Showing the first 512 items by name." : "";
   } else if (result.state === "unavailable") {
     available.value = false;
-    status.value = "Local folders are available in the Android and desktop apps.";
   } else if (result.state === "cancelled") {
     status.value = "Selection cancelled. Your folder is unchanged.";
   } else if (result.state === "error") {
@@ -572,7 +568,11 @@ function Browse() {
         <Typography variant="h5" component="h2">
           Photos
         </Typography>
-        <p role="status">{status.value}</p>
+        <p>
+          {available.value
+            ? "Choose a folder to browse photos on this device"
+            : "Local folders are available in the Android and desktop apps."}
+        </p>
         {available.value ? (
           <Button variant="contained" disabled={pending.value !== ""} onClick={choose}>
             Choose folder
@@ -611,7 +611,9 @@ function Browse() {
         ) : null}
       </div>
       {folder.value.title !== "" ? <h2>{folder.value.title}</h2> : null}
-      <p role="status">{status.value}</p>
+      {folder.value.title !== "" && folder.value.entries.length === 0 ? (
+        <p>No supported photos or albums in this folder.</p>
+      ) : null}
       <Grid />
     </div>
   );
@@ -620,11 +622,16 @@ function Browse() {
 function ViewerImage({ state }: { state: Photo }) {
   if (state.handle === undefined) {
     if (state.state === "pending") {
-      return <p role="status">Loading image…</p>;
+      return null;
     }
     return (
       <div>
-        <p role="alert">{issue(state.reason)}</p>
+        <Snackbar
+          id="gallery-image-error"
+          open={() => true}
+          message={() => issue(state.reason)}
+          autoHideDuration={8000}
+        />
         <ButtonBase type="button" onClick={() => open(selected.value)}>
           Retry image
         </ButtonBase>
@@ -807,6 +814,15 @@ export function hostedView() {
       }}
     >
       {current === undefined ? <Browse /> : <Viewer state={current} />}
+      <Snackbar
+        id="gallery-status"
+        open={() => status.value !== ""}
+        message={() => status.value}
+        autoHideDuration={6000}
+        onClose={() => {
+          status.value = "";
+        }}
+      />
     </main>
   );
 }

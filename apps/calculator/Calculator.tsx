@@ -1,3 +1,4 @@
+import { Snackbar } from "ziran/mui/snackbar";
 import { memo, useSyncExternalStore } from "react";
 import { Box, Button, Tab, Tabs, Typography } from "@mui/material";
 import { evaluateExpression, formatNumber } from "./arithmetic";
@@ -341,6 +342,10 @@ export function createCalculator(onSettings: () => void, focusDisplay: () => voi
       changed();
     },
     settings: () => (scientific ? "1" : "0") + " " + (degrees ? "1" : "0"),
+    dismiss: () => {
+      status = "";
+      changed();
+    },
     saveFailed: () => {
       status = "Could not save calculator settings";
       changed();
@@ -433,9 +438,6 @@ export function Calculator({ model }: { model: Model }) {
               {model.degrees() ? "DEG" : "RAD"}
             </Button>
           ) : null}
-          <Typography className="calc-status" role="status">
-            {model.status()}
-          </Typography>
         </Box>
       </Box>
       <Keypad
@@ -443,6 +445,12 @@ export function Calculator({ model }: { model: Model }) {
         advanced={advanced}
         second={model.second()}
         hyperbolic={model.hyperbolic()}
+      />
+      <Snackbar
+        id="calculator-status"
+        open={() => model.status() !== ""}
+        message={model.status}
+        onClose={model.dismiss}
       />
     </Box>
   );

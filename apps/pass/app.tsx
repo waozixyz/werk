@@ -1,3 +1,4 @@
+import { Snackbar } from "ziran/mui/snackbar";
 import { createRoot } from "react";
 import {
   Box,
@@ -44,7 +45,7 @@ const profileName = signal("");
 const rulesOpen = signal(false);
 const revealed = signal(false);
 const result = signal("");
-const status = signal("Opening Pass…");
+const status = signal("");
 const ready = signal(false);
 const working = signal(false);
 const settings = signal<Settings | undefined>(undefined);
@@ -58,6 +59,17 @@ let profileWrite: DocumentWrite | undefined;
 let profileSuccess = "";
 let deviceJob = "";
 let copyPending = false;
+let loadProblem = "";
+
+/** Loading retries every frame. Report each problem once. */
+function loadFailed(problem: string): boolean {
+  if (loadProblem === problem) {
+    return false;
+  }
+  loadProblem = problem;
+  status.value = problem;
+  return true;
+}
 
 function request(
   command: string,
@@ -302,11 +314,7 @@ function frame(): boolean {
   let changed = false;
   if (!ready.value) {
     if (documents.failed()) {
-      if (status.value === "Could not open Pass data") {
-        return false;
-      }
-      status.value = "Could not open Pass data";
-      return true;
+      return loadFailed("Could not open Pass data");
     }
     if (!documents.ready()) {
       return false;
@@ -314,11 +322,7 @@ function frame(): boolean {
     const current = readSettings(documents);
     const loaded = readProfiles(documents);
     if (current === undefined || loaded === undefined) {
-      if (status.value === "Could not read Pass data") {
-        return false;
-      }
-      status.value = "Could not read Pass data";
-      return true;
+      return loadFailed("Could not read Pass data");
     }
     settings.value = current;
     profiles.value = loaded.profiles;
@@ -849,9 +853,6 @@ function PassView() {
         </Box>
       </div>
       <footer className="pass-footer">
-        <p role="status" id="pass-status" when={status.value !== ""}>
-          {status.value}
-        </p>
         <Tabs
           className="werk-tabs"
           aria-label="Pass"
@@ -866,6 +867,14 @@ function PassView() {
           <Tab id="pass-tab-settings" value={2} label="Settings" />
         </Tabs>
       </footer>
+      <Snackbar
+        id="pass-status"
+        open={() => status.value !== ""}
+        message={() => status.value}
+        onClose={() => {
+          status.value = "";
+        }}
+      />
     </main>
   );
 }

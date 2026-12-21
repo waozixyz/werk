@@ -1,3 +1,4 @@
+import { Snackbar } from "ziran/mui/snackbar";
 import { View } from "react-native";
 import { Button, Typography } from "@mui/material";
 import {
@@ -527,9 +528,15 @@ export function createWorkspace(options: WorkspaceOptions) {
             )}
           </div>
         )}
-        <p className="werk-workspace-error" role="alert" when={problem.value !== ""}>
-          {problem.value}
-        </p>
+        <Snackbar
+          id="werk-problem"
+          open={() => problem.value !== ""}
+          message={() => problem.value}
+          autoHideDuration={8000}
+          onClose={() => {
+            problem.value = "";
+          }}
+        />
       </main>
     );
   }

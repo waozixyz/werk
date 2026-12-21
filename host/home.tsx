@@ -1,3 +1,4 @@
+import { Snackbar } from "ziran/mui/snackbar";
 import { Typography, Button, ButtonBase } from "@mui/material";
 import { appRows } from "../../apps/catalog";
 import { appTiles } from "../../apps/tiles";
@@ -346,13 +347,17 @@ export function createHome(options: HomeOptions) {
           )}
         </header>
         <div className="werk-home-body" style={"width:" + width + "px"}>
-          <p
-            className="werk-status"
-            role="status"
-            when={layout.status() !== "" && layout.status() !== "saved"}
-          >
-            {layout.status()}
-          </p>
+          <Snackbar
+            id="werk-layout-status"
+            open={() =>
+              layout.status() !== "" &&
+              layout.status() !== "saved" &&
+              layout.status() !== "saving"
+            }
+            message={layout.status}
+            autoHideDuration={8000}
+            onClose={layout.dismiss}
+          />
           {editing ? (
             <div className="werk-layout-settings">
               <p className="werk-instructions">

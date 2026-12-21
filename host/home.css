@@ -284,10 +284,6 @@
   background: var(--mui-primary-main);
   color: var(--mui-primary-contrast);
 }
-.werk-status {
-  margin: 0 0 12px;
-  font-size: 13px;
-}
 .werk-empty {
   padding: 20px 0;
 }
