@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keep Calculator's "=" and other highlighted keys readable while hovered or
+  pressed.
+
 - Pin Entity 27f62ef, Task Manager 22be5d7, Workbook 4b3a24f, the shared toast
   and the settled SDK cohort. Lock X25519, which Entity now imports.
 

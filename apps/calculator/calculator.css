@@ -57,6 +57,17 @@
   background: var(--mui-primary-main);
   color: var(--mui-primary-contrast);
 }
+/* Keep each face with its label color ahead of the shared button states. */
+.calc-root button.calc-active:enabled:hover {
+  background: var(--mui-primary-hover);
+}
+.calc-root button.calc-active:enabled:active {
+  background: var(--mui-primary-pressed);
+}
+.calc-root button.calc-clear:enabled:hover,
+.calc-root button.calc-clear:enabled:active {
+  background: var(--mui-error-container);
+}
 .calc-display {
   padding: 16px 8px 8px;
 }
