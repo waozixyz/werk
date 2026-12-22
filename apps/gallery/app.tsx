@@ -57,6 +57,7 @@ let drag:
   | undefined;
 let ignoreClick = false;
 
+/** A host without local folders answers "unavailable"; silence is a failure. */
 function host(fields: Record<string, unknown>): Record<string, unknown> {
   const result = native(JSON.stringify(fields));
   if (result !== undefined) {
@@ -65,7 +66,7 @@ function host(fields: Record<string, unknown>): Record<string, unknown> {
       return parsed.value;
     }
   }
-  return { state: "unavailable" };
+  return { state: "failed" };
 }
 
 function issue(reason: unknown): string {
@@ -116,6 +117,7 @@ function listing(result: Record<string, unknown>): void {
     pending.value = "list";
     return;
   }
+  const choosing = pending.value === "choice";
   pending.value = "";
   if (
     result.state === "ready" &&
@@ -147,8 +149,12 @@ function listing(result: Record<string, unknown>): void {
       result.limited === true ? "Showing the first 512 items by name." : "";
   } else if (result.state === "unavailable") {
     available.value = false;
+  } else if (result.state === "failed") {
+    status.value = choosing
+      ? "Could not choose a folder. Please try again."
+      : "Could not open your photos. Please try again.";
   } else if (result.state === "cancelled") {
-    status.value = "Selection cancelled. Your folder is unchanged.";
+    status.value = "";
   } else if (result.state === "error") {
     status.value =
       result.reason === "save"

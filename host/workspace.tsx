@@ -220,7 +220,9 @@ export function createWorkspace(options: WorkspaceOptions) {
                 : documentSession.broker(name, request);
             }
             if (name === "gallery-local-v1") {
-              return gallery === undefined ? undefined : gallery.call(request);
+              return gallery === undefined
+                ? '{"state":"unavailable"}'
+                : gallery.call(request);
             }
             if (name === "werkzeug-records") {
               return records === undefined ? undefined : records(request);
