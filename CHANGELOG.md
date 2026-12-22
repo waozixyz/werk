@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep the two digits of a day together in the home page's calendar.
+
 - Return to the open Gallery folder when its folder window is closed, and report
   a failure as an error instead of saying local folders are unavailable.
 

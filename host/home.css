@@ -143,9 +143,11 @@
   flex-direction: column;
   align-items: stretch;
   flex: 1;
+  min-width: 18px;
   gap: 5px;
   font-size: 11px;
   text-align: center;
+  white-space: nowrap;
 }
 .werk-week-day span,
 .werk-slot-title {
