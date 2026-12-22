@@ -2,5 +2,8 @@
 
 ## Unreleased
 
+- Pin Entity 27f62ef, Task Manager 22be5d7, Workbook 4b3a24f, the shared toast
+  and the settled SDK cohort. Lock X25519, which Entity now imports.
+
 - Show statuses and errors in Calculator, Calendar, Gallery, Pass and the home
   screen as dismissible toasts at the top right instead of text in the page.
