@@ -42,7 +42,7 @@ jobs:
           name: source
       - run: |
           tar -xzf source.tar.gz
-          sh waozi/werkzeug/release/packages.sh gnumeric libgoffice-0.10-dev libgsf-1-dev libsecret-1-dev libcurl4-openssl-dev patchelf desktop-file-utils
+          sh waozi/werkzeug/release/packages.sh gnumeric libgoffice-0.10-dev libgsf-1-dev libsecret-1-dev libpsl-dev libnghttp2-dev patchelf desktop-file-utils
           python3 waozi/werkzeug/release/prepare.py
           bash waozi/werkzeug/release/linux.sh out
       - name: Start it on a bare system
