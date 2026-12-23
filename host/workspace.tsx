@@ -10,6 +10,7 @@ import {
   signal
 } from "ziran";
 import type { Element, Resource } from "ziran";
+import { readSystemTheme } from "ziran/theme/system";
 import { openEmbedded } from "ziran/embedded-app/embedded";
 import type { EmbeddedApp, EmbeddedBroker } from "ziran/embedded-app/embedded";
 import { modes } from "ziran/app/protocol";
@@ -66,6 +67,16 @@ interface WorkspaceOptions {
 
 export function createWorkspace(options: WorkspaceOptions) {
   const appearance = profileTheme();
+  // A desktop paints filled buttons in its own accent unless the app has another one.
+  function ownColor(): string {
+    const shown = appearance.result.value;
+    const desktop = readSystemTheme();
+    return shown.state === "ready" &&
+      desktop.state === "ready" &&
+      shown.theme.colors.accent !== desktop.theme.colors.accent
+      ? " mui-own-primary"
+      : "";
+  }
   const clipboard = passClipboard();
   const key = localKey();
   const listed: HomeTool[] = [];
@@ -482,7 +493,7 @@ export function createWorkspace(options: WorkspaceOptions) {
   function Workspace() {
     return (
       <main
-        className={appearance.className() + " werk-workspace"}
+        className={appearance.className() + ownColor() + " werk-workspace"}
         style={appearance.style()}
         onFrame={frame}
         onKeyDown={(event) => {

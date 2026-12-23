@@ -16,8 +16,8 @@
 }
 
 .gallery-toolbar button.mui-base-button {
-  background: var(--mui-secondary-container);
-  color: var(--mui-secondary-on-container);
+  background: var(--mui-primary-container);
+  color: var(--mui-primary-on-container);
   border-radius: 20px;
   min-height: 38px;
   min-width: 0;
