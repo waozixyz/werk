@@ -21,7 +21,8 @@ jobs:
           persist-credentials: false
       - run: |
           python3 release/source.py "$RUNNER_TEMP/tree"
-          tar -C "$RUNNER_TEMP/tree" --exclude=.git -czf source.tar.gz ziran waozi kryon
+          # Installing reads the commits of the linked packages, so .git comes along.
+          tar -C "$RUNNER_TEMP/tree" -czf source.tar.gz ziran waozi kryon
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: source
