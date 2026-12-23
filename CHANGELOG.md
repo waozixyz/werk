@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept typing in Pass, Calendar and the other tools' text fields again.
+
 - Draw Pass's fields and rules without a second box, and its cards as wide as the button.
 
 - Keep the two digits of a day together in the home page's calendar.
