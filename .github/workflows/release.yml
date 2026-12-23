@@ -48,7 +48,7 @@ jobs:
       - name: Start it on a bare system
         run: |
           mkdir -p try/screens
-          cp out/*.deb try/
+          cp out/werk* try/
           docker run --rm -v "$PWD/try:/try" -v "$PWD/waozi/werkzeug/release:/release:ro" ubuntu:24.04 bash /release/try-linux.sh /try
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
