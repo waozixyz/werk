@@ -1,5 +1,6 @@
 {
   "ziran": "a04843b259f56b93243dd4e42ba472ce558d6185",
+  "ziran-fixes": ["92e50251cc070a16c24f25d8da97eecc67c68f60"],
   "waozi/apps": "9bb211de897d7d21fb5eccb0e0eec6064d211613",
   "waozi/auth": "d93724522aa22ac5f69ce5b0911d142f07953e2f",
   "kryon/clock": "ba169ea3f55863d32dcfa1dd942b68bfaba0933d"

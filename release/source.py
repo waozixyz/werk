@@ -35,6 +35,12 @@ def main():
     pins = json.loads((APP / 'release/sources.json').read_text())
     sdk = root / 'ziran'
     take(sdk, 'ziran/ziran', pins.pop('ziran'))
+    for commit in pins.pop('ziran-fixes'):
+        # Only the program's part of a later commit; its tests and notes may need newer files.
+        git(sdk, 'fetch', '-q', '--depth=2', SERVER + 'ziran/ziran.git', commit)
+        change = subprocess.run(['git', '-C', sdk, 'diff', '--binary', commit + '~1', commit, '--', 'src'],
+                                check=True, capture_output=True).stdout
+        subprocess.run(['git', '-C', sdk, 'apply', '-'], input=change, check=True)
     git(sdk, 'submodule', 'update', '-q', '--init', '--depth=1', '--jobs=8')
     for name, record in json.loads((APP / 'ziran.lock').read_text())['packages'].items():
         if not name.startswith('ziran/'):
