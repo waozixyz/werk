@@ -222,6 +222,7 @@
   border-radius: 16px;
 }
 .pass-footer {
+  box-sizing: border-box;
   padding: 8px 16px 14px;
   gap: 8px;
   flex-shrink: 0;
