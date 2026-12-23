@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 
+from PIL import Image
+
 
 SOURCE = Path('site')
 BUILD = Path(sys.argv[1])
@@ -33,8 +35,9 @@ def tool_links(output):
     for key, description in DESCRIPTIONS.items():
         artwork, = Path('assets/tools').glob(key + '.*')
         image = f'images/{key}.webp'
-        subprocess.run(['magick', artwork, '-resize', '320x320>', '-strip',
-                        '-quality', '84', output / image], check=True)
+        picture = Image.open(artwork)
+        picture.thumbnail((320, 320), Image.Resampling.LANCZOS)
+        picture.save(output / image, quality=84)
         yield (f'        <li><a href="/app/?arg=--app={key}">'
                f'<img src="/{image}" loading="lazy" alt="">'
                f'{html.escape(names[key])}<span>{html.escape(description)}</span></a></li>')
@@ -89,8 +92,8 @@ with tempfile.TemporaryDirectory() as temp:
     shutil.copytree(SOURCE, output)
     (output / 'icons').mkdir()
     for size in (192, 512):
-        subprocess.run(['magick', ICON, '-resize', str(size), '-strip',
-                        output / f'icons/icon-{size}.png'], check=True)
+        Image.open(ICON).resize((size, size), Image.Resampling.LANCZOS).save(
+            output / f'icons/icon-{size}.png')
     style = hashlib.sha256((SOURCE / 'home.css').read_bytes()).hexdigest()[:12]
     page = Template((SOURCE / 'index.html').read_text())
     (output / 'index.html').write_text(page.substitute(style=style, tools='\n'.join(tool_links(output))))

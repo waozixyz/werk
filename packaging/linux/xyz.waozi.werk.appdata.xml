@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>xyz.waozi.werk</id>
+  <name>Werkzeug</name>
+  <summary>Passwords, two-factor codes, a calendar and a workbook</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>BSD-3-Clause</project_license>
+  <description>
+    <p>Werkzeug holds small private tools: Pass derives repeatable passwords from a site, login, master password and settings without a password database; Auth shows two-factor sign-in codes; Calculator, Clock, Calendar, Gallery, Workbook and Task Manager cover everyday work. Everything stays on the device.</p>
+  </description>
+  <launchable type="desktop-id">xyz.waozi.werk.desktop</launchable>
+  <url type="homepage">https://github.com/waozixyz/werk</url>
+  <provides><binary>werk</binary></provides>
+  <releases><release version="0.5.0" date="2026-12-23"/><release version="0.4.7" date="2026-10-28"/></releases>
+</component>

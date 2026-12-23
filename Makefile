@@ -65,6 +65,10 @@ guests: auth clock
 	  rm -f build/$$tool.zx.bin.d.ts; \
 	done
 
+.PHONY: version-code
+version-code:
+	@echo $(VERSION_CODE)
+
 .PHONY: site deploy-site
 site: web
 	python3 packaging/web/site.py "$(BUILD_DIR)" "$(ZIRAN)"

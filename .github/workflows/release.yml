@@ -1,0 +1,199 @@
+name: Release
+# Starts by hand only. Without a run number it builds, signs and checks every file and
+# publishes nothing. With the number of such a run it publishes exactly those files.
+on:
+  workflow_dispatch:
+    inputs:
+      publish_run:
+        description: Publish the files of this finished run (leave empty to only build)
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: werkzeug-release
+jobs:
+  source:
+    if: inputs.publish_run == '' && github.repository == 'waozixyz/werk' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+      - run: |
+          python3 release/source.py "$RUNNER_TEMP/tree"
+          tar -C "$RUNNER_TEMP/tree" --exclude=.git -czf source.tar.gz ziran waozi kryon
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: source
+          path: source.tar.gz
+          compression-level: 0
+          retention-days: 3
+  linux:
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: source
+      - run: |
+          tar -xzf source.tar.gz
+          sh waozi/werkzeug/release/packages.sh gnumeric libgoffice-0.10-dev libgsf-1-dev libsecret-1-dev libcurl4-openssl-dev patchelf desktop-file-utils
+          python3 waozi/werkzeug/release/prepare.py
+          bash waozi/werkzeug/release/linux.sh out
+      - name: Start it on a bare system
+        run: |
+          mkdir -p try/screens
+          cp out/*.deb try/
+          docker run --rm -v "$PWD/try:/try" -v "$PWD/waozi/werkzeug/release:/release:ro" ubuntu:24.04 bash /release/try-linux.sh /try
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: screens-${{ runner.arch }}
+          path: try/screens
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dist-linux-${{ runner.arch }}
+          path: out/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+  web:
+    needs: source
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: source
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '6.0.6'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          tar -xzf source.tar.gz
+          sh waozi/werkzeug/release/packages.sh meson ninja-build nasm
+          (cd ziran && npm ci --ignore-scripts)
+          python3 waozi/werkzeug/release/prepare.py
+          bash waozi/werkzeug/release/web.sh out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dist-web
+          path: out/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+  android:
+    needs: source
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: universal
+            abis: armeabi-v7a arm64-v8a
+          - name: arm64-v8a
+            abis: arm64-v8a
+          - name: armeabi-v7a
+            abis: armeabi-v7a
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: source
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: |
+          tar -xzf source.tar.gz
+          sh waozi/werkzeug/release/packages.sh
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          python3 waozi/werkzeug/release/prepare.py
+          bash waozi/werkzeug/release/android.sh 'unsigned/${{ matrix.name }}.apk' ${{ matrix.abis }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-${{ matrix.name }}
+          path: unsigned/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+  sign:
+    needs: android
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: unsigned-*
+          merge-multiple: true
+          path: unsigned
+      - name: Sign with the original Pass key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: bash release/sign.sh unsigned signed
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dist-android
+          path: signed/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+  collect:
+    needs: [linux, web, sign]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - run: python3 release/assets.py dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-files
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+  publish:
+    if: inputs.publish_run != '' && github.repository == 'waozixyz/werk' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ inputs.publish_run }}
+    steps:
+      - id: run
+        run: |
+          [[ $RUN =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" > run.json
+          jq -e --arg repo "$GITHUB_REPOSITORY" '.head_repository.full_name == $repo and .head_branch == "master" and
+            .path == ".github/workflows/release.yml" and .conclusion == "success"' run.json
+          echo "commit=$(jq -r .head_sha run.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+          ref: ${{ steps.run.outputs.commit }}
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.publish_run }}
+          name: release-files
+          path: dist
+      - env:
+          COMMIT: ${{ steps.run.outputs.commit }}
+        run: python3 release/publish.py dist
