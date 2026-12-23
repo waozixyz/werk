@@ -69,6 +69,7 @@
   min-width: 0;
 }
 .pass-card {
+  box-sizing: border-box;
   width: 100%;
   border-radius: 18px;
   background: var(--mui-surface);
@@ -119,6 +120,7 @@
   border-color: var(--mui-primary-main);
 }
 .pass-card .mui-input-root > input {
+  appearance: none;
   padding: 0;
   min-width: 0;
   width: 100%;
@@ -157,6 +159,7 @@
   padding-bottom: 10px;
 }
 .pass-root .pass-card button.pass-disclosure {
+  appearance: none;
   display: flex;
   flex-direction: row;
   align-items: center;
