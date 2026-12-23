@@ -15,16 +15,27 @@ trap 'rm -rf -- "$work"' EXIT
 prefix=$work/tree/usr
 lib=$prefix/lib/werk
 mkdir -p "$lib/lib" "$lib/plugins" "$prefix/bin" "$prefix/share/applications" \
-    "$prefix/share/mime/packages" "$prefix/share/metainfo" "$prefix/share/doc/werk" "$work/ssl"
+    "$prefix/share/mime/packages" "$prefix/share/metainfo" "$prefix/share/doc/werk"
 
-# Accounts use ML-DSA, which OpenSSL has since 3.5. Ubuntu 24.04 has an older one.
-ssl=3.5.10
-curl -fsSL --retry 3 "https://github.com/openssl/openssl/releases/download/openssl-$ssl/openssl-$ssl.tar.gz" -o "$work/ssl.tar.gz"
-echo "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03  $work/ssl.tar.gz" | sha256sum -c -
-tar -xzf "$work/ssl.tar.gz" --strip-components=1 -C "$work/ssl"
-(cd "$work/ssl" && ./Configure --prefix="$work/crypto" --libdir=lib no-tests no-docs > /dev/null &&
+# Accounts use ML-DSA, which OpenSSL has since 3.5, and live updates use the WebSockets
+# of curl since 8.11. Ubuntu 24.04 has neither.
+fetch() { # address, SHA-256, folder
+    mkdir "$3"
+    curl -fsSL --retry 3 "$1" -o "$3.tar"
+    echo "$2  $3.tar" | sha256sum -c -
+    tar -xf "$3.tar" --strip-components=1 -C "$3"
+}
+fetch https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz \
+    809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03 "$work/ssl"
+(cd "$work/ssl" && ./Configure --prefix="$work/own" --libdir=lib no-tests no-docs > /dev/null &&
     make -s -j"$(nproc)" build_sw > /dev/null && make -s install_sw > /dev/null)
-export PKG_CONFIG_PATH="$work/crypto/lib/pkgconfig" LD_LIBRARY_PATH="$work/crypto/lib"
+export PKG_CONFIG_PATH="$work/own/lib/pkgconfig" LD_LIBRARY_PATH="$work/own/lib"
+fetch https://curl.se/download/curl-8.24.0.tar.xz \
+    fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174 "$work/curl"
+(cd "$work/curl" && ./configure --prefix="$work/own" --libdir="$work/own/lib" \
+    --with-openssl="$work/own" --with-ca-bundle=/etc/ssl/certs/ca-certificates.crt --enable-websockets \
+    --disable-static --disable-docs > /dev/null &&
+    make -s -j"$(nproc)" > /dev/null && make -s install > /dev/null)
 
 make linux
 install -m755 build/werk "$lib/werk"
