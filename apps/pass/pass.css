@@ -92,8 +92,13 @@
   gap: 8px;
 }
 .pass-check {
-  gap: 4px;
+  gap: 8px;
   min-height: 36px;
+}
+/* The box keeps its own size, so that its label stands beside it. */
+.pass-check > .mui-choice {
+  min-width: 20px;
+  min-height: 20px;
 }
 .pass-check > span,
 .pass-field > .pass-label {
