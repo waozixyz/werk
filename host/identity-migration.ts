@@ -1,4 +1,4 @@
-import { parseJson } from "ziran";
+import { parseJson, readData, writeData } from "ziran";
 import { isObject } from "ziran/json/json";
 import { readRecovery, writeRecovery } from "ziran/mesh/recovery";
 import type { Recovery } from "ziran/mesh/recovery";
@@ -9,7 +9,12 @@ import type {
 } from "ziran/storage/client";
 import { profileStore } from "waozi/entity/profile";
 import { accountFile, meshDeviceFile } from "./account-storage";
-import { accountKeys, applyLegacyProfile, legacyAccount } from "./legacy-identity";
+import {
+  accountKeys,
+  applyLegacyProfile,
+  legacyAccount,
+  legacyDisplay
+} from "./legacy-identity";
 import type { LegacyAccount } from "./legacy-identity";
 import type { LocalKey } from "./local-key";
 import { isLocalSeal } from "./local-seal";
@@ -267,6 +272,11 @@ export function identityMigration(
       if (saved.text !== legacy.device) {
         return failed();
       }
+    }
+    const display = oldProfile.missing ? undefined : legacyDisplay(oldProfile.text);
+    const place = "display-entity-" + (owner || "guest");
+    if (display !== undefined && readData<string>("entity", place, "") === "") {
+      writeData("entity", place, display);
     }
     return queue(destination.writeIf(marker, "1\n", { missing: true }));
   }

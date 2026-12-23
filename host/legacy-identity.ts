@@ -113,6 +113,19 @@ function number(value: string | undefined, limit: number, initial: number): numb
   return Math.min(limit, Number(value));
 }
 
+// The nearest of Entity's accents for each accent of the old Werkzeug.
+const accents = [0, 1, 3, 6, 15, 2, 7, 5, 12, 11, 8, 13, 4, 14, 5, 10];
+
+/** The old light, dark and color choice as Entity keeps it on this device. */
+export function legacyDisplay(text: string): string | undefined {
+  const file = fields(text, 4096);
+  const theme = number(file?.["/theme_mode"], 2, 0);
+  const accent = accents[number(file?.["/accent"], 15, 0)];
+  return theme === 0 && accent === 0
+    ? undefined
+    : JSON.stringify({ theme, accent, text_scale: 100, theme_flags: 0 });
+}
+
 export function applyLegacyProfile(
   value: Profile,
   text: string,

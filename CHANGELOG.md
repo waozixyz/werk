@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep the light, dark and color choice of earlier versions.
+
 - Accept typing in Pass, Calendar and the other tools' text fields again.
 
 - Draw Pass's fields and rules without a second box, and its cards as wide as the button.
