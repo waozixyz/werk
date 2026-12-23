@@ -64,6 +64,9 @@ if env -u LD_LIBRARY_PATH ldd "$lib/werk" | grep 'not found'; then exit 1; fi
 mkdir "$lib/schemas"
 cp /usr/share/glib-2.0/schemas/org.gnome.gnumeric*.gschema.xml "$lib/schemas/"
 glib-compile-schemas "$lib/schemas"
+# GTK tells a PNG by the system's list of file types, and quits when it finds none.
+mkdir -p "$lib/share/mime"
+cp /usr/share/mime/mime.cache "$lib/share/mime/"
 
 cat > "$prefix/bin/werk" <<'SH'
 #!/bin/sh
@@ -72,6 +75,7 @@ app=$(dirname "$(readlink -f "$0")")/../lib/werk
 unset ZIRAN_INSTALLED_APP
 export GNUMERIC_PLUGIN_PATH="$app/plugins/gnumeric:$app/plugins/goffice"
 export GSETTINGS_SCHEMA_DIR="$app/schemas${GSETTINGS_SCHEMA_DIR:+:$GSETTINGS_SCHEMA_DIR}"
+export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:$app/share"
 exec "$app/werk" "$@"
 SH
 chmod 755 "$prefix/bin/werk"
