@@ -108,3 +108,22 @@ catalog and resizes its artwork. Add a description to `packaging/web/site.py`
 when adding a browser tool. Each direct link uses the app’s `--app` argument.
 Runtime files share a content-addressed directory, so one deployment updates
 JavaScript, Wasm, workers and the ZX image together.
+
+## Before a release
+
+1. Start the Release workflow by hand without a run number. It builds, signs and
+   checks every file and publishes nothing.
+2. Test the update on a phone with made-up data. Save it in the last public
+   version, install the new version on top, and compare. Do the same on Linux.
+   Check everything the changelog lists as kept, one by one:
+   - Pass: profiles and settings, and the same password for the same entries.
+   - Auth: every account, with the same codes.
+   - Account: the same keys and recovery, name, picture and appearance.
+   - Workbook: the document opens with all its cells and formulas.
+3. For Workbook on Android, 0.4.7 saved `workbook.gnumeric` and later versions
+   save `workbook.json`. Check that the old file stays byte for byte the same
+   until the new one is safely saved, also when saving fails. If both exist, the
+   newer one opens and the other stays.
+4. Correct the changelog if anything is not kept, or fix it first.
+5. Publish by starting the workflow with the number of the tested run, so that
+   exactly those files go out.
