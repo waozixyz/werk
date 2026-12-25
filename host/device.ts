@@ -1,3 +1,4 @@
+import { preparePairing } from "./pairing";
 import { service } from "ziran";
 import type { Resource } from "ziran";
 import { launchWerkzeug } from "./launch";
@@ -10,6 +11,7 @@ export function launchDevice(
   workbookSession: StartDocumentSession,
   schedule?: (request: string) => string | undefined
 ) {
+  preparePairing();
   const monitor = service("taskmgr");
   const display = service("react");
   return launchWerkzeug({
