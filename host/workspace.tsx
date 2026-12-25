@@ -91,7 +91,6 @@ export function createWorkspace(options: WorkspaceOptions) {
     }
   }
   const data = hostData(listed.map((tool) => tool.id));
-  const account = identity(key);
   const locale = () => readData("entity", "language", 0);
   const active = signal<WorkspaceTool | undefined>(undefined);
   const screen = signal("home");
@@ -135,6 +134,7 @@ export function createWorkspace(options: WorkspaceOptions) {
   let closeToolServices: (() => void) | undefined;
   let requested = options.initialTool;
   let closing = false;
+  const account = identity(key, () => !closing && screen.value !== "profile");
   let closeStarted = -1;
   const closeLimit = 5000;
 
@@ -342,11 +342,12 @@ export function createWorkspace(options: WorkspaceOptions) {
     if (closing) {
       return false;
     }
+    closing = true;
+    account.suspendAuth?.();
     if (saved()) {
       release();
       return true;
     }
-    closing = true;
     closeStarted = -1;
     return false;
   }
@@ -451,6 +452,7 @@ export function createWorkspace(options: WorkspaceOptions) {
         />
       );
       screen.value = "profile";
+      account.suspendAuth?.();
     },
     previews: previews.images,
     clockColor,

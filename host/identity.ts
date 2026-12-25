@@ -1,5 +1,6 @@
 import { profileTransport } from "./profile-events";
-import { startStandaloneAccounts } from "waozi/entity/profile";
+import { authSelection, authSync } from "./auth-sync";
+import { accountSession, signedInAccount, startStandaloneAccounts } from "waozi/entity/profile";
 import { privateDocuments } from "ziran/private-storage/scope";
 import { documents } from "ziran/storage/documents";
 import type { RemovableDocuments } from "ziran/storage/documents";
@@ -12,9 +13,10 @@ interface Identity {
   records: RemovableDocuments;
   poll: () => boolean;
   status: () => string;
+  suspendAuth?: () => void;
 }
 
-export function identity(key: LocalKey): Identity {
+export function identity(key: LocalKey, allowAuthSync?: () => boolean): Identity {
   if (key.platform() === "web") {
     return {
       records: privateDocuments(dataTree, ["records"]),
@@ -36,11 +38,22 @@ export function identity(key: LocalKey): Identity {
     records,
     key
   );
+  // Only the workspace opts in. Recheck its guard on every in-flight poll
+  // so entering account management invalidates an already selected owner.
+  const pollAuth = allowAuthSync === undefined
+    ? undefined
+    : authSync(account, records, key, () =>
+        authSelection(accountSession(), () => allowAuthSync() ? signedInAccount.value : "", account)
+      );
   let current = "pending";
   let pollAccount: (() => boolean) | undefined;
   return {
     records,
     status: migration.status,
+    suspendAuth: () => {
+      // An immediate close may have no next frame to cancel the transfer.
+      if (allowAuthSync && !allowAuthSync()) pollAuth?.();
+    },
     poll: () => {
       const next = migration.frame();
       const changed = current !== next;
@@ -52,7 +65,9 @@ export function identity(key: LocalKey): Identity {
           profileTransport(false)
         );
       }
-      return pollAccount === undefined ? changed : pollAccount() || changed;
+      if (pollAccount === undefined) return changed;
+      const accountChanged = pollAccount();
+      return pollAuth?.() || accountChanged || changed;
     }
   };
 }

@@ -45,7 +45,7 @@ accounts without opening a window. It loads the embedded Auth guest with the
 same record and crypto services as the tool, so its JSON, messages and exit
 statuses match the original `werk auth`. It reads otpauth links, Google
 Authenticator export links and unencrypted Aegis JSON from FILE or standard
-input, and works on this device's records until `werk sync` arrives.
+input. These commands operate on this device’s records.
 
 Workbook uses the host's Gnumeric module and private workspace document
 storage. Drag a supported spreadsheet onto the open Workbook tool to import
@@ -79,6 +79,17 @@ On first native launch, Werkzeug imports the legacy account, profile and Auth
 records. The account recovery, device settings and Auth records are sealed with
 the device key before Werkzeug marks the migration complete. Legacy files stay
 available for the original app.
+
+The native workspace syncs Auth changes for a signed-in, unlocked migrated
+account with its original vault and sync enabled. Opening Profile or closing
+Werkzeug cancels the transfer. The device signs requests with a separate
+ML-DSA key stored in the sealed device settings. The migration preserves the
+old device seed. A download advances its saved server version only after
+all pages have reached local storage. An interrupted download can replay.
+
+Android opens the newer of `workbook.gnumeric` and `workbook.json` in each
+private document slot. JSON wins when both timestamps match. Saving writes
+JSON through a temporary file and leaves the original `.gnumeric` in place.
 
 ## Android packaging
 

@@ -1,0 +1,249 @@
+// Native, offline. Mesh performs login, registration and signed requests.
+// The transport below only returns fixture responses and never opens a socket.
+import { print, randomId } from "ziran";
+import { decodeHex } from "ziran/bytes/hex";
+import { createKeys } from "ziran/mesh/keys";
+import { startLogin } from "ziran/mesh/login";
+import type { LoginOptions, Transport } from "ziran/mesh/login";
+import { startRecords } from "ziran/mesh/records";
+import { startSync } from "ziran/mesh/sync";
+import type { SyncOptions } from "ziran/mesh/sync";
+import { exit, writeError } from "ziran/process/process";
+import type { RemovableDocuments } from "ziran/storage/client";
+import { accountStorage, meshDeviceFile } from "../host/account-storage";
+import { authSelection, authSync } from "../host/auth-sync";
+import { authSyncRecords } from "../host/auth-sync-records";
+import { accountKeys } from "../host/legacy-identity";
+import { isLocalSeal } from "../host/local-seal";
+import { protectedRecords, recordStore } from "../host/record-store";
+import { changeRecord } from "../host/record-table";
+
+function check(ok: boolean, label: string) {
+  if (!ok) {
+    writeError("Auth sync failed: " + label + "\n");
+    exit(1);
+  }
+}
+
+function documents(): RemovableDocuments {
+  const files: Record<string, string> = {};
+  const done = { done: () => true, failed: () => false, conflict: () => false };
+  return {
+    ready: () => true, failed: () => false,
+    read: (name) => ({ ok: true, missing: files[name] === undefined, text: files[name] ?? "" }),
+    writeIf: (name, text, expected) => {
+      if (expected.missing ? files[name] !== undefined : expected.text !== files[name]) {
+        return { done: () => false, failed: () => false, conflict: () => true };
+      }
+      files[name] = text;
+      return done;
+    },
+    write: () => undefined, remove: () => undefined, removeIf: () => undefined
+  };
+}
+
+function run(): number {
+  const generated = createKeys(accountKeys);
+  if (!generated.ok) return 1;
+  const keys = generated.keys;
+  const owner = keys.accountId;
+  const vault = randomId() + randomId();
+  const codec = authSyncRecords(owner, vault);
+  const incoming = codec?.prepare([
+    { id: "remote", dirty: true, updated: "21", deleted: false, value: "other device" }
+  ], 1);
+  if (!incoming) return 1;
+  const bytes = decodeHex(randomId() + randomId());
+  const key = { get: () => bytes, platform: () => "linux", retry: () => {}, state: () => "ready" };
+  const raw = documents();
+  const account = accountStorage(raw, key);
+  const records = documents();
+  const store = recordStore(records, "auth.txt", protectedRecords("records/auth", key.get));
+  const legacy = {
+    owner, seed: randomId() + randomId(), client: "werkzeug-" + randomId().slice(0, 24),
+    server: "https://waozi.xyz", paused: false
+  };
+  function save(value: unknown) {
+    check(account.write(meshDeviceFile, JSON.stringify(value))?.done() === true, "device write");
+  }
+  function edit(value: string) {
+    const snapshot = store.snapshot();
+    check(snapshot !== undefined && changeRecord(snapshot.rows, "local", value, false, "10", false) &&
+      store.write(snapshot)?.done() === true, "local edit");
+  }
+  edit("first");
+  let time = 1700000000;
+  let enabled = false;
+  let calls = 0;
+  let cancelled = 0;
+  let response = "";
+  let mode = "invalid";
+  const requests: string[] = [];
+  const devices: string[] = [];
+  const transport: Transport = {
+    start: (request) => {
+      calls++;
+      check(request.url.startsWith(legacy.server + "/api/v1/"), "origin");
+      if (request.url.includes("challenge?")) response = JSON.stringify({ nonce: vault });
+      else if (request.url.endsWith("/login")) response = '{"auth_token":"fixture"}';
+      else if (request.url.endsWith("/devices")) {
+        devices.push((JSON.parse(request.body) as { device_key_id: string }).device_key_id);
+        response = "{}";
+      } else {
+        check(request.url.endsWith("/sync") && !request.body.includes("first") &&
+          !request.body.includes(vault), "sealed request");
+        requests.push(request.body);
+        const more = mode === "page" && !request.body.includes("record_cursor");
+        response = mode === "invalid" ? '{"server_version":1}' : JSON.stringify({
+          protocol_version: 6, encrypted_records_only: true, server_version: 2,
+          changes_complete: !more, changes: { encrypted_records: more ? incoming.records : [] },
+          record_cursor: more ? { version: 1, collection: "private.werkzeug.v1.auth", id: "remote" } : null
+        });
+      }
+      return { state: "started", id: calls };
+    },
+    poll: () => ({ state: "done", status: 200, body: response, headers: [], etag: "" }),
+    cancel: () => { cancelled++; return { state: "cancelled" }; }
+  };
+  const network = {
+    now: () => time,
+    login: (options: LoginOptions) => startLogin(options, transport),
+    sync: (options: SyncOptions) => startSync(options, null, startRecords, transport)
+  };
+  let temporary: boolean | undefined = false;
+  let locked = false;
+  let context = JSON.stringify({ werkzeug_vault: vault });
+  const session = {
+    owner, current: () => enabled,
+    store: {
+      temporary: () => temporary,
+      read: () => ({ ok: true as const, keys: locked ? undefined : keys, context })
+    }
+  };
+  let managing = false;
+  const signedIn = () => managing ? "" : owner;
+  function start() {
+    return authSync(account, records, key, () => authSelection(session, signedIn, account), network);
+  }
+  let poll = start();
+  function advance() {
+    time += 3;
+    poll();
+  }
+  function frames() {
+    for (let i = 0; i < 12; i++) poll();
+  }
+  save(legacy);
+  advance();
+  enabled = true;
+  temporary = true;
+  advance();
+  temporary = undefined;
+  advance();
+  temporary = false;
+  locked = true;
+  advance();
+  locked = false;
+  check(!authSelection(session, () => "", account), "signed out");
+  const selected = authSelection(session, () => owner, account);
+  context = "{}";
+  check(selected !== undefined && !selected.current(), "vault context invalidates a round");
+  advance();
+  context = JSON.stringify({ werkzeug_vault: vault });
+  check(calls === 0 && account.read(meshDeviceFile).text === JSON.stringify(legacy),
+    "temporary, locked or missing vault never provisions a device");
+  save({ ...legacy, paused: true });
+  advance();
+  save({ ...legacy, owner: vault });
+  advance();
+  check(calls === 0, "inactive, paused and foreign accounts");
+  save(legacy);
+  advance();
+  poll();
+  const saved = account.read(meshDeviceFile).text;
+  check(isLocalSeal(raw.read(meshDeviceFile).text) && saved.includes(legacy.seed) &&
+    saved.includes(legacy.client) && saved.includes("sync_device_mldsa44_private_key"), "sealed device");
+  advance();
+  enabled = false;
+  poll();
+  check(cancelled === 1, "account switch cancels login");
+  enabled = true;
+  advance();
+  frames();
+  check(requests.length === 1 && store.snapshot()?.rows[0].dirty === true &&
+    account.read(meshDeviceFile).text === saved, "invalid response cannot acknowledge or checkpoint");
+  mode = "page";
+  poll = start();
+  advance();
+  for (let i = 0; i < 10 && requests.length < 2; i++) poll();
+  check(requests.length === 2 && devices.length === 2 && devices[0].length === 64 &&
+    devices[0] === devices[1], "reopened device identity");
+  const write = records.writeIf;
+  let raced = false;
+  records.writeIf = (name, text, version) => {
+    records.writeIf = write;
+    raced = true;
+    edit("newer");
+    return write(name, text, version);
+  };
+  frames();
+  const merged = store.snapshot();
+  check(raced && merged !== undefined && merged.rows.length === 2 && merged.rows[0].dirty &&
+    merged.rows[0].value === "newer" && merged.rows[1].value === "other device", "CAS retry");
+  check(requests.length === 3 && requests[2].includes('"encrypted_records":[]') &&
+    requests[2].includes("record_cursor"), "download-only continuation");
+  mode = "done";
+  advance();
+  frames();
+  check(requests.length === 4 && requests[3].includes('"since_server_version":2') &&
+    store.snapshot()?.rows[0].dirty === false, "retry queued edit after complete page");
+  edit("during management");
+  advance();
+  for (let i = 0; i < 10 && requests.length < 5; i++) poll();
+  const running = authSelection(session, signedIn, account);
+  check(requests.length === 5 && running !== undefined && running.current(), "active before management");
+  managing = true;
+  poll();
+  const suspended = calls;
+  advance();
+  check(running !== undefined && !running.current() && cancelled === 2 && calls === suspended &&
+    store.snapshot()?.rows[0].dirty === true, "profile management cancels sync and preserves the queue");
+  managing = false;
+  advance();
+  frames();
+  check(requests.length === 6 && store.snapshot()?.rows[0].dirty === false, "resume after management");
+  const origin = "account-origin." + owner + ".json";
+  function setOrigin(text: string) {
+    check(raw.writeIf(origin, text, raw.read(origin))?.done() === true, "save origin");
+  }
+  const migrated = authSelection(session, signedIn, account);
+  setOrigin('{"version":1,"created":false,"localOnly":true}');
+  check(migrated !== undefined && !migrated.current() && !authSelection(session, signedIn, account),
+    "local-only metadata invalidates a migrated selection");
+  for (const text of ["{", "{}", '{"version":2,"created":true}',
+    '{"version":1,"created":0}', '{"version":1,"created":false,"localOnly":false}']) {
+    setOrigin(text);
+    check(!authSelection(session, signedIn, account), "invalid origin");
+  }
+  const unreadable = {
+    ready: account.ready, failed: account.failed,
+    read: () => ({ ok: false, missing: true, text: "" })
+  };
+  check(!authSelection(session, signedIn, unreadable), "unreadable origin");
+  for (const created of [true, false]) {
+    setOrigin(JSON.stringify({ version: 1, created }));
+    check(authSelection(session, signedIn, account) !== undefined, "network account origin");
+  }
+  const malformed = JSON.parse(saved) as { auth_sync: { device: unknown } };
+  malformed.auth_sync.device = {};
+  save(malformed);
+  const before = raw.read(meshDeviceFile).text;
+  const count = calls;
+  poll = start();
+  advance();
+  advance();
+  check(calls === count && raw.read(meshDeviceFile).text === before, "malformed identity retained");
+  print("PASS offline Auth Mesh login, signed pages, sealed device reuse, gating, cancellation, CAS and retry");
+  return 0;
+}
+exit(run());
