@@ -20,7 +20,7 @@ export function identity(key: LocalKey, allowAuthSync?: () => boolean): Identity
   if (key.platform() === "web") {
     return {
       records: privateDocuments(dataTree, ["records"]),
-      poll: startStandaloneAccounts(undefined, undefined, profileTransport(true)),
+      poll: startStandaloneAccounts(undefined, undefined, profileTransport(true), undefined, "explicit"),
       status: () => "done"
     };
   }

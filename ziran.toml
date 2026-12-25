@@ -7,7 +7,7 @@ ui = true
 
 [dependencies]
 "kryon/workbook" = "8f7adeb7b480e7ccfeb7e5b8fab8d8a7480e3a2f"
-"waozi/entity" = "a4c027d1816ca23ea63133037d41bd371f9a0c4b"
+"waozi/entity" = "c59d7b545f0355e3f3bd39db9cc2023db32f18f4"
 "waozi/taskmgr" = "1e19d643d8129f64a4de9bd00bf52ef5c5206a6f"
 "ziran/app" = "3bdeacced203c5457c2e40cb97b7bf3c39714ae7"
 "ziran/argon2id" = "032ed20c925e0836704fc2611726568c75d1378f"

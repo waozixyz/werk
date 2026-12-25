@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Browser Profile asks before signing in with a shared Waozi account.
 - Profile can show and scan account links on Linux and Android. On a fresh Linux device, enable Auth sync after pairing with `werk sync resume`.
 - Linux groups each tool with its own desktop launcher.
 - Auth syncs encrypted changes for migrated accounts and keeps local edits made during sync. Linux `werk sync` supports `status`, `pause`, `resume`, `now`, `create`, `key`, `show` and `join`.

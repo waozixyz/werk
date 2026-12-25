@@ -137,6 +137,16 @@ an extracted `build/werkzeug-site.zip` at the site root to preview it. With
 Cloudflare Pages access, `make deploy-site` rebuilds and publishes to the
 existing `pass` project, shared by werk.waozi.xyz and pass.waozi.xyz.
 
+In the browser, open Profile and choose **Continue as** to use a shared
+Waozi account. Cancel keeps Werkzeug signed out. An existing selection,
+including a temporary one, stays selected. Continuing does not unlock a
+vault or enable Auth sync.
+
+Run the command at the top of `tests/shared-sign-in.mjs` on Linux with
+Chromium, the Ziran JavaScript dependencies and the sibling website checkout.
+It serves the built app and account hub in an isolated browser with synthetic
+accounts and no external network access.
+
 The landing page lives in `site/`. The build reads tool names from the app
 catalog and resizes its artwork. Add a description to `packaging/web/site.py`
 when adding a browser tool. Each direct link uses the app’s `--app` argument.
