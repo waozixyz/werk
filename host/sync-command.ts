@@ -9,10 +9,11 @@ import { accountSession, refreshAccount, signedInAccount } from "waozi/entity/pr
 import { accountStorage, meshDeviceFile } from "./account-storage";
 import { authSelection, startAuthSyncNow } from "./auth-sync";
 import type { AuthNetwork } from "./auth-sync";
+import type { DocumentWrite } from "ziran/storage/client";
 import { monotonicMilliseconds } from "ziran/time/time";
 import { dataTree } from "./data";
 import { syncLink } from "./sync-link";
-import { startSyncAccount } from "./sync-account";
+import { deviceText, startSyncAccount } from "./sync-account";
 import { identity } from "./identity";
 import { localKey } from "./local-key";
 import { protectedRecords, recordStore } from "./record-store";
@@ -20,6 +21,17 @@ import { protectedRecords, recordStore } from "./record-store";
 function fail(message: string): number {
   writeError("werk: " + message + "\n");
   return 1;
+}
+
+function savePreference(write: DocumentWrite | undefined): string {
+  if (!write) return "Could not save sync settings";
+  const deadline = Date.now() + 30000;
+  while (!write.done()) {
+    if (write.conflict()) return "Sync settings changed, try again";
+    if (write.failed() || Date.now() >= deadline) return "Could not save sync settings";
+    sleep(10);
+  }
+  return "";
 }
 
 export function syncCommand(
@@ -72,6 +84,7 @@ export function syncCommand(
       typeof settings.client !== "string" || !settings.client || settings.client.length >= 40)) {
     return fail("Invalid sync settings");
   }
+  const session = accountSession();
   if (action === "status") {
     const records = recordStore(host.records, "auth.txt", protectedRecords("records/auth", key.get));
     let snapshot = records.snapshot();
@@ -87,21 +100,40 @@ export function syncCommand(
     if (isObject(settings)) {
       say("Account: on " + settings.server);
       say(settings.paused ? "Sync: paused" : "Sync: on");
+    } else if (session?.owner) {
+      say("Account: selected in Profile");
+      say("Sync: off");
     } else {
       say("Account: none on this device");
     }
     say("Auth accounts: " + count);
     return 0;
   }
-  if (!isObject(settings)) return fail("This device has no account; use werk sync create or join");
-  if (action === "now" && settings.paused) return fail("Sync is paused in Profile");
-  const selected = authSelection(accountSession(), () => signedInAccount.value, account);
-  if (!selected || selected.keys.accountId !== settings.owner) {
+  if (!isObject(settings) && action !== "resume") return fail("Sync is not configured on this device");
+  if (isObject(settings) && action === "now" && settings.paused) return fail("Sync is paused in Profile");
+  const selected = authSelection(session, () => signedInAccount.value, account);
+  if (!session || !selected || (isObject(settings) && selected.keys.accountId !== settings.owner)) {
     return fail("Sign in to the account and unlock it first");
   }
   const context = parseJson(selected.context).value;
   if (!isObject(context) || typeof context.werkzeug_vault !== "string" ||
       !isHex(context.werkzeug_vault, 64)) return fail("Missing account vault");
+  // Only an explicit resume may bind an empty Auth store to its selected node.
+  if (!isObject(settings)) {
+    const profile = session.store.profile(session.owner).read();
+    const server = profile.ok ? nodeOrigin(profile.value.nodes[profile.value.preferred]) : "";
+    if (!server) return fail("Choose a valid node in Profile first");
+    const records = recordStore(host.records, "auth.txt", protectedRecords("records/auth", key.get));
+    const snapshot = records.snapshot();
+    if (!snapshot) return fail("Could not read Auth accounts");
+    if (snapshot.rows.length) return fail("Cannot link an existing Auth store to this account");
+    if (!selected.current()) return fail("Account changed, try again");
+    const write = account.writeIf(meshDeviceFile, deviceText(session.owner, server), { missing: true });
+    const error = savePreference(write);
+    if (error) return fail(error);
+    say("Sync: on");
+    return 0;
+  }
   const checkpoint = settings.auth_sync;
   if (checkpoint !== undefined) {
     const scope = sha256(JSON.stringify([
@@ -133,12 +165,8 @@ export function syncCommand(
   if (settings.paused !== paused) {
     settings.paused = paused;
     const write = account.writeIf(meshDeviceFile, JSON.stringify(settings), { text: saved.text });
-    if (!write) return fail("Could not save sync settings");
-    while (!write.done()) {
-      if (write.conflict()) return fail("Sync settings changed, try again");
-      if (write.failed() || Date.now() >= deadline) return fail("Could not save sync settings");
-      sleep(10);
-    }
+    const error = savePreference(write);
+    if (error) return fail(error);
   }
   say(paused ? "Sync: paused" : "Sync: on");
   return 0;

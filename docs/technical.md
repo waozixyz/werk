@@ -66,7 +66,9 @@ To link two devices, run `build/werk sync show` on the account holder and
 at the prompt. Check the six digits on both devices before typing `yes`.
 Confirm the import on the receiving device. Both devices must use the same
 node. Native Profile can also show and scan Entity QR links. Selecting an
-account in Profile alone does not enable Auth transfers.
+account in Profile leaves Auth sync off. On a fresh device linked to a
+Werkzeug account, check the selected node in Profile and run `build/werk sync resume` to enable transfers. This first binding requires an empty Auth store
+and a Werkzeug vault in the account recovery.
 
 Workbook uses the host's Gnumeric module and private workspace document
 storage. Drag a supported spreadsheet onto the open Workbook tool to import

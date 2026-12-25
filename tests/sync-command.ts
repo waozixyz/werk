@@ -141,9 +141,19 @@ save();
 run("resume", 1, "");
 check(account.read(meshDeviceFile).text === JSON.stringify(settings), "reject owner mismatch");
 check(account.remove(meshDeviceFile)?.done() === true, "remove device");
-run("status", 0, "Account: none on this device\nAuth accounts: 2\n");
+run("status", 0, "Account: selected in Profile\nSync: off\nAuth accounts: 2\n");
+run("resume", 1, "");
+check(account.read(meshDeviceFile).missing, "no implicit merge with existing Auth records");
 run("pause", 1, "");
 run("now", 1, "");
 check(privateDocuments(dataTree, ["tao-records"]).write("auth.txt", wire)?.done() === true, "wrong-purpose seal");
 run("status", 1, "");
+run("resume", 1, "");
+check(account.read(meshDeviceFile).missing, "unreadable Auth records prevent binding");
+check(privateDocuments(dataTree, ["tao-records"]).remove("auth.txt")?.done() === true, "empty fixture");
+run("resume", 0, "Sync: on\n");
+const linked = parseJson(account.read(meshDeviceFile).text).value;
+check(isObject(linked) && linked.owner === keys.accountId && linked.paused === false &&
+  linked.auth_sync === undefined && linked.seed !== seed && isLocalSeal(raw.read(meshDeviceFile).text),
+  "explicit resume binds a fresh sealed device for the selected account");
 print("Sync command checks passed");
