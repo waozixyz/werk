@@ -54,6 +54,20 @@ account. The workspace transfers changes in the background. Run
 `build/werk sync now` for an immediate transfer without opening a window.
 It exits successfully once the changes and server version are saved.
 
+On a device without an account, `build/werk sync create` creates one and
+`build/werk sync key [FILE]` imports a Mesh key. For a plain key, omit FILE
+to read it from standard input. For an encrypted key, pass the file path and
+enter the passphrase when prompted. The preferred Profile node or an explicit
+`WERK_SYNC_SERVER` sets the destination. The account is saved locally before
+the first transfer. If that transfer fails, retry with `build/werk sync now`.
+
+To link two devices, run `build/werk sync show` on the account holder and
+`build/werk sync join` on the other device. Paste the private one-time link
+at the prompt. Check the six digits on both devices before typing `yes`.
+Confirm the import on the receiving device. Both devices must use the same
+node. Native Profile can also show and scan Entity QR links. Selecting an
+account in Profile alone does not enable Auth transfers.
+
 Workbook uses the host's Gnumeric module and private workspace document
 storage. Drag a supported spreadsheet onto the open Workbook tool to import
 it into that workspace. The guest requests edits, saves, clipboard operations

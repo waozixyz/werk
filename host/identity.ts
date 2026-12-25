@@ -65,7 +65,7 @@ export function identity(key: LocalKey, allowAuthSync?: () => boolean): Identity
           profileTransport(false)
         );
       }
-      if (pollAccount === undefined) return changed;
+      if (pollAccount === undefined || !allowAuthSync) return changed;
       const accountChanged = pollAccount();
       return pollAuth?.() || accountChanged || changed;
     }

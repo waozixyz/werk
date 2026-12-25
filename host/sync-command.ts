@@ -5,12 +5,14 @@ import { isObject } from "ziran/json/json";
 import { nodeOrigin } from "ziran/mesh/origin";
 import { privateDocuments } from "ziran/private-storage/scope";
 import { sleep, writeError } from "ziran/process/process";
-import { accountSession, signedInAccount } from "waozi/entity/profile";
+import { accountSession, refreshAccount, signedInAccount } from "waozi/entity/profile";
 import { accountStorage, meshDeviceFile } from "./account-storage";
 import { authSelection, startAuthSyncNow } from "./auth-sync";
 import type { AuthNetwork } from "./auth-sync";
 import { monotonicMilliseconds } from "ziran/time/time";
 import { dataTree } from "./data";
+import { syncLink } from "./sync-link";
+import { startSyncAccount } from "./sync-account";
 import { identity } from "./identity";
 import { localKey } from "./local-key";
 import { protectedRecords, recordStore } from "./record-store";
@@ -27,9 +29,11 @@ export function syncCommand(
   network?: AuthNetwork,
   clock = monotonicMilliseconds
 ): number {
-  const action = args.length === 3 ? args[2] : "";
-  if (action !== "status" && action !== "pause" && action !== "resume" && action !== "now") {
-    writeError("Usage: werk sync status|pause|resume|now\n");
+  let action = args.length === 3 || (args.length === 4 && (args[2] === "key" || args[2] === "join")) ? args[2] : "";
+  if (action !== "status" && action !== "pause" && action !== "resume" &&
+      action !== "now" && action !== "create" && action !== "key" &&
+      action !== "show" && action !== "join") {
+    writeError("Usage: werk sync status|pause|resume|now|create|key [FILE]|show|join [CODE]\n");
     return 2;
   }
   // Headless commands never start the workspace background loop.
@@ -42,6 +46,22 @@ export function syncCommand(
   }
   if (host.status() !== "done") return fail("Could not migrate Werkzeug accounts");
   const account = accountStorage(privateDocuments(dataTree, ["tao-identity"]), key);
+  const linking = action === "show" || action === "join";
+  if (linking || action === "create" || action === "key") {
+    const session = accountSession();
+    if (!session || !session.current()) return fail("Could not open the account");
+    const sending = linking && !!session.owner;
+    if (sending && !authSelection(session, () => signedInAccount.value, account)) {
+      return fail("Sign in to the account and unlock it first");
+    }
+    const error = linking
+      ? syncLink(session.store, account, action, args[3] ?? "", say)
+      : startSyncAccount(session.store, account, action, args[3] ?? "", say);
+    if (error) return fail(error);
+    if (sending) return 0;
+    refreshAccount();
+    action = "now";
+  }
   const saved = account.read(meshDeviceFile);
   if (!saved.ok) return fail("Could not read sync settings");
   const settings = saved.missing ? undefined : parseJson(saved.text).value;
@@ -73,11 +93,11 @@ export function syncCommand(
     say("Auth accounts: " + count);
     return 0;
   }
-  if (!isObject(settings)) return fail("This device has no migrated sync account");
+  if (!isObject(settings)) return fail("This device has no account; use werk sync create or join");
   if (action === "now" && settings.paused) return fail("Sync is paused in Profile");
   const selected = authSelection(accountSession(), () => signedInAccount.value, account);
   if (!selected || selected.keys.accountId !== settings.owner) {
-    return fail("Sign in to the migrated account and unlock it first");
+    return fail("Sign in to the account and unlock it first");
   }
   const context = parseJson(selected.context).value;
   if (!isObject(context) || typeof context.werkzeug_vault !== "string" ||

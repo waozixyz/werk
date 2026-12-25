@@ -4,7 +4,7 @@
 
 - Profile can show and scan account links on Linux and Android.
 - Linux groups each tool with its own desktop launcher.
-- Auth syncs encrypted changes for migrated accounts and keeps local edits made during sync. On Linux, use `werk sync status`, `pause`, `resume` or `now`.
+- Auth syncs encrypted changes for migrated accounts and keeps local edits made during sync. Linux `werk sync` supports `status`, `pause`, `resume`, `now`, `create`, `key`, `show` and `join`.
 - Android opens the newer Workbook file and keeps the original .gnumeric file when saving to JSON.
 
 ## [0.5.0]
