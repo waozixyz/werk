@@ -11,7 +11,7 @@ import type { SyncOptions } from "ziran/mesh/sync";
 import { exit, writeError } from "ziran/process/process";
 import type { RemovableDocuments } from "ziran/storage/client";
 import { accountStorage, meshDeviceFile } from "../host/account-storage";
-import { authSelection, authSync } from "../host/auth-sync";
+import { authSelection, authSync, startAuthSyncNow } from "../host/auth-sync";
 import { authSyncRecords } from "../host/auth-sync-records";
 import { accountKeys } from "../host/legacy-identity";
 import { isLocalSeal } from "../host/local-seal";
@@ -234,6 +234,61 @@ function run(): number {
     setOrigin(JSON.stringify({ version: 1, created }));
     check(authSelection(session, signedIn, account) !== undefined, "network account origin");
   }
+  // Start from the original device checkpoint. Hold its next write open and
+  // add a local edit after the last upload has already been acknowledged.
+  save(JSON.parse(saved));
+  const foreground = authSelection(session, signedIn, account);
+  if (!foreground) return 1;
+  const begin = () => startAuthSyncNow(account, records, key, foreground, saved, network);
+  const interrupted = begin();
+  check(interrupted.poll() === "pending", "immediate foreground start");
+  managing = true;
+  check(interrupted.poll() === "cancel" && interrupted.poll() === "cancel", "selection cancelled");
+  managing = false;
+  const originalWrite = raw.writeIf;
+  let held = false;
+  let release = false;
+  let fail = true;
+  raw.writeIf = (name, text, expected) => {
+    held = true;
+    return {
+      done: () => release && originalWrite(name, text, expected)?.done() === true,
+      failed: () => fail, conflict: () => false
+    };
+  };
+  function drive(operation: ReturnType<typeof startAuthSyncNow>): string {
+    let status = "pending";
+    for (let i = 0; i < 30 && status === "pending"; i++) status = operation.poll();
+    return status;
+  }
+  check(drive(begin()) === "save-error" && account.read(meshDeviceFile).text === saved,
+    "failed checkpoint cannot succeed");
+  fail = false;
+  held = false;
+  const many = store.snapshot();
+  if (!many) return 1;
+  for (let i = 0; i < 101; i++) changeRecord(many.rows, "batch" + i, "item", false, "30", false);
+  check(store.write(many)?.done() === true, "seed multiple upload batches");
+  const beforeRun = requests.length;
+  const operation = begin();
+  check(drive(operation) === "pending" && held && requests.length === beforeRun + 1,
+    "wait for durable checkpoint");
+  edit("late");
+  release = true;
+  check(drive(operation) === "done" && requests.length === beforeRun + 2 &&
+    !store.snapshot()?.rows.some((row) => row.dirty), "drain remaining batch and late edit");
+  save(JSON.parse(saved));
+  release = false;
+  held = false;
+  const last = begin();
+  const cleanStart = requests.length;
+  check(drive(last) === "pending" && held && !store.snapshot()?.rows.some((row) => row.dirty),
+    "even a clean download waits for its checkpoint");
+  edit("during checkpoint");
+  release = true;
+  check(drive(last) === "done" && requests.length === cleanStart + 2 &&
+    store.snapshot()?.rows[0].dirty === false, "recheck the clean queue after checkpoint");
+  raw.writeIf = originalWrite;
   const malformed = JSON.parse(saved) as { auth_sync: { device: unknown } };
   malformed.auth_sync.device = {};
   save(malformed);

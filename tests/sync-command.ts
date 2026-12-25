@@ -5,6 +5,11 @@ import { decodeHex } from "ziran/bytes/hex";
 import { sha256 } from "ziran/crypto/sha256";
 import { isObject } from "ziran/json/json";
 import { createKeys } from "ziran/mesh/keys";
+import { startLogin } from "ziran/mesh/login";
+import type { Transport } from "ziran/mesh/login";
+import { startRecords } from "ziran/mesh/records";
+import { startSync } from "ziran/mesh/sync";
+import type { AuthNetwork } from "../host/auth-sync";
 import { privateDocuments } from "ziran/private-storage/scope";
 import { env } from "ziran/process/process";
 import { accountStorage, meshDeviceFile } from "../host/account-storage";
@@ -25,15 +30,49 @@ const secret = decodeHex(randomId() + randomId());
 const key = {
   platform: () => "linux", get: () => secret, retry: () => {}, state: () => "ready"
 };
+// Drive the real signed Mesh operations without any network access.
+let reply = "";
+let requests = 0;
+let cancellations = 0;
+let stall = false;
+let reject = false;
+let elapsed = 0;
+const transport: Transport = {
+  start: (request) => {
+    requests++;
+    if (request.url.includes("challenge?")) reply = JSON.stringify({ nonce: randomId() + randomId() });
+    else if (request.url.endsWith("/login")) reply = '{"auth_token":"fixture"}';
+    else if (request.url.endsWith("/devices")) reply = "{}";
+    else {
+      check(request.url.endsWith("/sync") && !request.body.includes("sensitive"), "sealed upload");
+      reply = reject ? "{}" : JSON.stringify({
+        protocol_version: 6, encrypted_records_only: true, changes_complete: true,
+        server_version: 7, changes: {}
+      });
+    }
+    return { state: "started", id: requests };
+  },
+  poll: () => stall ? { state: "pending" } :
+    { state: "done", status: 200, body: reply, etag: "", headers: [] },
+  cancel: () => { cancellations++; return { state: "cancelled" }; }
+};
+const network: AuthNetwork = {
+  now: () => 1700000000,
+  login: (options) => startLogin(options, transport),
+  sync: (options) => startSync(options, null, startRecords, transport)
+};
 function run(action: string, expected: number, output: string): void {
   let actual = "";
   const result = syncCommand(["werk", "sync", action], key, (line) => {
     actual += line + "\n";
+  }, network, () => {
+    elapsed += stall ? 20000 : 50;
+    return elapsed;
   });
   check(result === expected && actual === output, action + " result and public output");
 }
 
-run("now", 2, "");
+check(syncCommand(["werk", "sync", "now", "extra"], key, print, network) === 2, "extra now argument");
 check(syncCommand(["werk", "sync"], key) === 2, "missing action");
 check(syncCommand(["werk", "sync", "status", "extra"], key) === 2, "extra argument");
 const generated = createKeys(accountKeys);
@@ -51,7 +90,20 @@ check(privateDocuments(dataTree, ["records"]).writeIf("auth.txt", table, { missi
 const raw = privateDocuments(dataTree, ["tao-identity"]);
 const account = accountStorage(raw, key);
 run("status", 0, "Account: on " + server + "\nSync: paused\nAuth accounts: 2\n");
+run("now", 1, "");
+check(requests === 0, "paused command never signs in");
 run("resume", 0, "Sync: on\n");
+stall = true;
+run("now", 1, "");
+check(cancellations === 1, "timeout cancels the outstanding request");
+stall = false;
+reject = true;
+run("now", 1, "");
+reject = false;
+run("now", 0, "Synced\n");
+const synced = parseJson(account.read(meshDeviceFile).text).value;
+check(isObject(synced) && isObject(synced.auth_sync) && synced.auth_sync.since === 7,
+  "successful command durably checkpointed");
 run("pause", 0, "Sync: paused\n");
 const settings = parseJson(account.read(meshDeviceFile).text).value;
 if (!isObject(settings)) throw new Error("Missing migrated settings");
@@ -91,6 +143,7 @@ check(account.read(meshDeviceFile).text === JSON.stringify(settings), "reject ow
 check(account.remove(meshDeviceFile)?.done() === true, "remove device");
 run("status", 0, "Account: none on this device\nAuth accounts: 2\n");
 run("pause", 1, "");
+run("now", 1, "");
 check(privateDocuments(dataTree, ["tao-records"]).write("auth.txt", wire)?.done() === true, "wrong-purpose seal");
 run("status", 1, "");
 print("Sync command checks passed");

@@ -7,7 +7,9 @@ import { privateDocuments } from "ziran/private-storage/scope";
 import { sleep, writeError } from "ziran/process/process";
 import { accountSession, signedInAccount } from "waozi/entity/profile";
 import { accountStorage, meshDeviceFile } from "./account-storage";
-import { authSelection } from "./auth-sync";
+import { authSelection, startAuthSyncNow } from "./auth-sync";
+import type { AuthNetwork } from "./auth-sync";
+import { monotonicMilliseconds } from "ziran/time/time";
 import { dataTree } from "./data";
 import { identity } from "./identity";
 import { localKey } from "./local-key";
@@ -21,14 +23,16 @@ function fail(message: string): number {
 export function syncCommand(
   args: string[],
   key = localKey(),
-  say: (line: string) => void = (line) => print(line)
+  say: (line: string) => void = (line) => print(line),
+  network?: AuthNetwork,
+  clock = monotonicMilliseconds
 ): number {
   const action = args.length === 3 ? args[2] : "";
-  if (action !== "status" && action !== "pause" && action !== "resume") {
-    writeError("Usage: werk sync status|pause|resume\n");
+  if (action !== "status" && action !== "pause" && action !== "resume" && action !== "now") {
+    writeError("Usage: werk sync status|pause|resume|now\n");
     return 2;
   }
-  // Only the workspace starts Auth network sync.
+  // Headless commands never start the workspace background loop.
   const host = identity(key);
   const deadline = Date.now() + 30000;
   while (host.status() === "pending") {
@@ -70,6 +74,7 @@ export function syncCommand(
     return 0;
   }
   if (!isObject(settings)) return fail("This device has no migrated sync account");
+  if (action === "now" && settings.paused) return fail("Sync is paused in Profile");
   const selected = authSelection(accountSession(), () => signedInAccount.value, account);
   if (!selected || selected.keys.accountId !== settings.owner) {
     return fail("Sign in to the migrated account and unlock it first");
@@ -87,6 +92,23 @@ export function syncCommand(
     }
   }
   if (!selected.current()) return fail("Account changed, try again");
+  if (action === "now") {
+    const until = clock() + 60000;
+    const operation = startAuthSyncNow(account, host.records, key, selected, saved.text, network);
+    for (let attempt = 0; attempt < 1200 && clock() < until; attempt++) {
+      const status = operation.poll();
+      if (status === "done") {
+        say("Synced");
+        return 0;
+      }
+      if (status === "cancel") return fail("Sync cancelled or account changed, try again");
+      if (status === "save-error") return fail("Could not save sync settings");
+      if (status !== "pending") return fail("Could not sync Auth accounts");
+      sleep(50);
+    }
+    operation.cancel();
+    return fail("The sync did not finish");
+  }
   const paused = action === "pause";
   if (settings.paused !== paused) {
     settings.paused = paused;

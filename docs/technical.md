@@ -50,7 +50,9 @@ input. These commands operate on this device’s records.
 `build/werk sync status` shows the migrated server, the saved sync preference
 and the number of active Auth accounts. `build/werk sync pause` and
 `build/werk sync resume` change that preference for the unlocked migrated
-account. The workspace performs the transfers when open.
+account. The workspace transfers changes in the background. Run
+`build/werk sync now` for an immediate transfer without opening a window.
+It exits successfully once the changes and server version are saved.
 
 Workbook uses the host's Gnumeric module and private workspace document
 storage. Drag a supported spreadsheet onto the open Workbook tool to import

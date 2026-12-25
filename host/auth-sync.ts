@@ -70,12 +70,13 @@ export function authSelection(
 }
 
 const http = { login, sync, now };
+export type AuthNetwork = typeof http;
 const limit = 100;
 
 // One page at a time: the records write may settle on a later frame. Only
 // checkpoint a complete download after all its rows have reached disk. A
 // restart during pagination safely replays from the last complete version.
-export function authSync(
+function syncEngine(
   account: RemovableDocuments,
   records: RemovableDocuments,
   key: LocalKey,
@@ -88,6 +89,12 @@ export function authSync(
   let active: ReturnType<typeof round>;
   let write: DocumentWrite | undefined;
   let cached: { scope: string; session: BoundSession; registered?: RegistrationHint } | undefined;
+
+  let written = "";
+  function saveSettings(next: string, text: string) {
+    written = next;
+    write = account.writeIf(meshDeviceFile, written, { text });
+  }
 
   function round(selected: Selection, text: string) {
     const settings = parseJson(text).value;
@@ -114,7 +121,7 @@ export function authSync(
       created.identity.release();
       if (device === undefined) return undefined;
       settings.auth_sync = { scope, device, since: 0 };
-      write = account.writeIf(meshDeviceFile, JSON.stringify(settings), { text });
+      saveSettings(JSON.stringify(settings), text);
       return undefined;
     }
     if (!isObject(state) || state.scope !== scope || typeof state.since !== "number" ||
@@ -153,6 +160,7 @@ export function authSync(
         const reply = attempt.poll();
         if (reply.state === "pending") return "wait";
         attempt = undefined;
+        if (reply.state === "cancelled") return "cancel";
         if (reply.state !== "ready" || reply.session.accountId !== owner ||
             reply.session.clientId !== clientId || reply.session.origin !== origin) return "error";
         cached = { scope: cacheId, session: reply.session };
@@ -181,6 +189,7 @@ export function authSync(
         const reply = request.poll();
         if (reply.state === "pending") return "wait";
         request = undefined;
+        if (reply.state === "cancelled") return "cancel";
         if (reply.state !== "ready" || reply.status !== 200 || reply.scope.origin !== origin ||
             reply.scope.accountId !== owner || reply.scope.appId !== "werkzeug") return "error";
         const next = acceptSyncResponse(body, reply.body, page, limit);
@@ -218,7 +227,7 @@ export function authSync(
       if (page.pending) return "page";
       if (version !== checkpoint.since) {
         checkpoint.since = version;
-        write = account.writeIf(meshDeviceFile, JSON.stringify(settings), { text });
+        saveSettings(JSON.stringify(settings), text);
         if (!write) return "error";
       }
       return pending ? "more" : "done";
@@ -226,7 +235,7 @@ export function authSync(
     return { poll, cancel };
   }
 
-  return function poll(): boolean {
+  function background(): boolean {
     const time = network.now();
     if (write) {
       if (!write.done()) {
@@ -258,5 +267,73 @@ export function authSync(
     const saved = account.read(meshDeviceFile);
     if (saved.ok && !saved.missing) active = round(selected, saved.text);
     return false;
-  };
+  }
+
+  // The command pins the original selection and settings. Only writes made
+  // by this run may advance them. Never switch accounts on a retry.
+  function foreground(selected: Selection, initial: string) {
+    let expected = initial;
+    let completed = false;
+    let terminal = "";
+
+    function finish(status: string): string {
+      active?.cancel();
+      active = undefined;
+      terminal = status;
+      return status;
+    }
+
+    function poll(): string {
+      if (terminal) return terminal;
+      if (active) {
+        const status = active.poll();
+        if (status === "wait" || status === "page") return "pending";
+        if (status === "cancel" || status === "error") return finish(status);
+        active.cancel();
+        active = undefined;
+        completed = true;
+      }
+      if (!selected.current()) return finish("cancel");
+      if (write) {
+        if (!write.done()) {
+          if (write.conflict()) return finish("cancel");
+          if (write.failed()) return finish("save-error");
+          return "pending";
+        }
+        expected = written;
+        write = undefined;
+      }
+      const saved = account.read(meshDeviceFile);
+      if (!saved.ok || saved.missing || saved.text !== expected) return finish("cancel");
+      // Include edits that arrived while the last checkpoint was settling.
+      const latest = store.snapshot();
+      if (!latest) return finish("error");
+      if (completed && !latest.rows.some((row) => row.dirty)) return finish("done");
+      active = round(selected, expected);
+      return active || write ? "pending" : finish("error");
+    }
+    return { poll, cancel: () => finish("cancel") };
+  }
+  return { background, foreground };
+}
+
+export function authSync(
+  account: RemovableDocuments,
+  records: RemovableDocuments,
+  key: LocalKey,
+  select: () => Selection | undefined,
+  network = http
+) {
+  return syncEngine(account, records, key, select, network).background;
+}
+
+export function startAuthSyncNow(
+  account: RemovableDocuments,
+  records: RemovableDocuments,
+  key: LocalKey,
+  selected: Selection,
+  settings: string,
+  network = http
+) {
+  return syncEngine(account, records, key, () => selected, network).foreground(selected, settings);
 }
