@@ -44,7 +44,7 @@ export function validRecordValue(value: string): boolean {
 
 // The on-disk timestamp can have 18 digits. Keep its normalized decimal text
 // so an edit never rounds an existing stamp to the same value.
-function timestamp(text: string): string | undefined {
+export function timestamp(text: string): string | undefined {
   if (text.length === 0 || text.length > 18) {
     return undefined;
   }
@@ -61,7 +61,7 @@ function timestamp(text: string): string | undefined {
   return first < 0 ? "0" : text.slice(first);
 }
 
-function newer(left: string, right: string): boolean {
+export function newer(left: string, right: string): boolean {
   if (left.length !== right.length) {
     return left.length > right.length;
   }
