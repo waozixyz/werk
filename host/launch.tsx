@@ -153,6 +153,7 @@ export function launchWerkzeug(
     Workspace: workspace.Workspace,
     close: workspace.close,
     mini,
+    windowClass: bundle === undefined && selected !== undefined ? "werk-" + selected.id : "werk",
     title: workspace.title
   };
 }

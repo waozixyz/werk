@@ -19,11 +19,12 @@ if (words.length > 1 && words[1] === "sync") {
   exit(syncCommand(words));
 }
 
-const { Workspace, close, mini, title } = launchDevice(taskmgr, nativeWorkbook);
+const { Workspace, close, mini, title, windowClass } = launchDevice(taskmgr, nativeWorkbook);
 
 export default (
   <window
     title={title()}
+    windowClass={windowClass}
     w={mini ? 460 : 860}
     h={mini ? 420 : 720}
     onCloseRequest={close}
