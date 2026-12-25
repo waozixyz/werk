@@ -4,8 +4,9 @@ import { numberText } from "ziran/formula/number";
 import { columnName, findReference, relocate } from "ziran/formula/reference";
 import { createDocument } from "ziran/gnumeric/document";
 import type { Workbook } from "ziran/gnumeric/workbook";
-import { readText, rename, unlink, writeNewText } from "ziran/process/process";
+import { readText } from "ziran/process/process";
 import type { StartDocumentSession } from "./workspace";
+import { saveWorkbookJson } from "./workbook-storage";
 import { workbookSession } from "./workbook";
 
 const files = service("workbook-files");
@@ -16,16 +17,7 @@ function save(path: string, sheets: unknown[]): boolean {
   if (path.endsWith(".gnumeric")) {
     return files(JSON.stringify({ op: "export", path, sheets })) === "ok";
   }
-  const temporary = path + ".tmp";
-  unlink(temporary);
-  if (!writeNewText(temporary, JSON.stringify(sheets))) {
-    return false;
-  }
-  if (rename(temporary, path)) {
-    return true;
-  }
-  unlink(temporary);
-  return false;
+  return saveWorkbookJson(path, sheets);
 }
 
 function formatNumber(
@@ -88,6 +80,11 @@ function open(path: string): Workbook | null {
 
 export const androidWorkbook: StartDocumentSession = (grant) =>
   workbookSession(
-    { open, create: () => book([]), privateName: "workbook.json" },
+    {
+      open,
+      create: () => book([]),
+      privateName: "workbook.json",
+      legacyName: "workbook.gnumeric"
+    },
     grant
   );

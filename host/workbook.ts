@@ -9,12 +9,14 @@ import { privateDocumentPath } from "ziran/private-storage/scope";
 import { access, readText, rename, unlink, writeNewText } from "ziran/process/process";
 import { equalIgnoringCase } from "ziran/text/ascii";
 import { dataTree } from "./data";
+import { workbookSource } from "./workbook-storage";
 import type { DocumentSession } from "./workspace";
 
 export interface WorkbookEngine {
   open: (path: string) => Workbook | null;
   create: () => Workbook | null;
   privateName: string;
+  legacyName?: string;
 }
 
 const incoming = "incoming";
@@ -117,16 +119,21 @@ export function workbookSession(
 ): DocumentSession {
   const folders = ["apps", "workbook", "documents"];
   const pointer = privateDocumentPath(dataTree, folders, "active.txt");
-  function fileName(index: number): string {
-    return index === 0
-      ? engine.privateName
-      : String(index + 1) + "-" + engine.privateName;
+  function fileName(index: number, name: string = engine.privateName): string {
+    return index === 0 ? name : String(index + 1) + "-" + name;
   }
   function file(index: number): string | undefined {
     return privateDocumentPath(dataTree, folders, fileName(index));
   }
+  function source(index: number): string | undefined {
+    const target = file(index);
+    if (target === undefined || engine.legacyName === undefined) return target;
+    const name = fileName(index, engine.legacyName);
+    const legacy = privateDocumentPath(dataTree, folders, name);
+    return legacy === undefined ? undefined : workbookSource(target, legacy);
+  }
   function exists(index: number): boolean {
-    const path = file(index);
+    const path = source(index);
     return path !== undefined && access(path);
   }
   const previous = pointer === undefined ? undefined : readText(pointer, 20);
@@ -135,7 +142,7 @@ export function workbookSession(
     stored > 0 && stored < 2147483647 && stored === Math.floor(stored) && exists(stored)
       ? stored
       : 0;
-  const path = file(slot);
+  const path = source(slot);
   let workbook: Workbook | null =
     path === undefined ? null : access(path) ? engine.open(path) : engine.create();
   let id = 1;
@@ -184,7 +191,7 @@ export function workbookSession(
     if (transfer !== 0 || index < 0) {
       return false;
     }
-    const path = file(index);
+    const path = source(index);
     const next = path === undefined ? null : engine.open(path);
     if (next === null) {
       return false;

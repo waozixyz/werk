@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Android opens the newer Workbook file and keeps the original .gnumeric file when saving to JSON.
+
 ## [0.5.0]
 
 - Your Pass profiles, Auth accounts, Workbook, account and settings of 0.4.7 are kept; passwords and codes stay the same.
