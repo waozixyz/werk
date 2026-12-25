@@ -47,6 +47,11 @@ statuses match the original `werk auth`. It reads otpauth links, Google
 Authenticator export links and unencrypted Aegis JSON from FILE or standard
 input. These commands operate on this device’s records.
 
+`build/werk sync status` shows the migrated server, the saved sync preference
+and the number of active Auth accounts. `build/werk sync pause` and
+`build/werk sync resume` change that preference for the unlocked migrated
+account. The workspace performs the transfers when open.
+
 Workbook uses the host's Gnumeric module and private workspace document
 storage. Drag a supported spreadsheet onto the open Workbook tool to import
 it into that workspace. The guest requests edits, saves, clipboard operations

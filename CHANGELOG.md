@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Auth syncs encrypted changes for migrated accounts and keeps local edits made during sync.
+- Auth syncs encrypted changes for migrated accounts and keeps local edits made during sync. On Linux, use `werk sync status`, `pause` or `resume`.
 - Android opens the newer Workbook file and keeps the original .gnumeric file when saving to JSON.
 
 ## [0.5.0]

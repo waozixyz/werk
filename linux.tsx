@@ -4,6 +4,7 @@ import { print } from "ziran";
 import { argv, exit } from "ziran/process/process";
 import { authCommand } from "./host/auth-command";
 import { launchDevice } from "./host/device";
+import { syncCommand } from "./host/sync-command";
 import { version } from "./version";
 
 const words = argv();
@@ -13,6 +14,9 @@ if (words.length === 2 && (words[1] === "--version" || words[1] === "-v")) {
 }
 if (words.length > 1 && words[1] === "auth") {
   exit(authCommand(words));
+}
+if (words.length > 1 && words[1] === "sync") {
+  exit(syncCommand(words));
 }
 
 const { Workspace, close, mini, title } = launchDevice(taskmgr, nativeWorkbook);
