@@ -6,6 +6,8 @@ cd "$(dirname "$0")/.."
 root=$PWD
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
+# AppImage runtimes may cache extracted trees under TMPDIR.
+export TMPDIR="$work"
 unset DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS
 export NO_AT_BRIDGE=1 HARMONY_DESKTOP_RECOVERY=0 HOME="$work/home" WERK_DATA="$work/werk"
 export XDG_CONFIG_HOME="$HOME/config" XDG_DATA_HOME="$HOME/data" XDG_CACHE_HOME="$HOME/cache"
