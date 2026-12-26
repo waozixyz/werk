@@ -24,15 +24,15 @@ def entry(path):
 
 
 def launches():
-    main = entry(DESKTOP / 'xyz.waozi.werk.desktop')['StartupWMClass']
-    yield [], main
+    main = entry(DESKTOP / 'xyz.waozi.werk.desktop')
+    yield [], main['StartupWMClass'], main['Name']
     for path in sorted(DESKTOP.glob('xyz.waozi.werk.*.desktop')):
         tool = entry(path)
         command = shlex.split(tool['Exec'])
         if len(command) != 3 or command[:2] != ['werk', '--app']:
             raise ValueError(f'Unexpected tool command in {path}')
-        yield command[1:], tool['StartupWMClass']
-    yield ['--mini'], main
+        yield command[1:], tool['StartupWMClass'], tool['Name']
+    yield ['--mini'], main['StartupWMClass'], main['Name']
 
 
 @contextmanager
@@ -67,10 +67,11 @@ def mapped_window(connection, process):
     raise RuntimeError('no mapped application window')
 
 
-def check(connection, env, args, expected):
+def check(connection, env, args, expected, expected_title):
     with running([ROOT / 'build/werk', *args], env) as process:
         window = mapped_window(connection, process)
         actual = window.get_wm_class()
+        title = window.get_wm_name()
         delete = connection.intern_atom('WM_DELETE_WINDOW')
         if delete not in (window.get_wm_protocols() or []):
             raise RuntimeError('WM_DELETE_WINDOW not advertised')
@@ -79,9 +80,9 @@ def check(connection, env, args, expected):
             data=(32, [delete, X.CurrentTime, 0, 0, 0])))
         connection.flush()
         status = process.wait(timeout=10)
-        print(f'{shlex.join(["werk", *args])}: WM_CLASS={actual!r}, expected {expected!r}, '
+        print(f'{shlex.join(["werk", *args])}: title={title!r}, WM_CLASS={actual!r}, expected {expected!r}, '
               f'WM_DELETE_WINDOW exit {status}', flush=True)
-        return actual == (expected, expected) and status == 0
+        return title == expected_title and actual == (expected, expected) and status == 0
 
 
 def main():
@@ -99,14 +100,14 @@ def main():
         name = ':' + number.decode('ascii')
         connection = display.Display(name)
         try:
-            for args, expected in launches():
+            for args, expected, expected_title in launches():
                 with tempfile.TemporaryDirectory(prefix='werk-window-') as home:
                     env = dict(os.environ, DISPLAY=name, HOME=home, WERK_DATA=home + '/werk',
                                XDG_CONFIG_HOME=home + '/config', XDG_CACHE_HOME=home + '/cache',
                                XDG_DATA_HOME=home + '/data', XDG_RUNTIME_DIR=home,
                                XDG_STATE_HOME=home + '/state')
                     try:
-                        if not check(connection, env, args, expected):
+                        if not check(connection, env, args, expected, expected_title):
                             failed += 1
                     except (RuntimeError, subprocess.TimeoutExpired, error.BadWindow) as exc:
                         print(f'{shlex.join(["werk", *args])}: {exc}', flush=True)
