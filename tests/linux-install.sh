@@ -9,6 +9,7 @@ trap 'rm -rf -- "$work"' EXIT
 # AppImage runtimes may cache extracted trees under TMPDIR.
 export TMPDIR="$work"
 unset DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS
+"${ZIRAN:-../../ziran/ziran}" build tests/external-bundle.tsx --target zx -o "$work/external 'tool'.zx"
 export NO_AT_BRIDGE=1 HARMONY_DESKTOP_RECOVERY=0 HOME="$work/home" WERK_DATA="$work/werk"
 export XDG_CONFIG_HOME="$HOME/config" XDG_DATA_HOME="$HOME/data" XDG_CACHE_HOME="$HOME/cache"
 export XDG_STATE_HOME="$HOME/state" XDG_RUNTIME_DIR="$work/runtime" XDG_CONFIG_DIRS="$HOME/config"

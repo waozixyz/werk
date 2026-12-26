@@ -18,7 +18,7 @@ connection = display.Display()
 root = connection.screen().root
 
 
-def check(pid, binary, expected):
+def check(pid, binary, expected, title=None):
     """Require the packaged executable to paint and close its own window."""
     try:
         deadline = time.monotonic() + 15
@@ -31,6 +31,8 @@ def check(pid, binary, expected):
                     continue
                 if window.get_wm_class() != (expected, expected):
                     continue
+                if title is not None and window.get_wm_name() != title:
+                    raise RuntimeError(f'wrong bundle title {window.get_wm_name()!r}')
                 size = window.get_geometry()
                 image = window.get_image(0, 0, size.width, size.height, X.ZPixmap, 0xffffffff)
                 frame = Image.frombytes('RGB', (size.width, size.height), image.data, 'raw', 'BGRX')
@@ -74,7 +76,11 @@ if Gio.content_type_guess('test file.zx', None)[0] != mime:
 handler = Gio.AppInfo.get_default_for_type(mime, False)
 if not handler or handler.get_id() != 'xyz.waozi.werk.desktop':
     raise RuntimeError('wrong .zx handler')
-# Exercise the file field through the registered handler, including shell quoting.
+# The guest title distinguishes opening the quoted file from launching Home.
+external = Path.cwd() / "external 'tool'.zx"
+check(launch(handler, [external.as_uri()]), prefix / 'lib/werk/werk', 'werk',
+      'External Workbook Test')
+
 bundle = Path.cwd() / "not a valid 'bundle'.zx"
 bundle.touch()
 with open('bundle.log', 'w+b') as log:
