@@ -33,6 +33,12 @@ Run `build/werk --app taskmgr` or
 `build/werk --app workbook` to open either directly. The Task Manager guest
 has exclusive access to its Linux process and X11 window service.
 
+After `make linux`, run `bash tests/linux-install.sh` with the tools listed
+in its header. It stages the current binaries as a Debian package, AppImage
+and two tar archives in a temporary directory. It checks versions, desktop
+entries, icons and the `.zx` handler, then opens and closes the extracted
+launchers under Xvfb. This leaves the system installation untouched.
+
 `make linux` also builds `build/pass`, the command-line Pass generator. It
 takes the same options, `profiles.json` settings and exit statuses as the
 original `pass` command. It reads the master password from an argument,
