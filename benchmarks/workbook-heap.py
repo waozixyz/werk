@@ -1,0 +1,133 @@
+"""Measure native standalone Workbook's existing idle trims on private Xvfb.
+
+python3 -B benchmarks/workbook-heap.py --run <fresh.jsonl>
+Omit --run to replay the regression. --smoke only checks instrumentation.
+"""
+import argparse
+from contextlib import ExitStack
+import json
+import os
+from pathlib import Path
+from statistics import median
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[2] / 'ziran/tests/benchmarks/applications/shared-module-memory'))
+from editor_cycles import backing, finish_editor, pilot, sample
+from editor_lifetime import edit
+
+
+def observe(log, pid):
+    records = []
+    for line in log:
+        owner, result, *counts = map(int, line.split())
+        if owner != pid or len(counts) != 10 or result not in (0, 1):
+            raise ValueError('unexpected trim record')
+        if counts[4] or counts[9]:
+            raise RuntimeError('swap at idle trim')
+        records.append([result, *counts])
+    return records
+
+
+def exercise(out, smoke):
+    def emit(**data):
+        print(json.dumps(data), file=out, flush=True)
+
+    with tempfile.TemporaryDirectory() as tmp, pilot.server() as (name, conn), ExitStack() as stack:
+        probe = Path(tmp)/'trim.so'
+        log = Path(tmp)/'trims'
+        log.touch(mode=0o600)
+        subprocess.run(['cc', '-std=c99', '-O2', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared',
+                        HERE/'workbook-trim.c', '-o', probe, '-ldl'], check=True)
+        env = pilot.profile(Path(tmp)/'standalone', name)
+        pilot.native_environment(env)
+        path = pilot.fixture(env, 'A', 17)
+        launch = dict(env, LD_PRELOAD=str(probe), WORKBOOK_TRIM_LOG=str(log), ZIRAN_SHARE_IMAGE='1')
+        cmd = [pilot.ROOT/'build/ziran-compile', 'run', 'build/workbook.zx', '--', path]
+        hashes = pilot.binaries('A')
+        proc = stack.enter_context(pilot.process(cmd, cwd=pilot.A, env=launch))
+        app = dict(kind='A', proc=proc, path=path, env=env, start=time.monotonic())
+        pilot.opened(conn, app, set())
+        app['exe'] = pilot.digest(Path('/proc')/str(proc.pid)/'exe')
+        hashes['ziran-ui'] = app['exe']
+        image = backing(app, hashes, None)
+        emit(hashes=hashes, image=image, pid=proc.pid, smoke=smoke)
+        time.sleep(2)
+        stream = stack.enter_context(log.open())
+        observe(stream, proc.pid)
+        count, burst = (4, 2) if smoke else (600, 20)
+        for i in range(1, count + 1):
+            prefixes = edit(conn, app, 4000 + i)
+            resources = sample(app)
+            if pilot.rollup(proc.pid)['SwapPss']:
+                raise RuntimeError(f'swap during edit {i}')
+            trims = observe(stream, proc.pid)
+            idle = []
+            if i % burst == 0:
+                time.sleep(2)
+                idle = observe(stream, proc.pid)
+                if not idle:
+                    raise RuntimeError(f'missing natural idle trim at {i}')
+                if backing(app, hashes, None) != image:
+                    raise RuntimeError('image changed')
+            emit(round=i, resources=resources, trims=trims, idle=idle, prefixes=prefixes)
+        finish_editor(conn, app)
+        if pilot.digest(pilot.IMAGES[0]) != hashes['workbook.zx']:
+            raise RuntimeError('standalone image changed')
+        emit(closed=True)
+
+
+def report(path):
+    with path.open() as stream:
+        header, *rows, last = map(json.loads, stream)
+    smoke = header['smoke']
+    count, burst = (4, 2) if smoke else (600, 20)
+    if last != {'closed': True} or [r['round'] for r in rows] != list(range(1, count+1)):
+        raise ValueError('incomplete ledger')
+    for row in rows:
+        if bool(row['idle']) != (row['round'] % burst == 0):
+            raise ValueError('wrong idle checkpoint')
+        for trim in row['trims'] + row['idle']:
+            if len(trim) != 11 or trim[5] or trim[10]:
+                raise ValueError('invalid or swapped trim')
+    print('end, median active private KiB, before/after trim private KiB, '
+          'before/after allocated KiB, after free KiB, returned KiB')
+    windows = []
+    width = 2 if smoke else 100
+    for end in range(width, count + 1, width):
+        block = rows[end-width:end]
+        trims = [r['idle'][-1] for r in block if r['idle']]
+        # hblkhd counts separate glibc mmap allocations outside uordblks.
+        stats = [(t[4], t[9], (t[1]+t[3])/1024, (t[6]+t[8])/1024, t[7]/1024, t[4]-t[9])
+                 for t in trims]
+        window = list(map(median, zip(*stats)))
+        windows.append(window)
+        print(end, median(r['resources'][3] for r in block), *window)
+    if smoke:
+        return
+    # Allow a full second history turnover after the 100-step undo budget.
+    # Compare glibc occupancy separately from pages it can reuse or release.
+    if windows[-1][3] - windows[2][3] > 2048:
+        raise RuntimeError('post-warmup glibc allocations grew over 2 MiB')
+    if median(w[-1] for w in windows[2:]) <= 0:
+        raise RuntimeError('no measurable idle reclamation')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('ledger', type=Path)
+    parser.add_argument('--run', action='store_true')
+    parser.add_argument('--smoke', action='store_true')
+    args = parser.parse_args()
+    if args.run:
+        if not __debug__:
+            raise RuntimeError('enable assertions')
+        os.umask(0o077)
+        for key in ('ZX_BENCH_STATIC_IMAGE', 'ZX_BENCH_BORROW_GUEST', 'ZIRAN_SHARE_IMAGE'):
+            os.environ.pop(key, None)
+        with args.ledger.open('x') as out:
+            exercise(out, args.smoke)
+    report(args.ledger)

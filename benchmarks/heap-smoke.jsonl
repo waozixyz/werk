@@ -1,0 +1,6 @@
+{"hashes": {"ziran-compile": "062eefb5b64ba28d3a930b49562e3755a14059f99f33356c6f78863f1fc75157", "ziran-ui": "b6461370d2ea022cdeddbe4214e5d8e85472dbce96e5ed0e83f9955ecd590bc9", "workbook.zx": "2ef428bf2d57d76f42448bb65a7cd8b16a257fd8a11d36417a21078597e8c120"}, "image": ["00:01", 29636214, 0], "pid": 3321625, "smoke": true}
+{"round": 1, "resources": [31, 74, 1395, 78816], "trims": [], "idle": [], "prefixes": []}
+{"round": 2, "resources": [31, 74, 1395, 79248], "trims": [], "idle": [[1, 65873344, 21768768, 56336384, 84440, 0, 65873344, 21600832, 56336384, 75344, 0]], "prefixes": []}
+{"round": 3, "resources": [31, 74, 1395, 79196], "trims": [], "idle": [], "prefixes": []}
+{"round": 4, "resources": [31, 74, 1395, 79744], "trims": [], "idle": [[1, 66668928, 21939840, 56336384, 84916, 0, 66668928, 21710464, 56336384, 76440, 0]], "prefixes": []}
+{"closed": true}
