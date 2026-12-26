@@ -105,29 +105,42 @@ export function authSyncRecords(accountId: string, vaultHex: string) {
 
     // Apply only after Mesh accepts the page. A failed write can replay this
     // batch against the newest durable snapshot without mutating either input.
-    function merge(latest: RecordRow[], incoming: unknown[]) {
+    function mergeRows(latest: RecordRow[], incoming: RecordRow[]) {
       const next = latest.map((row) => ({ ...row }));
       let changed = false;
+      for (const row of incoming) {
+        const index = recordIndex(next, row.id);
+        if (index >= 0) {
+          const local = next[index];
+          if (newer(local.updated, row.updated)) continue;
+          const same = local.value === row.value && local.deleted === row.deleted;
+          // A newer tombstone or a tied conflicting write cannot silently
+          // discard an offline edit. Leave both copies for resolution.
+          if (!same && (local.dirty || local.updated === row.updated)) return undefined;
+          if (local.updated === row.updated) continue;
+        }
+        if (!changeRecord(next, row.id, row.value, row.deleted, row.updated, true)) return undefined;
+        changed = true;
+      }
       for (const row of sent) {
         const index = recordIndex(next, row.id);
         if (index >= 0 && next[index].value === row.value && next[index].deleted === row.deleted &&
             markRecordSynced(next, row.id, row.updated)) changed = true;
       }
+      return { rows: next, changed, pending: next.some((row) => row.dirty) };
+    }
+    function merge(latest: RecordRow[], incoming: unknown[]) {
+      const decoded: RecordRow[] = [];
       for (const item of incoming) {
         if (!isObject(item) || typeof item.collection !== "string") return undefined;
         if (item.collection !== collection) continue;
-        // A page can include records from an earlier vault.
-        if (typeof item.key_id === "string" && isHex(item.key_id, 16) && item.key_id !== keyId) continue;
         const row = decrypt(item);
-        if (row === undefined) return undefined;
-        const index = recordIndex(next, row.id);
-        if (index >= 0 && !newer(row.updated, next[index].updated)) continue;
-        if (!changeRecord(next, row.id, row.value, row.deleted, row.updated, true)) return undefined;
-        changed = true;
+        if (!row) return undefined;
+        decoded.push(row);
       }
-      return { rows: next, changed, pending: next.some((row) => row.dirty) };
+      return mergeRows(latest, decoded);
     }
-    return { records, merge };
+    return { records, merge, mergeRows };
   }
   return { prepare };
 }

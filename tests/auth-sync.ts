@@ -53,6 +53,13 @@ function run(): number {
     { id: "remote", dirty: true, updated: "21", deleted: false, value: "other device" }
   ], 1);
   if (!incoming) return 1;
+  const recovered = codec?.prepare([
+    { id: "restored", dirty: true, updated: "22", deleted: false, value: "previously skipped" }
+  ], 1);
+  const unavailable = authSyncRecords(owner, randomId() + randomId())?.prepare([
+    { id: "removed", dirty: true, updated: "8", deleted: false, value: "another vault" }
+  ], 1);
+  if (!recovered || !unavailable) return 1;
   const bytes = decodeHex(randomId() + randomId());
   const key = { get: () => bytes, platform: () => "linux", retry: () => {}, state: () => "ready" };
   const raw = documents();
@@ -93,11 +100,17 @@ function run(): number {
         check(request.url.endsWith("/sync") && !request.body.includes("first") &&
           !request.body.includes(vault), "sealed request");
         requests.push(request.body);
-        const more = mode === "page" && !request.body.includes("record_cursor");
+        const scanning = request.body.includes('"since_server_version":0');
+        const recovery = mode === "missing" || mode === "restored";
+        const uploadPages = mode === "upload-pages" && !scanning;
+        const more = ((mode === "page" || recovery) && scanning || uploadPages) &&
+          !request.body.includes("record_cursor");
+        const pageRows = more ? (recovery ? recovered.records : incoming.records) :
+          mode === "missing" || uploadPages ? unavailable.records : [];
         response = mode === "invalid" ? '{"server_version":1}' : JSON.stringify({
           protocol_version: 6, encrypted_records_only: true, server_version: 2,
-          changes_complete: !more, changes: { encrypted_records: more ? incoming.records : [] },
-          record_cursor: more ? { version: 1, collection: "private.werkzeug.v1.auth", id: "remote" } : null
+          changes_complete: !more, changes: { encrypted_records: pageRows },
+          record_cursor: more ? { version: uploadPages ? 2 : 1, collection: "private.werkzeug.v1.auth", id: recovery ? "restored" : "remote" } : null
         });
       }
       return { state: "started", id: calls };
@@ -170,7 +183,7 @@ function run(): number {
   enabled = true;
   advance();
   frames();
-  check(requests.length === 1 && store.snapshot()?.rows[0].dirty === true &&
+  check(requests.length === 1 && requests[0].includes('"encrypted_records":[]') && store.snapshot()?.rows[0].dirty === true &&
     account.read(meshDeviceFile).text === saved, "invalid response cannot acknowledge or checkpoint");
   mode = "page";
   poll = start();
@@ -188,9 +201,9 @@ function run(): number {
   };
   frames();
   const merged = store.snapshot();
-  check(raced && merged !== undefined && merged.rows.length === 2 && merged.rows[0].dirty &&
+  check(raced && merged !== undefined && merged.rows.length === 2 && !merged.rows[0].dirty &&
     merged.rows[0].value === "newer" && merged.rows[1].value === "other device", "CAS retry");
-  check(requests.length === 3 && requests[2].includes('"encrypted_records":[]') &&
+  check(requests.length === 4 && requests[1].includes('"encrypted_records":[]') && requests[2].includes('"encrypted_records":[]') &&
     requests[2].includes("record_cursor"), "download-only continuation");
   mode = "done";
   advance();
@@ -211,7 +224,7 @@ function run(): number {
   managing = false;
   advance();
   frames();
-  check(requests.length === 6 && store.snapshot()?.rows[0].dirty === false, "resume after management");
+  check(requests.length === 7 && store.snapshot()?.rows[0].dirty === false, "resume after management");
   const origin = "account-origin." + owner + ".json";
   function setOrigin(text: string) {
     check(raw.writeIf(origin, text, raw.read(origin))?.done() === true, "save origin");
@@ -271,11 +284,11 @@ function run(): number {
   check(store.write(many)?.done() === true, "seed multiple upload batches");
   const beforeRun = requests.length;
   const operation = begin();
-  check(drive(operation) === "pending" && held && requests.length === beforeRun + 1,
+  check(drive(operation) === "pending" && held && requests.length === beforeRun + 2,
     "wait for durable checkpoint");
   edit("late");
   release = true;
-  check(drive(operation) === "done" && requests.length === beforeRun + 2 &&
+  check(drive(operation) === "done" && requests.length === beforeRun + 4 &&
     !store.snapshot()?.rows.some((row) => row.dirty), "drain remaining batch and late edit");
   save(JSON.parse(saved));
   release = false;
@@ -286,9 +299,46 @@ function run(): number {
     "even a clean download waits for its checkpoint");
   edit("during checkpoint");
   release = true;
-  check(drive(last) === "done" && requests.length === cleanStart + 2 &&
+  check(drive(last) === "done" && requests.length === cleanStart + 3 &&
     store.snapshot()?.rows[0].dirty === false, "recheck the clean queue after checkpoint");
   raw.writeIf = originalWrite;
+  const checkpoint = account.read(meshDeviceFile).text;
+  const resume = () => startAuthSyncNow(account, records, key, foreground, checkpoint, network);
+  const drafts = store.snapshot();
+  if (!drafts) return 1;
+  check(changeRecord(drafts.rows, "removed", "old", false, "8", false) &&
+    changeRecord(drafts.rows, "removed", "", true, "9", false) &&
+    changeRecord(drafts.rows, "draft", "keep", false, "10", false) && store.write(drafts)?.done() === true,
+    "queue deletion and draft");
+  const sealed = records.read("auth.txt").text;
+  const startRecovery = requests.length;
+  mode = "missing";
+  const partial = resume();
+  for (let i = 0; i < 20 && requests.length < startRecovery + 2; i++) partial.poll();
+  partial.cancel();
+  check(partial.poll() === "cancel" && records.read("auth.txt").text === sealed &&
+    account.read(meshDeviceFile).text === checkpoint, "interrupted page leaves both files intact");
+  check(drive(resume()) === "error" && requests.length === startRecovery + 4 &&
+    records.read("auth.txt").text === sealed && account.read(meshDeviceFile).text === checkpoint,
+    "missing key on last page blocks the entire scan");
+  mode = "restored";
+  check(drive(resume()) === "done" && requests.length === startRecovery + 7 &&
+    store.snapshot()?.rows.some((row) => row.id === "restored" && row.value === "previously skipped") === true,
+    "recover skipped record behind an existing checkpoint");
+  for (let i = startRecovery; i < startRecovery + 6; i++) {
+    check(requests[i].includes('"since_server_version":0') && requests[i].includes('"encrypted_records":[]'),
+      "every recovery page is download only");
+  }
+  const sent = JSON.parse(requests[startRecovery + 6]) as { encrypted_records: unknown[] };
+  const opened = codec?.prepare([], 0)?.merge([], sent.encrypted_records);
+  check(opened !== undefined && opened.rows.length === 2 && opened.rows[0].deleted &&
+    opened.rows[1].value === "keep", "send queued deletion and draft only after recovery");
+  edit("unacknowledged");
+  mode = "upload-pages";
+  const uploadStart = requests.length;
+  check(drive(resume()) === "error" && requests.length === uploadStart + 3 &&
+    requests[uploadStart + 2].includes('"encrypted_records":[]') && store.snapshot()?.rows[0].dirty === true &&
+    account.read(meshDeviceFile).text === checkpoint, "failed upload continuation cannot acknowledge a draft");
   const malformed = JSON.parse(saved) as { auth_sync: { device: unknown } };
   malformed.auth_sync.device = {};
   save(malformed);

@@ -27,6 +27,9 @@ function run(): number {
   if (!codec || !other) return 1;
   const read = codec.prepare([], 0);
   if (!read) return 1;
+  const wrongVault = authSyncRecords(owner, owner);
+  check(wrongVault !== undefined && wrongVault.prepare([], 0)?.merge([], [fixture]) === undefined,
+    "missing key blocks the original ciphertext");
   const opened = read.merge([], [fixture]);
   check(opened !== undefined && opened.rows[0].value === "Étoile" &&
     opened.rows[0].updated === "1700000000123" && !opened.pending, "independent vector");
@@ -34,6 +37,11 @@ function run(): number {
   const local: RecordRow[] = [];
   changeRecord(local, "fixture", "pending", false, "1700000000000", false);
   changeRecord(local, "second", "old", false, "999999999999999998", false);
+  check(read.merge(local, [fixture]) === undefined && local[0].dirty,
+    "newer remote value cannot discard a draft");
+  const deletion = codec.prepare([{ ...local[0], deleted: true, value: "", updated: "1700000000124" }], 1);
+  check(deletion !== undefined && read.merge(local, deletion.records) === undefined &&
+    local[0].value === "pending", "newer tombstone cannot discard a draft");
   const first = codec.prepare(local, 1);
   if (!first) return 1;
   check(first.records.length === 1 && first.records[0].key_id === fixture.key_id &&
@@ -48,8 +56,7 @@ function run(): number {
   }
   const older = { ...fixture, key_id: "1111111111111111", ciphertext: "00" };
   const mixed = read.merge([], [older, fixture, older]);
-  check(mixed !== undefined && mixed.rows.length === 1 && mixed.rows[0].value === "Étoile",
-    "earlier vault cannot block or overwrite a current record");
+  check(mixed === undefined, "missing vault blocks the entire page");
   const ignored = read.merge([], [{ ...fixture, collection: "elsewhere" }]);
   check(ignored !== undefined && !ignored.changed, "unrelated collection");
   const accepted = first.merge(local, []);
@@ -57,8 +64,7 @@ function run(): number {
     !accepted.rows[0].dirty && accepted.rows[1].dirty, "only acknowledge uploaded stamp");
   changeRecord(local, "fixture", "edited", false, "1700000000123", false);
   const retry = first.merge(local, [fixture]);
-  check(retry !== undefined && retry.pending && !retry.changed &&
-    retry.rows[0].dirty && retry.rows[0].value === "edited", "concurrent edit and equal stamp");
+  check(retry === undefined && local[0].dirty && local[0].value === "edited", "concurrent edit and equal stamp");
   const page = codec.prepare(local, 0);
   check(page !== undefined && page.records.length === 0 && page.merge(local, [])?.pending === true,
     "download-only page");

@@ -21,6 +21,7 @@ import { authSyncRecords } from "./auth-sync-records";
 import { accountKeys } from "./legacy-identity";
 import type { LocalKey } from "./local-key";
 import { protectedRecords, recordStore } from "./record-store";
+import type { RecordRow } from "./record-table";
 
 interface Selection {
   keys: AccountKeys;
@@ -143,8 +144,16 @@ function syncEngine(
     const prepare = codec.prepare;
     const checkpoint = state;
     let batch: ReturnType<typeof prepare>;
+    // Legacy checkpoints can cover records skipped under a missing key.
+    // Rebuild the bounded table from zero before each upload batch. Keep
+    // partial pages in memory only, including acknowledgements on upload.
+    const reader = prepare([], 0);
+    let staged: RecordRow[] = [];
+    let uploading = false;
+    let since = 0;
+    let highWater = state.since;
     let body = "";
-    let result: { incoming: unknown[]; page: SyncPageState; version: number } | undefined;
+    let complete = false;
     let saving: DocumentWrite | undefined;
     let pending = false;
 
@@ -165,17 +174,24 @@ function syncEngine(
             reply.session.clientId !== clientId || reply.session.origin !== origin) return "error";
         cached = { scope: cacheId, session: reply.session };
       }
-      if (!cached) return "error";
-      if (!request && !result) {
+      if (!cached || !reader) return "error";
+      if (!request && !complete) {
         const current = store.snapshot();
         if (!current) return "error";
-        batch = prepare(current.rows, page.pending ? 0 : limit);
+        if (!page.pending) {
+          if (uploading) {
+            const checked = reader.mergeRows(current.rows, staged);
+            if (!checked || checked.changed) return "error";
+            staged = [];
+          }
+          batch = uploading ? prepare(current.rows, limit) : reader;
+        }
         if (!batch) return "error";
         const base = JSON.stringify({
           protocol_version: 6, app_id: "werkzeug", user_id_hash: owner, client_id: clientId,
-          since_server_version: checkpoint.since, encrypted_records: batch.records
+          since_server_version: since, encrypted_records: page.pending ? [] : batch.records
         });
-        const wire = buildSyncPageRequest(base, page, limit, page.pending);
+        const wire = buildSyncPageRequest(base, page, limit, !uploading || page.pending);
         if (!wire) return "error";
         body = wire;
         request = network.sync({
@@ -200,9 +216,16 @@ function syncEngine(
         const incoming = parsed.changes.encrypted_records ?? [];
         if (!Array.isArray(incoming)) return "error";
         cached.registered = reply.registration ?? undefined;
-        result = { incoming, page: next, version: parsed.server_version };
+        if (parsed.server_version < highWater) return "error";
+        highWater = parsed.server_version;
+        const decoded = reader.merge(staged, incoming);
+        if (!decoded) return "error";
+        staged = decoded.rows;
+        page = next;
+        if (page.pending) return "page";
+        complete = true;
       }
-      if (!batch || !result) return "error";
+      if (!batch || !complete) return "error";
       if (saving) {
         if (saving.failed()) return "error";
         if (saving.conflict()) saving = undefined;
@@ -211,7 +234,7 @@ function syncEngine(
       if (!saving) {
         const current = store.snapshot();
         if (!current) return "error";
-        const merged = batch.merge(current.rows, result.incoming);
+        const merged = batch.mergeRows(current.rows, staged);
         if (!merged) return "error";
         pending = merged.pending;
         if (merged.changed) {
@@ -220,11 +243,14 @@ function syncEngine(
           return saving ? "wait" : "error";
         }
       }
-      page = result.page;
-      const version = result.version;
-      result = undefined;
+      const version = highWater;
+      complete = false;
       saving = undefined;
-      if (page.pending) return "page";
+      if (!uploading && pending) {
+        uploading = true;
+        since = version;
+        return "page";
+      }
       if (version !== checkpoint.since) {
         checkpoint.since = version;
         saveSettings(JSON.stringify(settings), text);
