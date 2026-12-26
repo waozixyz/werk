@@ -32,7 +32,7 @@ def observe(log, pid):
     return records
 
 
-def exercise(out, smoke):
+def exercise(out, smoke, repeat):
     def emit(**data):
         print(json.dumps(data), file=out, flush=True)
 
@@ -54,13 +54,16 @@ def exercise(out, smoke):
         app['exe'] = pilot.digest(Path('/proc')/str(proc.pid)/'exe')
         hashes['ziran-ui'] = app['exe']
         image = backing(app, hashes, None)
-        emit(hashes=hashes, image=image, pid=proc.pid, smoke=smoke)
+        emit(hashes=hashes, image=image, pid=proc.pid, smoke=smoke, repeat=repeat)
         time.sleep(2)
         stream = stack.enter_context(log.open())
         observe(stream, proc.pid)
         count, burst = (4, 2) if smoke else (600, 20)
         for i in range(1, count + 1):
-            prefixes = edit(conn, app, 4000 + i)
+            # Match key count and formula work while reusing the first burst's
+            # rendered values. Every edit still changes A1 and creates history.
+            index = (i - 1) % burst + 1 if repeat else i
+            prefixes = edit(conn, app, 4000 + index)
             resources = sample(app)
             if pilot.rollup(proc.pid)['SwapPss']:
                 raise RuntimeError(f'swap during edit {i}')
@@ -121,6 +124,7 @@ if __name__ == '__main__':
     parser.add_argument('ledger', type=Path)
     parser.add_argument('--run', action='store_true')
     parser.add_argument('--smoke', action='store_true')
+    parser.add_argument('--repeat', action='store_true', help='cycle the first burst of values')
     args = parser.parse_args()
     if args.run:
         if not __debug__:
@@ -129,5 +133,5 @@ if __name__ == '__main__':
         for key in ('ZX_BENCH_STATIC_IMAGE', 'ZX_BENCH_BORROW_GUEST', 'ZIRAN_SHARE_IMAGE'):
             os.environ.pop(key, None)
         with args.ledger.open('x') as out:
-            exercise(out, args.smoke)
+            exercise(out, args.smoke, args.repeat)
     report(args.ledger)

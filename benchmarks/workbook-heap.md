@@ -17,3 +17,24 @@ Use `--run --smoke` with a fresh filename for four edits and two idle checkpoint
 - `trims` and `idle` contain the trim return value followed by two groups of five fields, before and after the call. Each group records glibc `uordblks`, `fordblks`, `hblkhd` in bytes, then private KiB and SwapPss KiB. The driver aborts on observed swap. Retain rejected trials separately.
 - The report uses the last natural idle trim of each block. It sums allocated arena space and separately mapped glibc allocations. Thread caches can count as allocated. Free arena bytes can already have been discarded by the kernel, so they cannot be added to resident memory. A fall in private KiB with unchanged allocated bytes measures resident pages reclaimed without freeing application objects. Sampling spans the real call, so concurrent renderer activity can affect individual deltas.
 - Each 100-edit window reports median active private memory and medians from five idle checkpoints. After two warmup windows the regression flags more than 2 MiB growth in median allocated bytes between windows three and six, or no positive median idle reclamation across the four windows. This is a diagnostic threshold for this workload. Smaller trends still merit inspection. An allocator plateau cannot rule out every leak, identify individual call stacks or explain other allocators.
+
+## Varying and repeated values
+
+Use `--run --repeat` with a new filename for the control. It cycles 4001–4020 thirty times. The ordinary run uses 4001–4600. Both change A1 on every edit with four digits and an unchanged formula, the same save and readback sequence, undo budget and idle schedule. Distinct rendered text, history contents and number formatting inputs vary, so a difference cannot on its own be attributed to one cache.
+
+The [varying run](workbook-heap.jsonl) passed with zero measured swap. All 30 paired samples had identical glibc occupancy in bytes across the trim. From windows three to six, median active private memory moved from 95,088 to 95,066 KiB and post-trim private memory from 90,108 to 89,908 KiB. Median glibc occupancy rose from 128,809 to 129,490 KiB. This is a resident plateau with smaller underlying allocation growth. Median pages reclaimed per window ranged from 4,964 to 9,768 KiB.
+
+The [repeated control](workbook-heap-repeat.jsonl) passed 600 edits without sampled swap. The image and renderer hashes match the varying run. The launcher hash differs, so use within-process changes only. Every one of the 60 scheduled trims across the two runs reduced private memory with exactly unchanged glibc occupancy. The control also recorded one incidental trim while editing.
+
+| Median KiB | 201–300 | 301–400 | 401–500 | 501–600 |
+| --- | ---: | ---: | ---: | ---: |
+| Varying active private | 95,088 | 90,782 | 95,180 | 95,066 |
+| Varying post-trim private | 90,108 | 90,212 | 89,696 | 89,908 |
+| Varying glibc allocated | 128,809 | 128,931 | 129,386 | 129,490 |
+| Repeated active private | 85,814 | 85,382 | 87,340 | 87,246 |
+| Repeated post-trim private | 84,464 | 82,624 | 83,160 | 83,132 |
+| Repeated glibc allocated | 127,704 | 127,703 | 128,398 | 128,368 |
+
+An exploratory allocation trace saw additional small `gpu_image_create` buffers with changing values. The X11 text cache in `src/platform/x11/gpu_text.c` evicts by set and caps its pixel budget at 32 MiB across 4,096 slots. The trace stopped on swap at edit 400 and is excluded from the comparisons. Even with repeated values, glibc occupancy increased by 664 KiB from window three to six, mostly in a step around edit 400. Distinct text alone therefore does not explain all retained space. Exact ownership of that smaller step remains unassigned.
+
+The final two windows are consistent with a short plateau. Active private medians decreased by 114 and 94 KiB respectively. Allocated medians changed by +103 and −30 KiB. This supports reclamation of transient resident pages and a smaller, persistent allocation increase over the wider interval. It does not establish an indefinite plateau or a production leak. No additional trimming, undo reduction or loader change is justified by these samples.
