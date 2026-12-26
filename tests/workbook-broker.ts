@@ -1,0 +1,97 @@
+// ../../ziran/ziran build tests/workbook-broker.ts --target native -o "$d/broker"
+// WERK_DATA="$d/data" "$d/broker"   # use a fresh directory for each run
+import { parseJson, print } from "ziran";
+import { access, env, mkdir, readText, rename } from "ziran/process/process";
+import { nativeWorkbook } from "../host/native-workbook";
+
+function check(ok: boolean, label: string): void {
+  if (!ok) throw new Error(label);
+}
+
+const root = env("WERK_DATA");
+if (!root || !root.startsWith("/") || access(root) || !mkdir(root)) {
+  throw new Error("Set WERK_DATA to a new absolute directory");
+}
+const dir = root + "/apps/workbook/documents/";
+const pointer = dir + "active.txt";
+let session = nativeWorkbook(() => false);
+
+function request(op: string, id = 0, args: unknown[] = []): unknown {
+  const raw = session.broker("workbook-document", JSON.stringify({ op, id, args }));
+  if (!raw) throw new Error(op + " missing reply");
+  const parsed = parseJson(raw);
+  if (!parsed.ok) throw new Error(op + " invalid reply");
+  const reply = parsed.value as { ok: boolean; value?: unknown };
+  return reply.ok ? reply.value : undefined;
+}
+
+function current(name: string): number {
+  const doc = request("document") as { id: number; name: string };
+  check(!!doc && doc.name === name && doc.id > 0, "expected " + name);
+  return doc.id;
+}
+
+function writeCell(id: number, text: string): void {
+  if (request("sheetCount", id) === 0) {
+    check(request("addSheet", id, ["Sheet1"]) === true, "add sheet");
+  }
+  check(request("setCell", id, [0, 0, 0, text]) === true, "write " + text);
+  check(request("save", id) === true, "save " + text);
+}
+
+function expectCell(id: number, text: string): void {
+  check(request("cellText", id, [0, 0, 0]) === text, "expected A1 = " + text);
+}
+
+const first = "workbook.gnumeric";
+const second = "2-" + first;
+const a = current(first);
+check(!session.hasPrevious() && !session.hasNext(), "initial navigation");
+writeCell(a, "alpha");
+const snapshot = request("snapshot", a) as { token: number };
+const range = request("copyRange", a, [0, 0, 0, 0, 0]) as { token: number };
+check(snapshot.token > 0 && range.token > 0, "first document handles");
+check(request("newDocument") === true, "create second workbook");
+const b = current(second);
+check(b !== a && session.hasPrevious() && !session.hasNext(), "second navigation");
+check(request("cellCount", b) === 0, "new document is empty");
+writeCell(b, "beta");
+check(request("setCell", a, [0, 0, 0, "stale"]) === undefined, "stale edit");
+check(request("free", a) === undefined, "stale close");
+const liveSnapshot = request("snapshot", b) as { token: number };
+const liveRange = request("copyRange", b, [0, 0, 0, 0, 0]) as { token: number };
+check(liveSnapshot.token > 0 && liveRange.token > 0, "second document handles");
+check(request("restore", b, [snapshot.token]) === undefined, "foreign snapshot");
+check(request("pasteRange", b, [0, 0, 0, range.token]) === false, "foreign range");
+expectCell(b, "beta");
+
+check(request("setCell", b, [0, 0, 0, "draft"]) === true, "unsaved edit");
+check(mkdir(pointer + ".tmp"), "obstruct activation");
+check(!session.move(-1), "switch should fail");
+check(request("newDocument") === false, "creation should fail");
+check(current(second) === b && !session.hasNext(), "preserve active ID and slots");
+check(!access(dir + "3-" + first) && readText(pointer, 20) === "1", "rollback");
+expectCell(b, "draft");
+check(request("restore", b, [liveSnapshot.token]) === true, "retain snapshot");
+expectCell(b, "beta");
+check(rename(pointer + ".tmp", root + "/blocked"), "clear obstruction");
+session.close();
+session = nativeWorkbook(() => false);
+expectCell(current(second), "beta");
+check(session.move(-1) && !session.hasPrevious() && session.hasNext(), "previous");
+expectCell(current(first), "alpha");
+check(session.move(1), "next");
+expectCell(current(second), "beta");
+check(session.move(-1), "return to first");
+session.close();
+session = nativeWorkbook(() => false);
+expectCell(current(first), "alpha");
+// Creating from an earlier slot must skip the existing second workbook.
+check(request("newDocument") === true, "append from first");
+writeCell(current("3-" + first), "gamma");
+check(session.move(-1), "previous from third");
+expectCell(current(second), "beta");
+check(session.move(1), "return to third");
+expectCell(current("3-" + first), "gamma");
+session.close();
+print("Workbook broker checks passed");
