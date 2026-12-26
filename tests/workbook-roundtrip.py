@@ -49,16 +49,72 @@ def launch(connection, env, address, value):
         subprocess.run(['xdotool', 'type', '--delay', '140', value], env=env,
                        check=True, timeout=5)
         keys(env, 'Return')
-        delete = connection.intern_atom('WM_DELETE_WINDOW')
-        if delete not in (window.get_wm_protocols() or []):
-            raise AssertionError('WM_DELETE_WINDOW not advertised')
-        window.send_event(ClientMessage(
-            window=window, client_type=connection.intern_atom('WM_PROTOCOLS'),
-            data=(32, [delete, X.CurrentTime, 0, 0, 0])))
-        connection.flush()
-        status = app.wait(timeout=10)
-        if status != 0:
-            raise AssertionError(f'Workbook close exited {status}')
+        close_window(connection, window, app)
+
+
+def close_window(connection, window, app):
+    delete = connection.intern_atom('WM_DELETE_WINDOW')
+    if delete not in (window.get_wm_protocols() or []):
+        raise AssertionError('WM_DELETE_WINDOW not advertised')
+    window.send_event(ClientMessage(
+        window=window, client_type=connection.intern_atom('WM_PROTOCOLS'),
+        data=(32, [delete, X.CurrentTime, 0, 0, 0])))
+    connection.flush()
+    status = app.wait(timeout=10)
+    if status != 0:
+        raise AssertionError(f'Workbook close exited {status}')
+
+
+def transfer(connection, env, path, formulas):
+    def choose(title, selected):
+        output = subprocess.check_output(['xdotool', 'search', '--sync', '--onlyvisible',
+                                          '--name', '^' + title + '$'], env=env, timeout=6)
+        dialog = connection.create_resource_object('window', int(output.splitlines()[0]))
+        dialog.set_input_focus(X.RevertToParent, X.CurrentTime)
+        connection.sync()
+        time.sleep(0.4)
+        if selected is None:
+            keys(env, 'Escape')
+        else:
+            if title == 'Open document':
+                keys(env, 'ctrl+l')
+            keys(env, 'ctrl+a')
+            subprocess.run(['xdotool', 'type', '--delay', '8', str(selected)],
+                           env=env, check=True, timeout=6)
+            time.sleep(0.4)
+            keys(env, 'Return')
+        deadline = time.monotonic() + 5
+        while subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', '^' + title + '$'],
+                             env=env, stdout=subprocess.DEVNULL, timeout=5).returncode == 0:
+            if time.monotonic() > deadline:
+                raise RuntimeError(title + ' did not close')
+            time.sleep(0.1)
+        window.set_input_focus(X.RevertToParent, X.CurrentTime)
+        connection.sync()
+        time.sleep(0.5)
+
+    exported = Path(env['HOME']) / 'Export test.gnumeric'
+    original = path.read_bytes()
+    with running([ROOT / 'build/werk', '--app', 'workbook'], env) as app:
+        window = mapped_window(connection, app)
+        window.set_input_focus(X.RevertToParent, X.CurrentTime)
+        connection.sync()
+        time.sleep(1)
+        keys(env, 'Tab', 'Tab', 'ctrl+shift+s')
+        choose('Save document', exported)
+        check_formulas(exported, formulas)
+        assert values(env, exported) == values(env, path)
+        keys(env, 'ctrl+o')
+        choose('Open document', None)
+        second = path.with_name('2-workbook.gnumeric')
+        assert not second.exists()
+        keys(env, 'ctrl+o')
+        choose('Open document', exported)
+        check_formulas(second, formulas)
+        assert values(env, second) == values(env, path)
+        close_window(connection, window, app)
+    assert path.read_bytes() == original
+    print('Save As, cancelled Open and second document passed', flush=True)
 
 
 def values(env, path):
@@ -112,6 +168,8 @@ def check(connection, name, filename, formulas, edits):
             if actual != expected:
                 raise AssertionError(f'{filename}: expected {expected!r}, got {actual!r}')
             print(f'{filename}: {address}={replacement}, {results}, formulas intact, WM close exit 0', flush=True)
+        if filename.startswith('werkzeug'):
+            transfer(connection, env, path, formulas)
         if source.read_bytes() != original:
             raise AssertionError(f'{filename}: modified source')
 
