@@ -18,6 +18,7 @@ import { exit } from "ziran/process/process";
 import { isObject } from "ziran/json/json";
 import { cancelAccount, profileTheme, ProfileScreen } from "waozi/entity/profile";
 import type { HomeTool } from "./catalog";
+import type { DocumentWrite } from "ziran/storage/client";
 import { toolBroker } from "./broker";
 import { hostData } from "./data";
 import { createHome } from "./home";
@@ -134,6 +135,19 @@ export function createWorkspace(options: WorkspaceOptions) {
   let closeToolServices: (() => void) | undefined;
   let requested = options.initialTool;
   let closing = false;
+  // Guests can consume a failed ticket to show an error before the WM closes.
+  // Keep the latest attempt per built-in document until a successful retry.
+  let writes: { name: string; write?: DocumentWrite }[] = [];
+  function rememberWrite(name: string, write: DocumentWrite | undefined): void {
+    for (const entry of writes) {
+      if (entry.name === name) {
+        entry.write = write;
+        return;
+      }
+    }
+    writes.push({ name, write });
+  }
+
   const account = identity(key, () => !closing && screen.value !== "profile");
   let closeStarted = -1;
   const closeLimit = 5000;
@@ -172,6 +186,7 @@ export function createWorkspace(options: WorkspaceOptions) {
       document.close();
       document = undefined;
     }
+    writes = [];
     active.value = undefined;
     screen.value = "home";
     profilePage.value = undefined;
@@ -216,7 +231,7 @@ export function createWorkspace(options: WorkspaceOptions) {
             tool.id === "gallery"
               ? galleryService(data.gallery, (token, image) => {
                   return child !== undefined && child.grantImage(token, image);
-                })
+                }, rememberWrite)
               : undefined;
           const documentSession =
             tool.documentSession === undefined
@@ -271,7 +286,11 @@ export function createWorkspace(options: WorkspaceOptions) {
             }
             return tool.broker === undefined ? undefined : tool.broker(name, request);
           };
-          const toolServices = toolBroker(data.tool(tool.id), broker);
+          const toolServices = toolBroker(
+            data.tool(tool.id),
+            broker,
+            tool.image === undefined ? undefined : rememberWrite
+          );
           const instance =
             tool.open !== undefined
               ? tool.open(toolServices)
@@ -338,13 +357,25 @@ export function createWorkspace(options: WorkspaceOptions) {
     previews.close();
   }
 
+  function flushedOnClose(): boolean {
+    if (!saved() || !data.layout.flushed()) {
+      return false;
+    }
+    for (const entry of writes) {
+      if (entry.write === undefined || !entry.write.done()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   function closeWindow(): boolean {
     if (closing) {
       return false;
     }
     closing = true;
     account.suspendAuth?.();
-    if (saved()) {
+    if (flushedOnClose()) {
       release();
       return true;
     }
@@ -356,7 +387,7 @@ export function createWorkspace(options: WorkspaceOptions) {
     if (closeStarted < 0) {
       closeStarted = time;
     }
-    const flushed = saved();
+    const flushed = flushedOnClose();
     if (flushed || time - closeStarted > closeLimit) {
       release();
       if (!flushed) {

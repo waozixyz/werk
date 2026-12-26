@@ -23,7 +23,8 @@ function version(value: unknown): DocumentVersion | undefined {
 
 export function toolBroker(
   storage: DocumentStorage,
-  extra?: EmbeddedBroker
+  extra?: EmbeddedBroker,
+  onWrite?: (name: string, write: DocumentWrite | undefined) => void
 ): EmbeddedBroker {
   let sequence = 0;
   const tickets: ({ id: string; write: DocumentWrite } | undefined)[] = [];
@@ -91,6 +92,7 @@ export function toolBroker(
         }
       }
     }
+    onWrite?.(file, write);
     if (write === undefined) {
       return failed;
     }

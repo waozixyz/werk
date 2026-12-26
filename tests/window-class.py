@@ -67,19 +67,23 @@ def mapped_window(connection, process):
     raise RuntimeError('no mapped application window')
 
 
+def close_window(connection, window, process):
+    delete = connection.intern_atom('WM_DELETE_WINDOW')
+    if delete not in (window.get_wm_protocols() or []):
+        raise RuntimeError('WM_DELETE_WINDOW not advertised')
+    window.send_event(ClientMessage(
+        window=window, client_type=connection.intern_atom('WM_PROTOCOLS'),
+        data=(32, [delete, X.CurrentTime, 0, 0, 0])))
+    connection.flush()
+    return process.wait(timeout=10)
+
+
 def check(connection, env, args, expected, expected_title):
     with running([ROOT / 'build/werk', *args], env) as process:
         window = mapped_window(connection, process)
         actual = window.get_wm_class()
         title = window.get_wm_name()
-        delete = connection.intern_atom('WM_DELETE_WINDOW')
-        if delete not in (window.get_wm_protocols() or []):
-            raise RuntimeError('WM_DELETE_WINDOW not advertised')
-        window.send_event(ClientMessage(
-            window=window, client_type=connection.intern_atom('WM_PROTOCOLS'),
-            data=(32, [delete, X.CurrentTime, 0, 0, 0])))
-        connection.flush()
-        status = process.wait(timeout=10)
+        status = close_window(connection, window, process)
         print(f'{shlex.join(["werk", *args])}: title={title!r}, WM_CLASS={actual!r}, expected {expected!r}, '
               f'WM_DELETE_WINDOW exit {status}', flush=True)
         return title == expected_title and actual == (expected, expected) and status == 0

@@ -37,6 +37,7 @@ export interface DashboardState {
   move: (id: string, delta: number) => boolean;
   save: () => boolean;
   poll: () => boolean;
+  flushed: () => boolean;
   status: () => string;
   dismiss: () => void;
 }
@@ -130,6 +131,7 @@ export function dashboard(
   let observed: DocumentVersion | undefined;
   let pending: DocumentWrite | undefined;
   let message = "";
+  let unsaved = false;
 
   function load(): boolean {
     const result = storage.read(dashboardFile);
@@ -149,6 +151,7 @@ export function dashboard(
         saved = draft;
         draft = undefined;
         pending = undefined;
+        unsaved = false;
         message = "saved";
         return true;
       }
@@ -183,6 +186,7 @@ export function dashboard(
   function cancel() {
     if (pending === undefined) {
       draft = undefined;
+      unsaved = false;
       message = "";
     }
   }
@@ -228,6 +232,7 @@ export function dashboard(
     if (current === undefined || pending !== undefined) {
       return false;
     }
+    unsaved = true;
     const baseline = observed;
     if (baseline === undefined) {
       message = "saved layout is unavailable, edits kept";
@@ -254,6 +259,7 @@ export function dashboard(
     move,
     save,
     poll,
+    flushed: () => !unsaved,
     status,
     dismiss: () => {
       message = "";

@@ -44,7 +44,8 @@ function response(state: string, reason = ""): string {
 
 export function galleryService(
   data: DocumentStorage,
-  grant: (token: number, image: ImageHandle | undefined) => boolean
+  grant: (token: number, image: ImageHandle | undefined) => boolean,
+  onWrite?: (name: string, write: DocumentWrite | undefined) => void
 ): GalleryService {
   let photos: (Photo | undefined)[] = [];
   let initialized = false;
@@ -117,6 +118,7 @@ export function galleryService(
       location,
       before.missing ? { missing: true } : { text: before.text }
     );
+    onWrite?.(locationFile, pending);
     if (pending === undefined) {
       candidate = "";
       return response("error", "save");

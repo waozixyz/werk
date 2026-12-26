@@ -105,6 +105,15 @@ closes Werkzeug, the open tool saves first. The window stays open while its
 writes settle, and Werkzeug exits with status 1 if they have not saved after
 five seconds. Pass opens after migration has settled. Entity supplies the Profile screen and its local account state.
 
+Run `sh tests/window-state.sh` after `make linux` with Xvfb, xauth, xdotool,
+Python Xlib, dbus-run-session and gnome-keyring-daemon. The test edits Home,
+Auth, Calculator, Calendar, Clock, Gallery and Pass in a temporary account,
+sends `WM_DELETE_WINDOW` and checks the saved values after exit. It also
+blocks a Calculator write and checks both a failed exit and a successful
+retry. Task Manager has no persistent edits. Use `tests/workbook-roundtrip.py`
+for Workbook. Run `sh tests/window-state.sh --legacy /path/to/usr/bin/werk`
+against an extracted 0.4.7 deb to check normal exits with its own bundles.
+
 After `make linux`, run `make -j1 test-repeat-upgrade` with Python 3.10+,
 `dbus-run-session` and `gnome-keyring-daemon`. The test uses temporary homes,
 a private keyring and synthetic legacy data. It checks recovery and sealed
