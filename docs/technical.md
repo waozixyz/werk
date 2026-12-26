@@ -137,6 +137,13 @@ an extracted `build/werkzeug-site.zip` at the site root to preview it. With
 Cloudflare Pages access, `make deploy-site` rebuilds and publishes to the
 existing `pass` project, shared by werk.waozi.xyz and pass.waozi.xyz.
 
+To open Werkzeug offline, visit `/app/` over HTTPS or localhost and let the
+first download finish. Bookmark that address or install the browser app.
+The standalone HTML5 ZIP uses the folder where you serve it. The service
+worker caches the app page, runtime, icons and manifest. It leaves the
+landing page and account requests outside the cache. Updates take effect
+after all Werkzeug tabs close and the complete download passes integrity checks.
+
 In the browser, open Profile and choose **Continue as** to use a shared
 Waozi account. Cancel keeps Werkzeug signed out. An existing selection,
 including a temporary one, stays selected. Continuing does not unlock a
@@ -158,6 +165,11 @@ JavaScript, Wasm, workers and the ZX image together.
 After `make site`, run `tests/browser-site.mjs` with the isolated browser command
 above. It reads the ZIP directly and checks each launcher, Home, Mini, offline
 access to Workbook in the loaded app and a failed runtime download.
+
+Run `tests/cold-launch.mjs` the same way, optionally passing a standalone
+HTML5 ZIP as its argument. It checks Chromium installability, serves a damaged
+update, stops the loopback server and restarts Chromium with the same disposable
+profile to open Home, Workbook and Pass offline.
 
 ## Before a release
 

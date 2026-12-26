@@ -4,11 +4,12 @@ import { chromium } from '../../../ziran/node_modules/playwright-core/index.mjs'
 export const werk = 'https://werk.waozi.xyz';
 const build = new URL('../build/', import.meta.url);
 
-export function launchBrowser() {
+export function launchBrowser(profile) {
   const env = { ...process.env, HARMONY_DESKTOP_RECOVERY: '0' };
   for (const k of ['DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS']) delete env[k];
-  return chromium.launch({ executablePath: '/usr/bin/chromium', env, headless: true,
-    args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'] });
+  const options = { executablePath: '/usr/bin/chromium', env, headless: true,
+    args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] };
+  return profile ? chromium.launchPersistentContext(profile, options) : chromium.launch(options);
 }
 
 export async function serveWerkzeug(route) {

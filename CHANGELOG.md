@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Browser tools reopen offline once the first download completes. A damaged update leaves the working version intact.
 - Browser startup reports a missing runtime without treating unavailable images or sign-in as a launch failure.
 - Browser Workbook opens saved spreadsheets with partial formatting and keeps literal text intact in the grid, CSV and Gnumeric files.
 - Browser Profile asks before signing in with a shared Waozi account.

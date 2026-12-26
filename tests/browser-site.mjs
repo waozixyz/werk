@@ -12,7 +12,7 @@ try {
   const context = await browser.newContext();
   context.setDefaultTimeout(20000);
   const errors = [];
-  let blockRuntime = false;
+  let blockRuntime = true;
   await context.route('**/*', async route => {
     const { origin, pathname } = new URL(route.request().url());
     if (origin !== werk) return route.abort();
@@ -26,6 +26,11 @@ try {
   });
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
+  // Simulate a first visit before any working runtime can be cached.
+  await page.goto(`${werk}/app/`);
+  await page.getByText('Werkzeug could not load. Reload to try again.', { exact: true }).waitFor();
+  assert.deepEqual(errors, []);
+  blockRuntime = false;
   await page.goto(werk);
   const links = await page.locator('#tools a').evaluateAll(items => items.map(a => a.href));
   const tools = ['Auth', 'Calculator', 'Calendar', 'Clock', 'Pass', 'Workbook'];
@@ -48,10 +53,6 @@ try {
   await page.locator('#werk-mini-workbook').click();
   await page.locator('#wb-grid').waitFor();
   await context.setOffline(false);
-  blockRuntime = true;
-  await page.goto(`${werk}/app/`);
-  await page.getByText('Werkzeug could not load. Reload to try again.', { exact: true }).waitFor();
-  assert.deepEqual(errors, []);
   console.log('Mini redirect and startup failure message passed');
 } finally {
   await browser.close();

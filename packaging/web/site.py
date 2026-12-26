@@ -11,6 +11,8 @@ import tempfile
 
 from PIL import Image
 
+from offline import worker
+
 
 SOURCE = Path('site')
 BUILD = Path(sys.argv[1])
@@ -78,6 +80,9 @@ def package_app(output):
 <div id="startup" role="status"><img src="/icons/icon-192.png" width="80" height="80" alt="">
 <span>Opening Werkzeug…</span><noscript>Enable JavaScript to run Werkzeug.</noscript></div>
 <script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./offline.js').catch(error => console.error(error));
+  }
   function startupError(event) {
     // Only a failed runtime script or a startup exception belongs here.
     // The renderer removes the splash when it takes over the page.
@@ -89,6 +94,7 @@ def package_app(output):
   window.addEventListener('unhandledrejection', startupError);
 </script>''')
     (output / 'app/index.html').write_text(page)
+    (output / 'app/offline.js').write_text(worker(output, output / 'app'))
 
 
 with tempfile.TemporaryDirectory() as temp:
