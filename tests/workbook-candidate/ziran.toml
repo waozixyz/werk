@@ -1,0 +1,24 @@
+[app]
+id = "werkzeug-workbook-upgrade-test"
+source = "upgrade.tsx"
+api = 1
+
+[dependencies]
+"ziran/spreadsheet" = "5d974a46c8cd2aa1d2e1e27f65d37b41042fc561"
+"ziran/process" = "851a322b1784ee21dd57593b5a50558dec868330"
+"ziran/formula" = "995ad1dd68a8b4e9ce77288414d4f78cf451a47f"
+
+[sources]
+"ziran/spreadsheet" = "../../../../ziran/modules/spreadsheet"
+"ziran/process" = "../../../../ziran/modules/process"
+"ziran/formula" = "../../../../ziran/modules/formula"
+"ziran/files" = "../../../../ziran/modules/files"
+"ziran/host" = "../../../../ziran/modules/host"
+"ziran/csv" = "../../../../ziran/modules/csv"
+"ziran/text" = "../../../../ziran/modules/text"
+"ziran/math" = "../../../../ziran/modules/math"
+"ziran/time" = "../../../../ziran/modules/time"
+"ziran/bytes" = "../../../../ziran/modules/bytes"
+"ziran/json" = "../../../../ziran/modules/json"
+"ziran/zip" = "../../../../ziran/modules/zip"
+"ziran/javascript" = "../../../../ziran/modules/javascript"
