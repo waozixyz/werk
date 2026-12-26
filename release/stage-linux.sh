@@ -21,12 +21,21 @@ install -m755 build/werk "$lib/werk"
 
 # Everything but the C library, the graphics driver's side and Wayland comes along. So does
 # Gnumeric with its plugins, which calculates Workbook's formulas and draws its charts.
-gnumeric=$(find /usr/lib -path '*/gnumeric/*/plugins' -type d | head -1)
-goffice=$(find /usr/lib -path '*/goffice/*.*.*/plugins' -type d | head -1)
-test -n "$gnumeric"
-test -n "$goffice"
-cp -r "$gnumeric" "$lib/plugins/gnumeric"
-cp -r "$goffice" "$lib/plugins/goffice"
+# Match the libraries used by the build, even with several versions installed.
+# PluginDir names the external plugin ABI directory, not the built-in set.
+gnumeric=$(pkg-config --variable=gnumeric_libdir libspreadsheet-1.12)/plugins
+goffice=$(pkg-config --variable=libdir libgoffice-0.10)/goffice/$(pkg-config --modversion libgoffice-0.10)/plugins
+# Each search root must contain a directory per plugin. Give each plugin its
+# own root so a partial system installation can be handled one at a time.
+for source in "$gnumeric" "$goffice"; do
+    for manifest in "$source"/*/plugin.xml; do
+        test -r "$manifest"
+        plugin=${manifest%/plugin.xml}
+        mkdir -p "$lib/plugins$plugin"
+        cp -r "$plugin" "$lib/plugins$plugin/"
+        printf '%s\n' "$plugin" >> "$lib/plugins/paths"
+    done
+done
 find "$lib/werk" "$lib/plugins" -type f \( -name '*.so' -o -name werk \) -exec ldd {} + > "$work/needs"
 # Keep the executable's resolution first when a plugin finds another copy of the same SONAME.
 awk '$2 == "=>" && $3 ~ /^\// { print $1, $3 }' "$work/needs" | sort -su -k1,1 | while read -r name path; do
@@ -53,7 +62,14 @@ cat > "$prefix/bin/werk" <<'SH'
 set -eu
 app=$(dirname "$(readlink -f "$0")")/../lib/werk
 unset ZIRAN_INSTALLED_APP
-export GNUMERIC_PLUGIN_PATH="$app/plugins/gnumeric:$app/plugins/goffice"
+# Gnumeric and GOffice always scan their versioned system paths first.
+# Adding the same plugin again registers its embedded resources twice.
+GNUMERIC_PLUGIN_PATH=
+while IFS= read -r plugin; do
+    if [ -r "$plugin/plugin.xml" ]; then continue; fi
+    GNUMERIC_PLUGIN_PATH="${GNUMERIC_PLUGIN_PATH:+$GNUMERIC_PLUGIN_PATH:}$app/plugins$plugin"
+done < "$app/plugins/paths"
+export GNUMERIC_PLUGIN_PATH
 export GSETTINGS_SCHEMA_DIR="$app/schemas${GSETTINGS_SCHEMA_DIR:+:$GSETTINGS_SCHEMA_DIR}"
 export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:$app/share"
 exec "$app/werk" "$@"
