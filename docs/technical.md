@@ -146,6 +146,9 @@ Run the command at the top of `tests/shared-sign-in.mjs` on Linux with
 Chromium, the Ziran JavaScript dependencies and the sibling website checkout.
 It serves the built app and account hub in an isolated browser with synthetic
 accounts and no external network access.
+Use the same command with `tests/workbook-browser.mjs` for the embedded editor.
+It reads the browser and Linux samples from `~/plans/reference/workbook-engine/samples/`
+and exercises edits, reload, Open, cancellation, CSV and Gnumeric downloads.
 
 The landing page lives in `site/`. The build reads tool names from the app
 catalog and resizes its artwork. Add a description to `packaging/web/site.py`

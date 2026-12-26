@@ -3,14 +3,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { chromium } from '../../../ziran/node_modules/playwright-core/index.mjs';
+import { launchBrowser, serveWerkzeug, werk } from './web-host.mjs';
 import { ml_dsa44 } from '../../../ziran/node_modules/@noble/post-quantum/ml-dsa.js';
 
-const werk = 'https://werk.waozi.xyz';
 const account = 'https://account.waozi.xyz';
 const peer = 'https://dew.waozi.xyz';
 const hub = new URL('../../website/account/', import.meta.url);
-const build = new URL('../build/', import.meta.url);
 const policy = (await readFile(new URL('_headers', hub), 'utf8'))
   .match(/^\/hub\n  Content-Security-Policy: (.+)$/m)[1];
 function fixture(name) {
@@ -26,10 +24,7 @@ function fixture(name) {
 const cancelled = fixture('Iris Test');
 const alice = fixture('Orchid Test');
 const bob = fixture('Peony Test');
-const env = { ...process.env, HARMONY_DESKTOP_RECOVERY: '0' };
-for (const k of ['DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS']) delete env[k];
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', env, headless: true,
-  args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'] });
+const browser = await launchBrowser();
 try {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   context.setDefaultTimeout(8000);
@@ -45,11 +40,7 @@ try {
       body: await readFile(new URL('share.js', hub)), contentType: 'text/javascript' });
     if (origin === peer) return route.fulfill({ contentType: 'text/html',
       body: `<body><script src="${account}/share.js"></script></body>` });
-    if (origin === werk && /^\/werkzeug-web[\w.-]+$/.test(pathname)) {
-      const type = pathname.endsWith('.html') ? 'text/html' : pathname.endsWith('.wasm')
-        ? 'application/wasm' : pathname.endsWith('.zx') ? 'application/octet-stream' : 'text/javascript';
-      return route.fulfill({ body: await readFile(new URL(pathname.slice(1), build)), contentType: type });
-    }
+    if (origin === werk) return serveWerkzeug(route);
     if (origin === 'https://api.waozi.xyz') requests++;
     return route.abort();
   });
