@@ -155,6 +155,9 @@ catalog and resizes its artwork. Add a description to `packaging/web/site.py`
 when adding a browser tool. Each direct link uses the app’s `--app` argument.
 Runtime files share a content-addressed directory, so one deployment updates
 JavaScript, Wasm, workers and the ZX image together.
+After `make site`, run `tests/browser-site.mjs` with the isolated browser command
+above. It reads the ZIP directly and checks each launcher, Home, Mini, offline
+access to Workbook in the loaded app and a failed runtime download.
 
 ## Before a release
 

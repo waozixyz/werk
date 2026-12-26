@@ -78,8 +78,12 @@ def package_app(output):
 <div id="startup" role="status"><img src="/icons/icon-192.png" width="80" height="80" alt="">
 <span>Opening Werkzeug…</span><noscript>Enable JavaScript to run Werkzeug.</noscript></div>
 <script>
-  function startupError() {
-    document.querySelector('#startup span').textContent = 'Werkzeug could not load. Reload to try again.';
+  function startupError(event) {
+    // Only a failed runtime script or a startup exception belongs here.
+    // The renderer removes the splash when it takes over the page.
+    if (event.target !== window && !(event.target instanceof HTMLScriptElement)) return;
+    const message = document.querySelector('#startup span');
+    if (message) message.textContent = 'Werkzeug could not load. Reload to try again.';
   }
   window.addEventListener('error', startupError, true);
   window.addEventListener('unhandledrejection', startupError);
