@@ -104,6 +104,13 @@ compare-and-write IDs belong to that tool instance. When the window manager
 closes Werkzeug, the open tool saves first. The window stays open while its
 writes settle, and Werkzeug exits with status 1 if they have not saved after
 five seconds. Pass opens after migration has settled. Entity supplies the Profile screen and its local account state.
+
+After `make linux`, run `make -j1 test-repeat-upgrade` with Python 3.10+,
+`dbus-run-session` and `gnome-keyring-daemon`. The test uses temporary homes,
+a private keyring and synthetic legacy data. It checks recovery and sealed
+records twice, then runs Pass, Auth and sync status across fresh processes
+with an intervening edit.
+
 On first native launch, Werkzeug imports the legacy account, profile and Auth
 records. The account recovery, device settings and Auth records are sealed with
 the device key before Werkzeug marks the migration complete. Legacy files stay

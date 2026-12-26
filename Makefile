@@ -78,3 +78,10 @@ deploy-site: site
 	unzip -q "$(BUILD_DIR)/werkzeug-site.zip" -d "$$pages"; \
 	npm exec --yes --package=wrangler@4.152.0 -- wrangler pages deploy "$$pages" \
 	  --project-name=pass --branch=master --commit-hash="$$(git rev-parse HEAD)"
+
+# Uses the Linux CLI binaries and Auth guest from make linux.
+.PHONY: test-repeat-upgrade
+test-repeat-upgrade:
+	$(ZIRAN) build tests/identity-migration.ts --target native -o build/test-identity-migration
+	$(ZIRAN) build tests/pass-migration.ts --target native -o build/test-pass-migration
+	sh tests/repeat-upgrade.sh
