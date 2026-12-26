@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Android Workbook opens compressed files with shared formulas and recalculates references to quoted sheet names.
 - Workbook accepts browser download handoffs without showing a transfer error.
 - Linux Workbook avoids registering chart resources twice when system plugins are installed.
 - Browser tools reopen offline once the first download completes. A damaged update leaves the working version intact.
