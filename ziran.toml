@@ -6,7 +6,7 @@ sequence = 1
 ui = true
 
 [dependencies]
-"kryon/workbook" = "2281bbcd23f7c1faa67070b86091fa814839fe7f"
+"kryon/workbook" = "62cfc7e316e713a995c50748260d63d5c98fba15"
 "waozi/entity" = "c59d7b545f0355e3f3bd39db9cc2023db32f18f4"
 "waozi/taskmgr" = "1e19d643d8129f64a4de9bd00bf52ef5c5206a6f"
 "ziran/app" = "3bdeacced203c5457c2e40cb97b7bf3c39714ae7"
@@ -22,7 +22,7 @@ ui = true
 "ziran/embedded-app" = "befe26b41bb502e1121c9baaccd49e54fe846896"
 "ziran/files" = "680286a665374beaea415d71cd2ca60601040887"
 "ziran/formula" = "ecdaa502353e482c079a527af0ab0a1619e8671d"
-"ziran/gnumeric" = "0c89254b6492086b4ac02c2be32311db80dd53cb"
+"ziran/gnumeric" = "793d7efc836865678a7471e81e91c0b207d883ef"
 "ziran/host" = "e9fa689875d4434600d758bef6bbf9cda6f6a040"
 "ziran/http" = "5f042e63f73f25003b0478ba94a3f977cdcd84ed"
 "ziran/i18n" = "f9c2c9d2f9743c4356a94001fb1d0ea0f28f2e3b"

@@ -87,6 +87,10 @@ try {
   assert.equal(cells[32771].text, '=B3*C3');
   assert.equal(cells[49155].text, '=B4*C4');
   assert.equal(cells[81921].text, "'" + literal);
+  await grid.getByText(literal, { exact: true }).waitFor();
+  const legacyCsv = (await download('legacy.csv')).toString();
+  assert.ok(legacyCsv.includes('Big,"=IF(D5>20,""yes"",""no"")",,'));
+  assert.ok(legacyCsv.includes('Total,,,20.25'));
   const xml = gunzipSync(await download('legacy.gnumeric')).toString();
   const exported = await page.evaluate(xml => {
     const doc = new DOMParser().parseFromString(xml, 'application/xml');

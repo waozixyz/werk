@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Browser startup reports a missing runtime without treating unavailable images or sign-in as a launch failure.
-- Browser Workbook opens saved spreadsheets with partial formatting and keeps literal text when exporting Gnumeric files.
+- Browser Workbook opens saved spreadsheets with partial formatting and keeps literal text intact in the grid, CSV and Gnumeric files.
 - Browser Profile asks before signing in with a shared Waozi account.
 - Profile can show and scan account links on Linux and Android. On a fresh Linux device, enable Auth sync after pairing with `werk sync resume`.
 - Linux groups each tool with its own desktop launcher.
