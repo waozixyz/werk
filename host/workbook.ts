@@ -292,6 +292,9 @@ export function workbookSession(
     if (status.state === "cancelled") {
       return result("cancelled");
     }
+    if (exporting && status.state === "downloading") {
+      return result("ready");
+    }
     if (status.state !== "done") {
       return result("error");
     }

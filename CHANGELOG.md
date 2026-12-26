@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Workbook accepts browser download handoffs without showing a transfer error.
 - Linux Workbook avoids registering chart resources twice when system plugins are installed.
 - Browser tools reopen offline once the first download completes. A damaged update leaves the working version intact.
 - Browser startup reports a missing runtime without treating unavailable images or sign-in as a launch failure.
