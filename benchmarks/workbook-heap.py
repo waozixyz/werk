@@ -15,7 +15,7 @@ import tempfile
 import time
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[2] / 'ziran/tests/benchmarks/applications/shared-module-memory'))
+sys.path.insert(0, str(HERE.parents[2] / 'ziran/ziran/tests/benchmarks/applications/shared-module-memory'))
 from editor_cycles import backing, finish_editor, guest_range, pilot, sample, spreadsheet_provider
 from editor_lifetime import edit
 
