@@ -139,6 +139,16 @@ The node, keyring and both profiles are discarded on exit. Run
 first record with a published client. After upgrading, the new peer must
 receive the record and its website. The old client must see its deletion.
 
+For a second Linux machine without Workbook libraries, build the Auth guest,
+then run `../../ziran/ziran build tests/mesh-client.ts --target native -o build/test-mesh-client`.
+This test entry point runs the same `auth` and `sync` commands as `werk`.
+Use a temporary home with its own session bus and keyring, `XDG_DATA_HOME=$HOME/data`,
+`WERK_DATA=$HOME/werk-test` and `WERK_SYNC_SERVER` pointing to the same private
+loopback node on both machines. Transfer the QR image to the second machine,
+decode it with `build/test-link-qr` in a private working directory and feed the
+result to `sync join` on stdin. Compare the digits before approving either side.
+Repeat the pause, edit, resume and deletion sequence from `tests/mesh-pair.py`.
+
 On first native launch, Werkzeug imports the legacy account, profile and Auth
 records. The account recovery, device settings and Auth records are sealed with
 the device key before Werkzeug marks the migration complete. Legacy files stay
