@@ -139,6 +139,16 @@ The node, keyring and both profiles are discarded on exit. Run
 first record with a published client. After upgrading, the new peer must
 receive the record and its website. The old client must see its deletion.
 
+For the USB Moto e6 play, run `sh tests/mesh-moto.sh --build-only` and then
+`sh tests/mesh-moto.sh --device-only` with the same Linux and Mesh builds.
+The debug app uses Werkzeug’s Android network policy. HTTP is limited to
+loopback for local Mesh development. The test maps one unused port over USB,
+decodes a synthetic grayscale QR frame on Android and checks the six digits
+before either side approves. The device migrates a separate set of sealed
+0.4.7 account and Auth fixtures with the Android Keystore. Linux sees a
+deletion queued while paused only after the app restarts and resumes sync. The runner refuses a pre-existing test package and removes the test
+installation and its own port mapping on exit.
+
 For a second Linux machine without Workbook libraries, build the Auth guest,
 then run `../../ziran/ziran build tests/mesh-client.ts --target native -o build/test-mesh-client`.
 This test entry point runs the same `auth` and `sync` commands as `werk`.

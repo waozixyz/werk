@@ -1,4 +1,4 @@
-"""Two isolated Linux profiles, a disposable Mesh node and no external network."""
+"""Pair isolated Linux or USB Moto profiles using a disposable loopback Mesh node."""
 from contextlib import contextmanager, closing
 from http.client import HTTPConnection
 import json
@@ -139,6 +139,10 @@ with node() as origin:
     clients = [dict(os.environ, WERK_DATA=str(home / name), WERK_SYNC_SERVER=origin)
                for name in ('sender', 'receiver')]
     try:
-        verify(*clients, *sys.argv[1:])
+        if sys.argv[1:] == ['--moto']:
+            import mesh_moto
+            mesh_moto.verify(root, werk, run, clients[0])
+        else:
+            verify(*clients, *sys.argv[1:])
     except pexpect.ExceptionPexpect:
         raise RuntimeError('Pairing prompt or completion missing') from None

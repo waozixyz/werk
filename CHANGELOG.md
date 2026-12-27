@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Android can link to a local Mesh node over loopback.
 - `werk sync join` explains how to replace a 0.4.7 link code.
 
 - Linux Task Manager excludes driver reservations from NVIDIA video memory usage on supported systems.

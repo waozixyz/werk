@@ -20,6 +20,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <application android:label="Werkzeug" android:icon="@drawable/werkzeug_icon"
+        android:networkSecurityConfig="@xml/ziran_mesh_network_security"
         android:allowBackup="false" android:extractNativeLibs="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <service android:name="com.ziran.modules.ClockScheduler$Ringing" android:foregroundServiceType="mediaPlayback" android:exported="false" />
