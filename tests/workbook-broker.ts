@@ -1,7 +1,10 @@
 // ../../ziran/ziran build tests/workbook-broker.ts --target native -o "$d/broker"
 // WERK_DATA="$d/data" "$d/broker"   # use a fresh directory for each run
+// Set SAMPLES to $HOME/plans/reference/workbook-engine/samples to include the chart fixtures.
 import { parseJson, print } from "ziran";
 import { access, env, mkdir, readText, rename } from "ziran/process/process";
+import type { SheetChart } from "ziran/spreadsheet/workbook";
+import { openDocument } from "../host/workbook-storage";
 import { nativeWorkbook } from "../host/native-workbook";
 
 function check(ok: boolean, label: string): void {
@@ -149,4 +152,50 @@ expectCell(restored, "321");
 check(request("cellText", restored, [0, 1, 0]) === "=A1*2", "formula after restart");
 check(request("cellDisplay", restored, [0, 1, 0]) === "642", "result after restart");
 session.close();
+// Optional synthetic LibreOffice and Gnumeric fixtures from the migration suite.
+const samples = env("SAMPLES");
+if (samples) {
+  session = nativeWorkbook(() => false);
+  check(session.importDocument(samples + "/charts/charts.gnumeric"), "import charts");
+  const name = "4-" + first;
+  for (let pass = 0; pass < 2; pass++) {
+    const id = current(name);
+    check(request("sheetCount", id) === 32, "chart sheets");
+    for (let sheet = 1; sheet <= 31; sheet++) {
+      check(request("chartCount", id, [sheet]) === 1, "graph container");
+      const chart = request("chart", id, [sheet, 0]) as SheetChart | null;
+      const bounds = request("chartBounds", id, [sheet, 0]) as {
+        leftPts: number; topPts: number; rightPts: number; bottomPts: number;
+      } | null;
+      // The fixture converter wrote empty containers for 3D, stock and surface plots.
+      if ((sheet >= 15 && sheet <= 18) || (sheet >= 26 && sheet <= 28)) {
+        check(chart === null && bounds === null, "empty graph");
+        continue;
+      }
+      if (!chart || !bounds) throw new Error("Missing graph on sheet " + sheet);
+      check(chart.left === bounds.leftPts && chart.top === bounds.topPts &&
+        chart.right === bounds.rightPts && chart.bottom === bounds.bottomPts &&
+        chart.right > chart.left && chart.bottom > chart.top, "chart layout");
+      if (sheet === 1) {
+        const values = chart.plots[0].series[0].values;
+        check(values[0] === 2 && values[1] === 4, "chart values");
+      }
+    }
+    session.close();
+    session = nativeWorkbook(() => false);
+  }
+  // The XLSX has live stock and surface plots. A standard Gnumeric conversion
+  // would lose them. Keep both the user's current document and the input.
+  const xlsx = samples + "/charts/charts.xlsx";
+  const source = openDocument(xlsx);
+  if (!source) throw new Error("Cannot open Excel chart source");
+  check(source.chart(26, 0)?.plots[0].kind === "stock", "stock plot");
+  check(source.fileBytes("out.gnumeric") === null, "lossy export blocked");
+  source.free();
+  const active = current(name);
+  check(!session.importDocument(xlsx), "lossy private conversion blocked");
+  check(current(name) === active && !session.hasNext(), "chart document retained");
+  session.close();
+  print("Chart layout, reopen and lossy conversion checks passed");
+}
 print("Workbook broker checks passed");
