@@ -85,3 +85,9 @@ test-repeat-upgrade:
 	$(ZIRAN) build tests/identity-migration.ts --target native -o build/test-identity-migration
 	$(ZIRAN) build tests/pass-migration.ts --target native -o build/test-pass-migration
 	sh tests/repeat-upgrade.sh
+
+# Uses build/werk and the local node built in ../mesh-server.
+.PHONY: test-mesh-pair
+test-mesh-pair:
+	$(ZIRAN) build tests/link-qr.ts --target native -o build/test-link-qr
+	sh tests/mesh-pair.sh

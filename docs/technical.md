@@ -127,6 +127,15 @@ unreachable loopback node, imports synthetic Auth rows and removes one.
 The current CLI checks the upgrade, pause, resume and an offline edit.
 Both Pass binaries must reproduce the same two reference passwords.
 
+For a live loopback test, build the sibling `../mesh-server` with `make build`
+and run `make -j1 test-mesh-pair` here after `make linux`. It needs the same
+keyring tools, `tools/private-app`, Python `pexpect`, `qrcode` and Pillow.
+The test starts a temporary Mesh node and registers the Werkzeug Auth scope.
+Two private Linux profiles pair using a QR image decoded by `ziran/qr`, compare
+the six digits and confirm on both sides. Each side queues an edit while
+paused, resumes and verifies it on the peer. The final deletion must propagate.
+The node, keyring and both profiles are discarded on exit.
+
 On first native launch, Werkzeug imports the legacy account, profile and Auth
 records. The account recovery, device settings and Auth records are sealed with
 the device key before Werkzeug marks the migration complete. Legacy files stay
