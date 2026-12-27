@@ -16,9 +16,12 @@ before sorting and releases obsolete ranges. The test checks unchanged source
 bytes, the complete edited Android JSON, styled blanks, hidden rows, tab color,
 shared formulas, literal text, cross-sheet values, exported bytes and restart.
 Linux cancels and then completes both Open and Save As in the GTK file
-chooser. On Moto the transfer callbacks use private files, so the system
-picker and its recent documents remain untouched. The production engine and
-package dependencies stay unchanged.
+chooser. On Moto the completed transfers use private files. On restart both
+platforms cancel the real Open and Save As dialogs with a draft pending and
+verify that neither the draft nor the saved bytes changed. The Moto check
+only sends Back after confirming the test requested the system chooser and
+that it has focus. It never selects a file or destination on the device.
+The production engine and package dependencies stay unchanged.
 
 After a successful Linux run, `./moto.sh` packages the same ZX image for the USB
 Moto e6 play. It takes the device lock, refuses an existing test installation,

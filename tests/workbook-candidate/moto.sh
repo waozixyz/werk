@@ -29,19 +29,45 @@ cleanup() {
 }
 phone install build/upgrade.apk
 trap cleanup EXIT
-for stage in saved restarted; do
-  phone shell am start -W -n "$package/com.ziran.app.ZxActivity"
-  pid=$(phone shell pidof "$package")
-  [ -n "$pid" ]
+marker() {
   attempt=0
-  until phone logcat -d --pid="$pid" 'Ziran:I' '*:S' | grep -F "Upgrade $stage 642 45.5"; do
+  until phone logcat -d -T "$started" --pid="$pid" 'Ziran:I' '*:S' | grep -F "$1"; do
     attempt=$((attempt + 1))
     if [ "$attempt" -ge 30 ] || [ "$(phone shell pidof "$package")" != "$pid" ]; then
-      phone logcat -d --pid="$pid" 'Ziran:I' '*:S' | tail -20 >&2
+      phone logcat -d -T "$started" --pid="$pid" 'Ziran:I' '*:S' | tail -20 >&2
       exit 1
     fi
     sleep 1
   done
+}
+chooser_focused() {
+  phone shell dumpsys window windows | grep 'mCurrentFocus=' | grep -Eq 'com[.](android|google[.]android)[.]documentsui/'
+}
+cancel_chooser() {
+  marker "Checking native $1"
+  attempt=0
+  until chooser_focused; do
+    attempt=$((attempt + 1))
+    [ "$attempt" -lt 15 ] || exit 1
+    sleep 1
+  done
+  # Never send Back to the underlying app or an unrelated activity.
+  sleep 1
+  [ "$(phone shell pidof "$package")" = "$pid" ] && chooser_focused || exit 1
+  phone shell input keyevent BACK
+}
+for stage in saved restarted; do
+  started=$(phone shell 'date +%s.000')
+  phone shell am start -W -n "$package/com.ziran.app.ZxActivity"
+  pid=$(phone shell pidof "$package")
+  [ -n "$pid" ]
+  marker "Upgrade $stage 642 45.5"
+  if [ "$stage" = restarted ]; then
+    cancel_chooser Open
+    cancel_chooser 'Save As'
+    marker 'Both native dialogs cancelled with draft intact'
+  fi
+  [ "$(phone shell pidof "$package")" = "$pid" ]
   phone shell run-as "$package" ls files/ziran/libraries/werkzeug-upgrade-test/
   phone shell am force-stop "$package"
 done

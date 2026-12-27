@@ -1,5 +1,6 @@
 """Run two real processes under a single tools/private-app private home."""
 import os
+import select
 import subprocess
 import sys
 import time
@@ -61,6 +62,7 @@ def choose(app, title, filename=None):
 
 
 for stage in ('saved', 'restarted'):
+    observed = b''
     app = subprocess.Popen(['stdbuf', '-oL', *command],
                            stdout=subprocess.PIPE, text=True)
     try:
@@ -69,7 +71,20 @@ for stage in ('saved', 'restarted'):
             choose(app, 'Open document', 'shop.gnumeric')
             choose(app, 'Save document')
             choose(app, 'Save document', 'exported.gnumeric')
+        else:
+            choose(app, 'Open document')
+            choose(app, 'Save document')
         visible(app, 'Workbook upgrade test')
+        if stage == 'restarted':
+            # GTK closes before the next frame delivers the cancellation.
+            deadline = time.monotonic() + 10
+            while b'Both native dialogs cancelled with draft intact' not in observed:
+                if not select.select([app.stdout], [], [], max(0, deadline - time.monotonic()))[0]:
+                    raise RuntimeError(f'Missing cancellation result: {observed[:500]}')
+                block = os.read(app.stdout.fileno(), 4096)
+                if not block:
+                    raise RuntimeError(f'Exited before cancellation result: {observed[:500]}')
+                observed += block
     finally:
         app.terminate()
         try:
@@ -77,5 +92,6 @@ for stage in ('saved', 'restarted'):
         except subprocess.TimeoutExpired:
             app.kill()
             text, _ = app.communicate()
+    text = observed.decode() + text
     assert f'Upgrade {stage} 642 45.5' in text, text[:500]
     print(text.strip())

@@ -1,5 +1,5 @@
 // Synthetic files only. Exercise the guest protocol and the real document slots
-// with GTK dialogs on the private Linux display and private transfers on Moto.
+// with native cancellation on both platforms and private file transfers on Moto.
 import { parseJson, print } from "ziran";
 import { decodeUtf8, encodeUtf8 } from "ziran/text/utf8";
 import { fileLibrary } from "ziran/files/workspace";
@@ -89,7 +89,7 @@ if (fresh) {
 check(workbookSource(second, predecessor) === second, "newer JSON");
 const session = workbookSession({
   open, create: () => adapt(createWorkbook()!), privateName: "workbook.json", legacyName: "workbook.gnumeric"
-}, () => false, picker ? undefined : {
+}, () => false, picker || !fresh ? undefined : {
   importFile: (_, dir, name) => {
     atomicWrite(dir + "/" + name, bytes(root + "shop.gnumeric"));
     return { state: "started", id: 1 };
@@ -250,7 +250,38 @@ verifyShop(fresh ? 3 : 4);
 unchanged(legacy, old);
 unchanged(predecessor, old);
 unchanged(root + "shop.gnumeric", shop);
-session.close();
 folder.close();
 print(fresh ? "Upgrade saved 642 45.5" : "Upgrade restarted 642 45.5");
-export default <window title="Workbook upgrade test" w={360} h={160}><div>Workbook upgrade checks passed</div></window>;
+
+// Run the system dialogs from a live frame so Android can deliver results.
+// Never select a system file or destination on the device.
+const third = slot("3-workbook.json");
+const before = bytes(third);
+let stage = fresh ? 3 : 0;
+if (fresh) session.close();
+function dialogs(): boolean {
+  if (stage === 3) return false;
+  const doc = document("3-workbook.json");
+  if (stage === 0) {
+    check(doc.setCell(0, 1, 2, "6"), "unsaved edit");
+    doc.evaluate();
+  } else {
+    const status = guest.poll();
+    if (status === "pending") return false;
+    check(status === "cancelled" && doc.cellText(0, 1, 2) === "6", "cancel retained draft");
+    unchanged(third, before);
+    if (stage === 2) {
+      stage = 3;
+      session.close();
+      print("Both native dialogs cancelled with draft intact");
+      return true;
+    }
+  }
+  print(stage === 0 ? "Checking native Open" : "Checking native Save As");
+  check(guest.pick(stage === 1) === "pending" && !session.move(-1), "native picker started");
+  stage++;
+  return true;
+}
+export default <window title="Workbook upgrade test" w={360} h={160}>
+  <main onFrame={dialogs}>Workbook upgrade test</main>
+</window>;
