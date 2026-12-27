@@ -31,6 +31,7 @@ fetch https://curl.se/download/curl-8.24.0.tar.xz \
     make -s -j"$(nproc)" > /dev/null && make -s install > /dev/null)
 
 make linux
+WERK_TEST_LIBRARY_PATH="$work/own/lib" make test-repeat-upgrade
 curl -fsSL --retry 3 "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$machine.AppImage" -o "$work/appimagetool"
 chmod +x "$work/appimagetool"
 PATH="$work:$PATH" bash release/stage-linux.sh "$out"

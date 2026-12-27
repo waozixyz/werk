@@ -230,10 +230,16 @@ HTML5 ZIP as its argument. It checks Chromium installability, serves a damaged
 update, stops the loopback server and restarts Chromium with the same disposable
 profile to open Home, Workbook and Pass offline.
 
-## Before a release
+## CI and releases
 
-1. Start the Release workflow by hand without a run number. It builds, signs and
-   checks every file and publishes nothing.
+Pushes to `master` and pull requests targeting it run Linux on both architectures,
+the browser build and a universal Android build. CI checks the Linux packages on
+bare Ubuntu, repeats a synthetic upgrade and checks both Android architectures.
+It caches pinned dependencies separately from the application commit. Ordinary
+builds have no signing step and cannot publish.
+
+1. Keep the version heading undated while acceptance checks are outstanding.
+   Use a candidate signed with the original Pass certificate for the phone check.
 2. Test the update on a phone with made-up data. Save it in the last public
    version, install the new version on top, and compare. Do the same on Linux.
    Check everything the changelog lists as kept, one by one:
@@ -245,5 +251,10 @@ profile to open Home, Workbook and Pass offline.
    `workbook.json`. Check both originals byte for byte before and after a failed
    save, a successful retry and reopening `document.gnumeric`.
 4. Correct the changelog if anything is not kept, or fix it first.
-5. Publish by starting the workflow with the number of the tested run, so that
-   exactly those files go out.
+5. For an authorized release, move the changes into `## [X.Y.Z] - YYYY-MM-DD`,
+   run `./update_version.sh` and push the release commit to Gitea master.
+   The Gitea workflow tags that commit once. As soon as the tag reaches the
+   GitHub mirror, CI builds all targets including the two separate Android APKs.
+   Only after every platform passes does it sign the APKs, verify the original
+   certificate, generate the appcast and checksums and publish the same run's files.
+   A missing or moved tag on either server stops publication.

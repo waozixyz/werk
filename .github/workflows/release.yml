@@ -1,32 +1,44 @@
-name: Release
-# Starts by hand only. Without a run number it builds, signs and checks every file and
-# publishes nothing. With the number of such a run it publishes exactly those files.
+name: CI and release
 on:
-  workflow_dispatch:
-    inputs:
-      publish_run:
-        description: Publish the files of this finished run (leave empty to only build)
-        type: string
+  push:
+    branches: [master]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+    branches: [master]
 permissions:
   contents: read
 concurrency:
-  group: werkzeug-release
+  group: werkzeug-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 jobs:
   source:
-    if: inputs.publish_run == '' && github.repository == 'waozixyz/werk' && github.ref == 'refs/heads/master'
+    if: github.repository == 'waozixyz/werk' && !github.event.deleted
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
         with:
           persist-credentials: false
-      - run: |
+      - run: python3 -B tests/release-workflow.py
+      - if: github.ref_type == 'tag'
+        run: python3 release/version.py verify
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: dependencies
+        with:
+          path: dependencies.tar.zst
+          key: sources-v1-${{ hashFiles('release/source.py', 'release/sources.json', 'ziran.lock') }}
+      - if: steps.dependencies.outputs.cache-hit != 'true'
+        run: |
           python3 release/source.py "$RUNNER_TEMP/tree"
-          # Installing reads the commits of the linked packages, so .git comes along.
-          tar -C "$RUNNER_TEMP/tree" -czf source.tar.gz ziran waozi kryon
+          # Ziran install reads the linked repositories' Git revisions.
+          tar -C "$RUNNER_TEMP/tree" --zstd -cf dependencies.tar.zst ziran waozi kryon
+      - run: git archive --prefix=waozi/werkzeug/ --output=werkzeug.tar.gz HEAD
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: source
-          path: source.tar.gz
+          path: |
+            dependencies.tar.zst
+            werkzeug.tar.gz
+          if-no-files-found: error
           compression-level: 0
           retention-days: 3
   linux:
@@ -37,12 +49,13 @@ jobs:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: source
       - run: |
-          tar -xzf source.tar.gz
-          sh waozi/werkzeug/release/packages.sh shared-mime-info libsecret-1-dev libpsl-dev libnghttp2-dev patchelf desktop-file-utils
+          tar --zstd -xf dependencies.tar.zst
+          tar -xzf werkzeug.tar.gz
+          sh waozi/werkzeug/release/packages.sh shared-mime-info libsecret-1-dev libpsl-dev libnghttp2-dev patchelf desktop-file-utils gnome-keyring dbus-daemon
           python3 waozi/werkzeug/release/prepare.py
           bash waozi/werkzeug/release/linux.sh out
       - name: Start it on a bare system
@@ -68,17 +81,21 @@ jobs:
     needs: source
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: source
+      - run: |
+          tar --zstd -xf dependencies.tar.zst
+          tar -xzf werkzeug.tar.gz
       - uses: mymindstorm/setup-emsdk@v14
         with:
           version: '6.0.6'
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: ziran/package-lock.json
       - run: |
-          tar -xzf source.tar.gz
           sh waozi/werkzeug/release/packages.sh meson ninja-build nasm
           (cd ziran && npm ci --ignore-scripts)
           python3 waozi/werkzeug/release/prepare.py
@@ -96,15 +113,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: universal
-            abis: armeabi-v7a arm64-v8a
-          - name: arm64-v8a
-            abis: arm64-v8a
-          - name: armeabi-v7a
-            abis: armeabi-v7a
+        name: ${{ fromJSON(github.ref_type == 'tag' && '["universal","arm64-v8a","armeabi-v7a"]' || '["universal"]') }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: source
       - uses: actions/setup-java@v4
@@ -112,11 +123,14 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: |
-          tar -xzf source.tar.gz
+          tar --zstd -xf dependencies.tar.zst
+          tar -xzf werkzeug.tar.gz
           sh waozi/werkzeug/release/packages.sh
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
           python3 waozi/werkzeug/release/prepare.py
-          bash waozi/werkzeug/release/android.sh 'unsigned/${{ matrix.name }}.apk' ${{ matrix.abis }}
+          kind='${{ matrix.name }}'
+          if [[ $kind == universal ]]; then set -- armeabi-v7a arm64-v8a; else set -- "$kind"; fi
+          bash waozi/werkzeug/release/android.sh "unsigned/$kind.apk" "$@"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: unsigned-${{ matrix.name }}
@@ -125,17 +139,19 @@ jobs:
           compression-level: 0
           retention-days: 3
   sign:
-    needs: android
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [linux, web, android]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           pattern: unsigned-*
           merge-multiple: true
           path: unsigned
+      - run: python3 release/version.py verify
       - name: Sign with the original Pass key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -156,7 +172,7 @@ jobs:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           pattern: dist-*
           merge-multiple: true
@@ -170,32 +186,19 @@ jobs:
           compression-level: 0
           retention-days: 30
   publish:
-    if: inputs.publish_run != '' && github.repository == 'waozixyz/werk' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: collect
     runs-on: ubuntu-24.04
     permissions:
-      actions: read
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      RUN: ${{ inputs.publish_run }}
     steps:
-      - id: run
-        run: |
-          [[ $RUN =~ ^[0-9]+$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" > run.json
-          jq -e --arg repo "$GITHUB_REPOSITORY" '.head_repository.full_name == $repo and .head_branch == "master" and
-            .path == ".github/workflows/release.yml" and .conclusion == "success"' run.json
-          echo "commit=$(jq -r .head_sha run.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
         with:
           persist-credentials: false
-          ref: ${{ steps.run.outputs.commit }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          github-token: ${{ github.token }}
-          run-id: ${{ inputs.publish_run }}
           name: release-files
           path: dist
-      - env:
-          COMMIT: ${{ steps.run.outputs.commit }}
-        run: python3 release/publish.py dist
+      - run: python3 release/publish.py dist
+        env:
+          GH_TOKEN: ${{ github.token }}

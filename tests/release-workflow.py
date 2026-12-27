@@ -1,0 +1,87 @@
+"""Exercise the release gates without fetching, signing or publishing anything."""
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'release'))
+import assets
+import publish
+import source
+import version
+
+
+class Release(unittest.TestCase):
+    held = '## Unreleased\n\n- Pending\n\n## [1.2.3]\n\n- Candidate\n'
+    ready = '## [1.2.3] - 2026-11-23\n\n- Ready\n\n## [1.2.2]\n- Old'
+
+    def test_release_transition(self):
+        self.assertEqual(version.new_tag('', self.held, '1.2.3'), '')
+        self.assertEqual(version.new_tag(self.held, self.ready, '1.2.3'), 'v1.2.3')
+        self.assertEqual(version.new_tag(self.ready, '## Unreleased\n- Change\n' + self.ready, '1.2.3'), '')
+        self.assertEqual(version.release_notes(self.ready, '1.2.3'), '- Ready')
+        with self.assertRaises(ValueError):
+            version.new_tag(self.ready, self.ready.replace('1.2.3', '1.2.1'), '1.2.1')
+        for invalid in [self.held, self.ready.replace('11-23', '11-31'), self.ready.replace('- Ready', ''),
+                        self.ready.replace('1.2.3', '1.2.4')]:
+            with self.assertRaises(ValueError):
+                version.release_notes(invalid, '1.2.3')
+
+    def test_only_the_same_tag_on_both_servers(self):
+        sha = 'a' * 40
+        ref = 'refs/tags/v1.2.3'
+        event = dict(GITHUB_EVENT_NAME='push', GITHUB_REPOSITORY='waozixyz/werk', GITHUB_SHA=sha, GITHUB_REF=ref)
+        with patch.dict(os.environ, event), patch.object(version, 'app_version', return_value='1.2.3'), \
+                patch.object(Path, 'read_text', return_value=self.ready), patch.object(version, 'git') as git:
+            git.side_effect = [sha, f'{sha}\t{ref}', f'{"b" * 40}\t{ref}\n{sha}\t{ref}^{{}}']
+            self.assertEqual(version.verify_tag(), ('1.2.3', '- Ready'))
+            for answers in [[sha, ''], [sha, f'{sha}\t{ref}', f'{"b" * 40}\t{ref}'], ['c' * 40]]:
+                git.side_effect = answers
+                with self.assertRaises(ValueError):
+                    version.verify_tag()
+            for key, value in [('GITHUB_EVENT_NAME', 'pull_request'), ('GITHUB_REF', 'refs/heads/master'),
+                               ('GITHUB_REPOSITORY', 'other/werk'), ('GITHUB_REF', 'refs/tags/v1.2.4')]:
+                with patch.dict(os.environ, {key: value}), self.assertRaises(ValueError):
+                    version.verify_tag()
+
+    def test_one_fetch_per_dependency(self):
+        tree = '160000 commit old\tmodules/ui\n160000 commit fixed\tsrc/compiler'
+        modules = '''[submodule "modules/ui"]
+path = modules/ui
+url = https://git.waozi.xyz/ziran/ui.git
+[submodule "src/compiler"]
+path = src/compiler
+url = https://git.waozi.xyz/ziran/ziran-compiler.git'''
+        packages = {'ziran/ui': {'commit': 'new'}, 'ziran/spreadsheet': {'commit': 'sheet'}}
+        plan = source.dependencies(tree, modules, {'waozi/auth': 'auth'}, packages)
+        self.assertEqual(plan, {'ziran/modules/ui': ('ziran/ui', 'new'), 'ziran/src/compiler': ('ziran/ziran-compiler', 'fixed'),
+                                'ziran/modules/spreadsheet': ('ziran/spreadsheet', 'sheet'), 'waozi/auth': ('waozi/auth', 'auth')})
+        with self.assertRaises(ValueError):
+            source.dependencies(tree, modules, {'waozi/werkzeug': 'stale'}, packages)
+
+    def test_release_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for name in assets.names:
+                (folder / name).write_bytes(name.encode())
+            with patch.object(assets, 'release_notes', return_value='Example'), patch.object(sys, 'argv', ['assets', tmp]):
+                assets.main()
+            publish.verify_files(folder)
+            self.assertEqual(len(list(folder.iterdir())), 19)
+            cast = json.loads((folder / 'appcast.json').read_text())
+            for channel, name in assets.channels.items():
+                self.assertEqual(cast['channels'][channel]['sha256'], assets.digest(folder / name))
+            target = folder / 'werk.zx'
+            target.write_bytes(b'changed')
+            with self.assertRaises(ValueError):
+                publish.verify_files(folder)
+            target.unlink()
+            with self.assertRaises(ValueError):
+                publish.verify_files(folder)
+
+
+if __name__ == '__main__':
+    unittest.main()

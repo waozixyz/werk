@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
-"""Collect the fixed revisions of everything Werkzeug is built from in one folder.
-
-Usage: source.py FOLDER
-
-The SDK and the tools without an entry in ziran.lock come from sources.json, all other
-packages from the lock. The folders lie next to each other as in the shared checkout.
-"""
+"""Collect the pinned dependencies on a clean CI runner. Package Werkzeug separately."""
+from concurrent.futures import ThreadPoolExecutor
+import configparser
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -16,44 +13,54 @@ APP = Path(__file__).resolve().parents[1]
 
 
 def git(folder, *command):
-    return subprocess.run(['git', '-C', folder, *command], check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.check_output(['git', '-C', folder, *command], text=True).strip()
 
 
 def take(folder, name, commit):
-    """Check out COMMIT of the repository NAME in FOLDER, without its history."""
-    if not (folder / '.git').exists():
-        folder.mkdir(parents=True, exist_ok=True)
-        git(folder, 'init', '-q')
+    if not re.fullmatch(r'(?:ziran|waozi|kryon)/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*', name) or not re.fullmatch('[a-f0-9]{40}', commit):
+        raise ValueError(f'Invalid dependency {name} at {commit}')
+    folder.mkdir(parents=True, exist_ok=True)
+    git(folder, 'init', '-q')
     git(folder, 'fetch', '-q', '--depth=1', SERVER + name + '.git', commit)
     git(folder, 'checkout', '-q', '--detach', 'FETCH_HEAD')
     if git(folder, 'rev-parse', 'HEAD') != commit:
         raise SystemExit(f'{name} is not at {commit}')
 
 
+def dependencies(tree, modules, pins, packages):
+    # Resolve overrides before fetching. A module can be newer than the SDK itself.
+    links = {row.split('\t')[1]: row.split()[2] for row in tree.splitlines() if row.startswith('160000 ')}
+    config = configparser.ConfigParser(interpolation=None)
+    config.read_string(modules)
+    planned = {}
+    for section in config.sections():
+        path = config[section]['path']
+        if path not in links or path.startswith('/') or '..' in path.split('/'):
+            raise ValueError(f'Invalid SDK module path {path}')
+        name = config[section]['url'].removeprefix(SERVER).removesuffix('.git')
+        planned['ziran/' + path] = name, links.pop(path)
+    if links:
+        raise ValueError(f'Missing SDK module URLs: {sorted(links)}')
+    for name, commit in {**pins, **{k: v['commit'] for k, v in packages.items()}}.items():
+        if name == 'waozi/werkzeug':
+            raise ValueError('Werkzeug cannot be cached as a dependency')
+        path = 'ziran/modules/' + name[6:] if name.startswith('ziran/') else name
+        planned[path] = name, commit
+    return planned
+
+
 def main():
     root = Path(sys.argv[1]).resolve()
-    pins = json.loads((APP / 'release/sources.json').read_text())
     sdk = root / 'ziran'
+    pins = json.loads((APP / 'release/sources.json').read_text())
     take(sdk, 'ziran/ziran', pins.pop('ziran'))
-    for commit in pins.pop('ziran-fixes'):
-        # Only the program's part of a later commit; its tests and notes may need newer files.
-        git(sdk, 'fetch', '-q', '--depth=2', SERVER + 'ziran/ziran.git', commit)
-        change = subprocess.run(['git', '-C', sdk, 'diff', '--binary', commit + '~1', commit, '--', 'src'],
-                                check=True, capture_output=True).stdout
-        subprocess.run(['git', '-C', sdk, 'apply', '-'], input=change, check=True)
-    git(sdk, 'submodule', 'update', '-q', '--init', '--depth=1', '--jobs=8')
-    for name, record in json.loads((APP / 'ziran.lock').read_text())['packages'].items():
-        if not name.startswith('ziran/'):
-            pins[name] = record['commit']
-        elif git(sdk / 'modules' / name[6:], 'rev-parse', 'HEAD') != record['commit']:
-            # A fix that came after the SDK revision.
-            take(sdk / 'modules' / name[6:], name, record['commit'])
-    for name, commit in pins.items():
-        take(root / name, name, commit)
-    app = root / 'waozi/werkzeug'
-    app.mkdir(parents=True)
-    archive = subprocess.run(['git', '-C', APP, 'archive', 'HEAD'], check=True, capture_output=True).stdout
-    subprocess.run(['tar', '-x', '-C', app], input=archive, check=True)
+    packages = json.loads((APP / 'ziran.lock').read_text())['packages']
+    planned = dependencies(git(sdk, 'ls-tree', '-r', 'HEAD'), (sdk / '.gitmodules').read_text(), pins, packages)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        jobs = [pool.submit(take, root / path, name, commit) for path, (name, commit) in planned.items()]
+        for job in jobs:
+            job.result()
 
 
-main()
+if __name__ == '__main__':
+    main()

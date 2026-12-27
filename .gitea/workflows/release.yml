@@ -1,0 +1,22 @@
+name: Tag a release
+on:
+  push:
+    branches: [master]
+    paths: [CHANGELOG.md]
+jobs:
+  tag:
+    if: github.repository == 'waozi/werkzeug'
+    runs-on: build-native
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Tag the new dated release on master
+        run: |
+          set -eu
+          tag=$(python3 release/version.py new-tag)
+          if [ -n "$tag" ]; then
+            git push origin "HEAD:refs/tags/$tag"
+          fi
