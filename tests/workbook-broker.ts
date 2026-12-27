@@ -91,6 +91,27 @@ check(!access(dir + "3-" + first) && readText(pointer, 20) === "1", "rollback");
 expectCell(b, "draft");
 check(request("restore", b, [liveSnapshot.token]) === true, "retain snapshot");
 expectCell(b, "beta");
+// A full history must reject new requests without invalidating any live entry.
+// Reusing its storage must never grant access through an old token.
+const held: number[] = [];
+for (let i = 1; i < 128; i++) {
+  const step = request("snapshot", b) as { token: number };
+  check(step.token > liveSnapshot.token, "fill snapshot slots");
+  held.push(step.token);
+}
+check(request("snapshot", b) === undefined, "snapshot limit");
+check(request("releaseSnapshot", a, [liveSnapshot.token]) === undefined, "foreign release");
+check(request("restore", b, [liveSnapshot.token]) === true, "survive full history");
+check(request("releaseSnapshot", b, [liveSnapshot.token]) === true, "release snapshot");
+const replacement = request("snapshot", b) as { token: number };
+check(replacement.token > held[held.length - 1], "fresh replacement token");
+check(request("releaseSnapshot", b, [liveSnapshot.token]) === undefined, "stale release");
+check(request("restore", b, [liveSnapshot.token]) === undefined, "stale restore");
+check(request("restore", b, [replacement.token]) === true, "restore replacement");
+for (const token of held) {
+  check(request("releaseSnapshot", b, [token]) === true, "release held snapshot");
+}
+expectCell(b, "beta");
 check(rename(pointer + ".tmp", root + "/blocked"), "clear obstruction");
 session.close();
 session = nativeWorkbook(() => false);

@@ -328,16 +328,17 @@ export function workbookSession(
     }
   }
 
-  function remember(snapshot: Snapshot | null): string {
-    if (snapshot === null) {
-      return failed;
-    }
+  function remember(book: Workbook): string {
+    // Check capacity before serializing the entire document.
     let slot = 0;
     while (slot < snapshots.length && snapshots[slot] !== undefined) {
       slot++;
     }
     if (slot >= 128) {
-      release(snapshot);
+      return failed;
+    }
+    const snapshot = book.snapshot();
+    if (snapshot === null) {
       return failed;
     }
     const token = nextSnapshot++;
@@ -540,7 +541,7 @@ export function workbookSession(
       return result(range !== undefined && book.pasteRange(a, b, c, range));
     }
     if (op === "snapshot") {
-      return remember(book.snapshot());
+      return remember(book);
     }
     if (op === "restore") {
       return snapshotAction(book, a, false);
