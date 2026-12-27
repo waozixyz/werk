@@ -74,6 +74,7 @@ function exercise(show: boolean, send: boolean, mode: string) {
     code = partner.snapshot().code;
   }
   if (mode === "wrong-node") code = code.replace(origin, "https://other.invalid");
+  if (mode === "legacy") code = "abcd-0123-WXYZ";
   const before = requests;
   const error = syncLink(store, local, show ? "show" : "join", mode === "stdin" ? "" : code, (line) => {
     output += line + "\n";
@@ -100,6 +101,12 @@ function exercise(show: boolean, send: boolean, mode: string) {
   });
   check(!output.includes(keys.privateKey) && !output.includes(context), "secret in console");
   const target = send ? other : store;
+  if (mode === "legacy") {
+    const selected = store.read();
+    check(error.includes("legacy link code") && requests === before && selected.ok &&
+      !selected.keys && local.read(meshDeviceFile).missing, "legacy code refused before transfer");
+    return;
+  }
   if (mode === "selected") {
     const latest = store.read();
     check(error.includes("changed") && latest.ok && latest.keys?.accountId === replacement, "preserve concurrent account");
@@ -133,6 +140,7 @@ for (const show of [true, false]) {
 exercise(false, false, "stdin");
 exercise(false, false, "selected");
 if (env("WERK_LINK_TEST_PIPE") === "1") exercise(false, false, "pipe");
+exercise(false, false, "legacy");
 exercise(false, false, "wrong-node");
 exercise(false, false, "cancel");
 exercise(true, true, "cancel");

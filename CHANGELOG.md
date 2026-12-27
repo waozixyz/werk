@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Linux Task Manager excludes driver reservations from NVIDIA video memory usage on supported systems.
+- `werk sync join` explains how to replace a 0.4.7 link code.
 
+- Linux Task Manager excludes driver reservations from NVIDIA video memory usage on supported systems.
 - Embedded Workbook can rename, duplicate, move, delete and color sheet tabs.
 
 - Linux reports failed tool saves on window close and clears the failure after a successful retry.

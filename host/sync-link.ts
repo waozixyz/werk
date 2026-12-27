@@ -92,7 +92,23 @@ export function syncLink(
     }
     if (!code) return "Pairing cancelled";
     const parsed = relay.parse(code);
-    if (!parsed) return "Invalid link code";
+    if (!parsed) {
+      // 0.4.7 used a different mailbox protocol. Never send a short code
+      // to an Entity relay or treat it as confirmation of a new pairing.
+      let short = "";
+      for (let i = 0; i < code.length; i++) {
+        const ch = code.charAt(i);
+        if (ch !== " " && ch !== "-") short += ch;
+      }
+      const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTVWXYZ";
+      let legacy = short.length === 12;
+      for (let i = 0; legacy && i < short.length; i++) {
+        legacy = alphabet.includes(short.charAt(i).toUpperCase());
+      }
+      return legacy
+        ? "This is a legacy link code. Update the other device and run werk sync show there for a new link."
+        : "Invalid link code";
+    }
     if (parsed.server !== server) return "The link code is for another node";
     if (parsed.sends === !!owner) return owner ? "This device already has an account" : "One device must have an account";
   }
