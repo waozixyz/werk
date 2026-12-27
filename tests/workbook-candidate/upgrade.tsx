@@ -49,6 +49,7 @@ function unchanged(path: string, expected: Uint8Array): void {
     if (data[i] !== expected[i]) throw new Error("Changed byte in " + path);
   }
 }
+let staged = "";
 function adapt(book: Workbook): HostBook {
   const host = book as unknown as HostBook;
   host.isOds = () => false;
@@ -60,6 +61,7 @@ function adapt(book: Workbook): HostBook {
   host.save = (path) => {
     try {
       if (path.endsWith(".json")) return saveWorkbookJson(path, legacySheets(book));
+      staged = path;
       const data = book.fileBytes(path);
       if (!data) return false;
       atomicWrite(path, data);
@@ -98,6 +100,7 @@ const session = workbookSession({
     atomicWrite(exported, bytes(dir + "/" + name));
     return { state: "started", id: 2 };
   },
+  cancel: () => ({ state: "cancelled" }),
   poll: id => ({ state: "done", name: id === 1 ? "shop.GNUMERIC" : "exported.gnumeric", text: "" })
 });
 const guest = connectGuest(session.broker);
@@ -107,6 +110,7 @@ function choose(saveAs: boolean, expected: string): void {
     const status = guest.poll();
     if (status !== "pending") {
       check(status === expected, "picker returned " + status);
+      if (saveAs) check(!!staged && !access(staged), "private export removed");
       return;
     }
     sleep(25);
@@ -271,6 +275,7 @@ function dialogs(): boolean {
     check(status === "cancelled" && doc.cellText(0, 1, 2) === "6", "cancel retained draft");
     unchanged(third, before);
     if (stage === 2) {
+      check(!!staged && !access(staged), "cancel removed private draft export");
       stage = 3;
       session.close();
       print("Both native dialogs cancelled with draft intact");

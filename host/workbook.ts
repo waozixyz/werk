@@ -1,10 +1,10 @@
-import { parseJson } from "ziran";
+import { parseJson, randomId } from "ziran";
 import type { Resource } from "ziran";
 import { hasText, read, write } from "ziran/clipboard/clipboard";
 
 import type { Clipboard, Snapshot, Workbook as EngineBook } from "ziran/gnumeric/workbook";
 import { isObject } from "ziran/json/json";
-import { exportFile, importFile, poll as pollTransfer } from "ziran/files/transfer";
+import { cancel, exportFile, importFile, poll as pollTransfer } from "ziran/files/transfer";
 import { privateDocumentPath } from "ziran/private-storage/scope";
 import { access, readText, rename, unlink, writeNewText } from "ziran/process/process";
 import { equalIgnoringCase } from "ziran/text/ascii";
@@ -131,7 +131,7 @@ function validArgs(op: string, args: unknown[]): boolean {
 export function workbookSession(
   engine: WorkbookEngine,
   grant: (token: number, image: Resource | undefined) => boolean,
-  transfers = { importFile, exportFile, poll: pollTransfer }
+  transfers = { importFile, exportFile, poll: pollTransfer, cancel }
 ) {
   const folders = ["apps", "workbook", "documents"];
   const pointer = privateDocumentPath(dataTree, folders, "active.txt");
@@ -168,13 +168,23 @@ export function workbookSession(
   const ranges = new Map<number, Clipboard>();
   let chartTokens: boolean[] = [];
   let transfer = 0;
-  let exporting = false;
+  let stagedExport = "";
+
+  function clearExport() {
+    if (stagedExport) unlink(stagedExport);
+    stagedExport = "";
+  }
 
   function release(value: (Clipboard | Snapshot) & { release?: () => void }): void {
     value.release?.();
   }
 
   function close() {
+    if (transfer !== 0) {
+      transfers.cancel(transfer);
+      transfer = 0;
+    }
+    clearExport();
     ranges.forEach(release);
     for (const entry of snapshots) {
       if (entry) release(entry.snapshot);
@@ -266,18 +276,23 @@ export function workbookSession(
       cancel: "Cancel",
       types: documentTypes
     };
-    const output = "outgoing.gnumeric";
-    if (saveAs && (workbook === null || !workbook.save(root + "/" + output, true))) {
-      return result("error");
+    // Another window can be exporting from the same private documents folder.
+    const output = saveAs ? "outgoing-" + randomId() + ".gnumeric" : "";
+    if (saveAs) {
+      stagedExport = root + "/" + output;
+      if (workbook === null || !workbook.save(stagedExport, true)) {
+        clearExport();
+        return result("error");
+      }
     }
     const started = saveAs
       ? transfers.exportFile(picker, root, output, "workbook.gnumeric", transferLimit)
       : transfers.importFile(picker, root, incoming, transferLimit);
     if (started.state !== "started") {
+      clearExport();
       return result("error");
     }
     transfer = started.id;
-    exporting = saveAs;
     return result("pending");
   }
 
@@ -313,6 +328,8 @@ export function workbookSession(
       return result("pending");
     }
     transfer = 0;
+    const exporting = stagedExport !== "";
+    clearExport();
     if (status.state === "cancelled") {
       return result("cancelled");
     }
