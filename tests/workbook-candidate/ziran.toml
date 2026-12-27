@@ -6,9 +6,9 @@ api = 1
 [dependencies]
 "ziran/private-storage" = "693fc8c722aa17ff24624fc463f17744cb30173f"
 "ziran/clipboard" = "e924a0a84a9b0737d8a74ce4567cc23040fd3ef6"
-"ziran/spreadsheet" = "a1d18a2b070b29b7cb321710c7b8902e381f94f8"
+"ziran/spreadsheet" = "3e1d6b44c94e49e9ed531b6e2fdad7e1b0779e01"
 "ziran/process" = "851a322b1784ee21dd57593b5a50558dec868330"
-"ziran/formula" = "50b1016fe3e5576c9a6605ebbb6eade7cecc0a1c"
+"ziran/formula" = "ca2c6af4691026ba45171356072641a5015c6fb8"
 
 [sources]
 "ziran/sqlite" = "../../../../ziran/modules/sqlite"
