@@ -226,9 +226,10 @@ above. It reads the ZIP directly and checks each launcher, Home, Mini, offline
 access to Workbook in the loaded app and a failed runtime download.
 
 Run `tests/cold-launch.mjs` the same way, optionally passing a standalone
-HTML5 ZIP as its argument. It checks Chromium installability, serves a damaged
-update, stops the loopback server and restarts Chromium with the same disposable
-profile to open Home, Workbook and Pass offline.
+HTML5 ZIP as its argument. It checks Chromium installability and verifies a single
+transfer each for the ZX image and Wasm with the site's immutable cache policy.
+It serves a damaged update, stops the loopback server and restarts Chromium with
+the same disposable profile to open Home, Workbook and Pass offline.
 
 ## CI and releases
 

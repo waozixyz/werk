@@ -7,7 +7,7 @@ const build = new URL('../build/', import.meta.url);
 export function launchBrowser(profile, extraArgs = []) {
   const env = { ...process.env, HARMONY_DESKTOP_RECOVERY: '0' };
   for (const k of ['DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS']) delete env[k];
-  const options = { executablePath: '/usr/bin/chromium', env, headless: true,
+  const options = { executablePath: process.env.WERK_TEST_BROWSER || '/usr/bin/chromium', env, headless: true,
     args: [...extraArgs, '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] };
   return profile ? chromium.launchPersistentContext(profile, options) : chromium.launch(options);
 }

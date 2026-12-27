@@ -7,8 +7,12 @@ const urls = new Set(Object.keys(assets).map(path => new URL(path, scope).href))
 self.addEventListener('install', event => {
   // addAll commits the set atomically. Keep the previous worker active until
   // its last tab closes so its shell and worker scripts stay together.
-  const requests = Object.entries(assets).map(([path, integrity]) =>
-    new Request(new URL(path, scope), { integrity, cache: 'no-cache', credentials: 'omit', redirect: 'error' }));
+  const requests = Object.entries(assets).map(([path, integrity]) => {
+    // Only runtime URLs include the build hash. Reuse their fresh preload responses
+    // while checking every byte against the manifest, including on first install.
+    const cache = path.startsWith('runtime/') ? 'default' : 'no-cache';
+    return new Request(new URL(path, scope), { integrity, cache, credentials: 'omit', redirect: 'error' });
+  });
   event.waitUntil(caches.open(current).then(cache => cache.addAll(requests)));
 });
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
 
 - Android can link to a local Mesh node over loopback.
 - `werk sync join` explains how to replace a 0.4.7 link code.
@@ -12,7 +12,7 @@
 - Android Workbook opens compressed files with shared formulas and recalculates references to quoted sheet names.
 - Workbook accepts browser download handoffs without showing a transfer error.
 - Linux Workbook promptly releases discarded undo and clipboard data and avoids registering chart resources twice.
-- Browser tools reopen offline once the first download completes. A damaged update leaves the working version intact.
+- Browser tools reuse the first download for offline access and keep the working version if an update is damaged.
 - Browser startup reports a missing runtime without treating unavailable images or sign-in as a launch failure.
 - Browser Workbook opens saved spreadsheets with partial formatting and keeps literal text intact in the grid, CSV and Gnumeric files.
 - Browser Profile asks before signing in with a shared Waozi account.

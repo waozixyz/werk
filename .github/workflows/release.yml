@@ -100,6 +100,13 @@ jobs:
           (cd ziran && npm ci --ignore-scripts)
           python3 waozi/werkzeug/release/prepare.py
           bash waozi/werkzeug/release/web.sh out
+      - name: Verify first download, damaged update and offline launch
+        working-directory: waozi/werkzeug
+        run: |
+          WERK_TEST_BROWSER=$(command -v google-chrome)
+          export WERK_TEST_BROWSER
+          node tests/cold-launch.mjs ../../out/werk-web.zip
+          node tests/cold-launch.mjs ../../out/werk-html5.zip
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: dist-web

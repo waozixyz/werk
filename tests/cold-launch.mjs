@@ -14,6 +14,7 @@ const portable = !files.has('app/index.html');
 const root = portable ? '/nested/' : '/app/';
 const types = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm',
   png: 'image/png', webmanifest: 'application/manifest+json' };
+const downloads = new Map();
 let damagedUpdate = false;
 let sentBadBytes = false;
 const server = createServer(async (request, response) => {
@@ -22,10 +23,17 @@ const server = createServer(async (request, response) => {
   const file = pathname.slice(portable ? root.length : 1) + (pathname.endsWith('/') ? 'index.html' : '');
   if (!files.has(file)) return response.writeHead(404).end();
   const { stdout } = await unzip('unzip', ['-p', zip, file], { encoding: 'buffer', maxBuffer: 25 * 1024 ** 2 });
+  const immutable = file.includes('runtime/');
+  if (!damagedUpdate && /\.(zx|wasm)$/.test(file)) {
+    downloads.set(file, (downloads.get(file) || 0) + 1);
+    console.log(file, stdout.length, 'bytes sent');
+  }
   response.writeHead(200, { 'Content-Type': types[file.split('.').pop()] || 'application/octet-stream',
-    'Cache-Control': 'no-store' });
+    'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-store' });
   if (damagedUpdate && pathname.endsWith('/offline.js')) {
-    response.end(stdout.toString().replace(/^const version = .+;/, 'const version = "damaged";'));
+    // New runtime URLs must still undergo integrity checks even with a warm HTTP cache.
+    response.end(stdout.toString().replace(/^const version = .+;/, 'const version = "damaged";')
+      .replace('.wasm"', '.wasm?damaged"'));
   } else if (damagedUpdate && pathname.endsWith('.wasm')) {
     sentBadBytes = true;
     response.end('damaged runtime');
@@ -62,6 +70,10 @@ try {
   const base = portable ? root : '/';
   assert.deepEqual(paths, [root, ...runtime.map(file => base + file), base + 'icons/icon-192.png',
     base + 'icons/icon-512.png', base + 'manifest.webmanifest'].sort());
+
+  const binaries = runtime.filter(file => /\.(zx|wasm)$/.test(file));
+  assert.equal(binaries.length, 2);
+  for (const file of binaries) assert.equal(downloads.get(file), 1, `Expected one download of ${file}`);
 
   // A partial update must never replace the working app, even with HTTP 200.
   damagedUpdate = true;
