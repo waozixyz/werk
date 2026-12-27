@@ -1,0 +1,20 @@
+{"editor": "standalone", "hashes": {"ziran-compile": "fbde5698d0182fcd4e2d33af12e5f969937db22187b042440c3b8a11166ac19e", "ziran-ui": "fd27c7bf0bc96acffed3c9645e28c544728ea883eae2bfee9a4fc4f24d8da899", "workbook.zx": "53ffa50be03d6fc551a0e8df82691edef2fc74d6b0c6377db6ec394f2a8ee2ff"}, "provider": {"image": "53ffa50be03d6fc551a0e8df82691edef2fc74d6b0c6377db6ec394f2a8ee2ff"}, "image": ["00:01", 34079038, 0], "pid": 2898911, "smoke": false, "repeat": false}
+{"round": 1, "resources": [29, 69, 1346, 94812], "trims": [], "idle": [], "prefixes": []}
+{"round": 2, "resources": [29, 69, 1346, 95688], "trims": [], "idle": [], "prefixes": []}
+{"round": 3, "resources": [29, 69, 1346, 96156], "trims": [], "idle": [], "prefixes": []}
+{"round": 4, "resources": [29, 69, 1346, 96328], "trims": [], "idle": [], "prefixes": []}
+{"round": 5, "resources": [29, 69, 1346, 97008], "trims": [], "idle": [], "prefixes": []}
+{"round": 6, "resources": [29, 69, 1346, 97364], "trims": [], "idle": [], "prefixes": []}
+{"round": 7, "resources": [29, 69, 1346, 97756], "trims": [], "idle": [], "prefixes": []}
+{"round": 8, "resources": [29, 69, 1346, 96744], "trims": [], "idle": [], "prefixes": []}
+{"round": 9, "resources": [29, 69, 1346, 97352], "trims": [], "idle": [], "prefixes": []}
+{"round": 10, "resources": [29, 69, 1346, 97816], "trims": [], "idle": [], "prefixes": []}
+{"round": 11, "resources": [29, 69, 1346, 98404], "trims": [], "idle": [], "prefixes": []}
+{"round": 12, "resources": [29, 69, 1346, 98724], "trims": [], "idle": [], "prefixes": []}
+{"round": 13, "resources": [29, 69, 1346, 99044], "trims": [], "idle": [], "prefixes": []}
+{"round": 14, "resources": [29, 69, 1346, 99424], "trims": [], "idle": [], "prefixes": []}
+{"round": 15, "resources": [29, 69, 1346, 98708], "trims": [], "idle": [], "prefixes": []}
+{"round": 16, "resources": [29, 69, 1346, 100020], "trims": [], "idle": [], "prefixes": []}
+{"round": 17, "resources": [29, 69, 1346, 99356], "trims": [], "idle": [], "prefixes": []}
+{"round": 18, "resources": [29, 69, 1346, 99576], "trims": [], "idle": [], "prefixes": []}
+{"round": 19, "resources": [29, 69, 1346, 100336], "trims": [], "idle": [], "prefixes": []}
