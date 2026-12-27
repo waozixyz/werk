@@ -55,7 +55,7 @@ for icon in packaging/linux/icons/*.png packaging/android/res/drawable-nodpi/wer
     install -Dm644 "$icon" "$prefix/share/icons/hicolor/512x512/apps/$name"
 done
 
-bash release/check-linux.sh "$prefix"
+bash release/check-linux.sh "$work/tree"
 
 # The archive runs from any folder: ./werk
 name=werk-linux-$deb
@@ -63,6 +63,7 @@ mkdir "$work/$name"
 cp -r "$prefix/bin" "$prefix/lib" LICENSE README.md "$work/$name/"
 install -m644 packaging/android/res/drawable-nodpi/werkzeug_icon.png "$work/$name/icon.png"
 ln -s bin/werk "$work/$name/werk"
+bash release/check-linux.sh "$work/$name"
 tar -C "$work" --owner=0 --group=0 -czf "$out/$name.tar.gz" "$name"
 
 name=pass-cli-linux-$deb

@@ -1,7 +1,12 @@
 #!/bin/bash
-# Check a staged usr tree or the unpacked portable archive, including indirect links.
+# Check an extracted Debian package, staged usr tree or unpacked archive, including indirect links.
 set -euo pipefail
 cd "$1"
+if [[ -d usr ]]; then
+    cd usr
+elif [[ ${PWD##*/} == werk-linux-* || -e werk || -L werk ]]; then
+    [[ -x werk && werk -ef bin/werk ]] || exit 1
+fi
 test -x bin/werk && test -x lib/werk/werk || exit 1
 needs=$(env -u LD_LIBRARY_PATH ldd lib/werk/werk)
 if grep -Ei 'not found|lib(spreadsheet|goffice|gnumeric|gsf)[.-]' <<< "$needs"; then
