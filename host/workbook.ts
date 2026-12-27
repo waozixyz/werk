@@ -28,7 +28,6 @@ export interface WorkbookEngine {
   legacyName?: string;
 }
 
-const incoming = "incoming";
 const failed = JSON.stringify({ ok: false });
 const transferLimit = 67108864;
 const documentTypes = [
@@ -168,11 +167,12 @@ export function workbookSession(
   const ranges = new Map<number, Clipboard>();
   let chartTokens: boolean[] = [];
   let transfer = 0;
-  let stagedExport = "";
+  let stagedPath = "";
+  let exporting = false;
 
-  function clearExport() {
-    if (stagedExport) unlink(stagedExport);
-    stagedExport = "";
+  function clearTransfer() {
+    if (stagedPath) unlink(stagedPath);
+    stagedPath = "";
   }
 
   function release(value: (Clipboard | Snapshot) & { release?: () => void }): void {
@@ -184,7 +184,7 @@ export function workbookSession(
       transfers.cancel(transfer);
       transfer = 0;
     }
-    clearExport();
+    clearTransfer();
     ranges.forEach(release);
     for (const entry of snapshots) {
       if (entry) release(entry.snapshot);
@@ -276,20 +276,19 @@ export function workbookSession(
       cancel: "Cancel",
       types: documentTypes
     };
-    // Another window can be exporting from the same private documents folder.
-    const output = saveAs ? "outgoing-" + randomId() + ".gnumeric" : "";
-    if (saveAs) {
-      stagedExport = root + "/" + output;
-      if (workbook === null || !workbook.save(stagedExport, true)) {
-        clearExport();
-        return result("error");
-      }
+    // Windows share the documents folder, including while a picker is pending.
+    const name = saveAs ? "outgoing-" + randomId() + ".gnumeric" : "incoming-" + randomId();
+    stagedPath = root + "/" + name;
+    exporting = saveAs;
+    if (saveAs && (workbook === null || !workbook.save(stagedPath, true))) {
+      clearTransfer();
+      return result("error");
     }
     const started = saveAs
-      ? transfers.exportFile(picker, root, output, "workbook.gnumeric", transferLimit)
-      : transfers.importFile(picker, root, incoming, transferLimit);
+      ? transfers.exportFile(picker, root, name, "workbook.gnumeric", transferLimit)
+      : transfers.importFile(picker, root, name, transferLimit);
     if (started.state !== "started") {
-      clearExport();
+      clearTransfer();
       return result("error");
     }
     transfer = started.id;
@@ -297,11 +296,6 @@ export function workbookSession(
   }
 
   function adopt(chosen: string): boolean {
-    const root = folder();
-    if (root === undefined) {
-      return false;
-    }
-    const source = root + "/" + incoming;
     const dot = lastIndex(chosen, ".");
     let extension = "";
     for (let index = 0; dot >= 0 && index < documentExtensions.length; index++) {
@@ -309,14 +303,10 @@ export function workbookSession(
         extension = documentExtensions[index];
       }
     }
-    const typed = source + "." + extension;
-    if (extension === "" || !rename(source, typed)) {
-      unlink(source);
-      return false;
-    }
-    const imported = importDocument(typed);
-    unlink(typed);
-    return imported;
+    const typed = stagedPath + "." + extension;
+    if (extension === "" || !rename(stagedPath, typed)) return false;
+    stagedPath = typed;
+    return importDocument(typed);
   }
 
   function pollPick(): string {
@@ -328,18 +318,14 @@ export function workbookSession(
       return result("pending");
     }
     transfer = 0;
-    const exporting = stagedExport !== "";
-    clearExport();
-    if (status.state === "cancelled") {
-      return result("cancelled");
+    try {
+      if (status.state === "cancelled") return result("cancelled");
+      if (exporting && status.state === "downloading") return result("ready");
+      if (status.state !== "done") return result("error");
+      return result(exporting || adopt(status.name) ? "ready" : "error");
+    } finally {
+      clearTransfer();
     }
-    if (exporting && status.state === "downloading") {
-      return result("ready");
-    }
-    if (status.state !== "done") {
-      return result("error");
-    }
-    return result(exporting || adopt(status.name) ? "ready" : "error");
   }
 
   function remember(snapshot: Snapshot | null): string {

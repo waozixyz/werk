@@ -5,7 +5,7 @@
 - `werk sync join` explains how to replace a 0.4.7 link code.
 
 - Linux Task Manager excludes driver reservations from NVIDIA video memory usage on supported systems.
-- Embedded Workbook supports sheet tab changes, preserves copied cells through sorting and removes temporary copies after Save As.
+- Embedded Workbook supports sheet tab changes, preserves copied cells through sorting and keeps temporary Open and Save As files separate across windows.
 
 - Linux reports failed tool saves on window close and clears the failure after a successful retry.
 - Android Workbook opens compressed files with shared formulas and recalculates references to quoted sheet names.

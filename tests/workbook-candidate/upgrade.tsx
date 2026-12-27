@@ -89,9 +89,10 @@ if (fresh) {
   check(workbookSource(json, legacy) === legacy, "newer legacy");
 }
 check(workbookSource(second, predecessor) === second, "newer JSON");
-const session = workbookSession({
+const engine = {
   open, create: () => adapt(createWorkbook()!), privateName: "workbook.json", legacyName: "workbook.gnumeric"
-}, () => false, picker || !fresh ? undefined : {
+};
+const session = workbookSession(engine, () => false, picker || !fresh ? undefined : {
   importFile: (_, dir, name) => {
     atomicWrite(dir + "/" + name, bytes(root + "shop.gnumeric"));
     return { state: "started", id: 1 };
@@ -153,6 +154,38 @@ function rejectLossyImport(): void {
   unchanged(source, input);
   unchanged(pointer, active);
   unchanged(second, android);
+}
+// Two windows can have overlapping pickers in one private folder. Closing one
+// must remove only its own staging file, even before a result has been polled.
+function overlappingTransfers(saveAs: boolean): void {
+  const paths: string[] = [];
+  let cancelled = 0;
+  function start(dir: string, name: string) {
+    paths.push(dir + "/" + name);
+    return { state: "started" as const, id: paths.length };
+  }
+  function windowSession() {
+    return workbookSession(engine, () => false, {
+      importFile: (_, dir, name) => {
+        atomicWrite(dir + "/" + name, shop);
+        return start(dir, name);
+      },
+      exportFile: (_, dir, name) => start(dir, name),
+      cancel: id => { cancelled = id; return { state: "cancelled" }; },
+      poll: () => ({ state: "cancelled" })
+    });
+  }
+  const first = windowSession();
+  const second = windowSession();
+  const other = connectGuest(second.broker);
+  check(connectGuest(first.broker).pick(saveAs) === "pending" && other.pick(saveAs) === "pending", "overlap");
+  check(paths[0] !== paths[1] && access(paths[0]), "separate transfer paths");
+  const pending = bytes(paths[1]);
+  first.close();
+  check(cancelled === 1 && !access(paths[0]), "close pending transfer");
+  unchanged(paths[1], pending);
+  check(other.poll() === "cancelled" && !access(paths[1]), "cancel pending transfer");
+  second.close();
 }
 function sortDocument(): void {
   check(guest.create(), "new document");
@@ -255,14 +288,19 @@ unchanged(legacy, old);
 unchanged(predecessor, old);
 unchanged(root + "shop.gnumeric", shop);
 folder.close();
-print(fresh ? "Upgrade saved 642 45.5" : "Upgrade restarted 642 45.5");
 
 // Run the system dialogs from a live frame so Android can deliver results.
 // Never select a system file or destination on the device.
 const third = slot("3-workbook.json");
 const before = bytes(third);
 let stage = fresh ? 3 : 0;
-if (fresh) session.close();
+if (fresh) {
+  session.close();
+  overlappingTransfers(false);
+  overlappingTransfers(true);
+  unchanged(third, before);
+}
+print(fresh ? "Upgrade saved 642 45.5" : "Upgrade restarted 642 45.5");
 function dialogs(): boolean {
   if (stage === 3) return false;
   const doc = document("3-workbook.json");
