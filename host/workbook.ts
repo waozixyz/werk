@@ -2,7 +2,7 @@ import { parseJson } from "ziran";
 import type { Resource } from "ziran";
 import { hasText, read, write } from "ziran/clipboard/clipboard";
 
-import type { Clipboard, Snapshot, Workbook } from "ziran/gnumeric/workbook";
+import type { Clipboard, Snapshot, Workbook as EngineBook } from "ziran/gnumeric/workbook";
 import { isObject } from "ziran/json/json";
 import { exportFile, importFile, poll as pollTransfer } from "ziran/files/transfer";
 import { privateDocumentPath } from "ziran/private-storage/scope";
@@ -10,7 +10,16 @@ import { access, readText, rename, unlink, writeNewText } from "ziran/process/pr
 import { equalIgnoringCase } from "ziran/text/ascii";
 import { dataTree } from "./data";
 import { workbookSource } from "./workbook-storage";
-import type { DocumentSession } from "./workspace";
+
+// Host I/O and image resources are supplied by the platform adapter.
+export interface Workbook extends EngineBook {
+  save: (path: string, privateSave?: boolean) => boolean;
+  isOds: () => boolean;
+  chartBounds: (sheet: number, chart: number) => {
+    leftPts: number; topPts: number; rightPts: number; bottomPts: number;
+  } | null;
+  chartPng: (sheet: number, chart: number, width: number, height: number) => Resource | null;
+}
 
 export interface WorkbookEngine {
   open: (path: string) => Workbook | null;
@@ -69,6 +78,7 @@ const signatures: Record<string, string | undefined> = {
   releaseChart: "n",
   restore: "n",
   releaseSnapshot: "n",
+  releaseRange: "n",
   setSheetVisible: "nb",
   rowHidden: "nn",
   colHidden: "nn",
@@ -120,8 +130,9 @@ function validArgs(op: string, args: unknown[]): boolean {
 
 export function workbookSession(
   engine: WorkbookEngine,
-  grant: (token: number, image: Resource | undefined) => boolean
-): DocumentSession {
+  grant: (token: number, image: Resource | undefined) => boolean,
+  transfers = { importFile, exportFile, poll: pollTransfer }
+) {
   const folders = ["apps", "workbook", "documents"];
   const pointer = privateDocumentPath(dataTree, folders, "active.txt");
   function fileName(index: number, name: string = engine.privateName): string {
@@ -154,18 +165,26 @@ export function workbookSession(
   let nextSnapshot = 1;
   let snapshots: ({ token: number; snapshot: Snapshot } | undefined)[] = [];
   let nextRange = 0;
-  let range: Clipboard | null = null;
+  const ranges = new Map<number, Clipboard>();
   let chartTokens: boolean[] = [];
   let transfer = 0;
   let exporting = false;
 
+  function release(value: (Clipboard | Snapshot) & { release?: () => void }): void {
+    value.release?.();
+  }
+
   function close() {
+    ranges.forEach(release);
+    for (const entry of snapshots) {
+      if (entry) release(entry.snapshot);
+    }
     if (workbook !== null) {
       workbook.free();
     }
     workbook = null;
     snapshots = [];
-    range = null;
+    ranges.clear();
     for (let token = 0; token < chartTokens.length; token++) {
       if (chartTokens[token]) {
         grant(token, undefined);
@@ -252,8 +271,8 @@ export function workbookSession(
       return result("error");
     }
     const started = saveAs
-      ? exportFile(picker, root, output, "workbook.gnumeric", transferLimit)
-      : importFile(picker, root, incoming, transferLimit);
+      ? transfers.exportFile(picker, root, output, "workbook.gnumeric", transferLimit)
+      : transfers.importFile(picker, root, incoming, transferLimit);
     if (started.state !== "started") {
       return result("error");
     }
@@ -289,7 +308,7 @@ export function workbookSession(
     if (transfer === 0) {
       return result("error");
     }
-    const status = pollTransfer(transfer);
+    const status = transfers.poll(transfer);
     if (status.state === "pending") {
       return result("pending");
     }
@@ -315,6 +334,7 @@ export function workbookSession(
       slot++;
     }
     if (slot >= 128) {
+      release(snapshot);
       return failed;
     }
     const token = nextSnapshot++;
@@ -326,11 +346,12 @@ export function workbookSession(
     return result({ token, cells: snapshot.cells() });
   }
 
-  function snapshotAction(book: Workbook, token: number, release: boolean): string {
+  function snapshotAction(book: Workbook, token: number, discard: boolean): string {
     for (let index = 0; index < snapshots.length; index++) {
       const entry = snapshots[index];
       if (entry !== undefined && entry.token === token) {
-        if (release) {
+        if (discard) {
+          release(entry.snapshot);
           snapshots[index] = undefined;
           return result(true);
         }
@@ -497,15 +518,23 @@ export function workbookSession(
       return result(grant(a, undefined));
     }
     if (op === "copyRange") {
-      range = book.copyRange(a, b, c, d, e);
-      return range
-        ? result({ token: ++nextRange, rows: range.rows(), columns: range.columns() })
-        : failed;
+      // A sort holds one range per row alongside the user's clipboard.
+      if (ranges.size >= 100001) return failed;
+      const range = book.copyRange(a, b, c, d, e);
+      if (!range) return failed;
+      const token = ++nextRange;
+      ranges.set(token, range);
+      return result({ token, rows: range.rows(), columns: range.columns() });
+    }
+    if (op === "releaseRange") {
+      const range = ranges.get(a);
+      if (!range) return result(false);
+      release(range);
+      return result(ranges.delete(a));
     }
     if (op === "pasteRange") {
-      return result(
-        range !== null && d === nextRange && book.pasteRange(a, b, c, range)
-      );
+      const range = ranges.get(d);
+      return result(range !== undefined && book.pasteRange(a, b, c, range));
     }
     if (op === "snapshot") {
       return remember(book.snapshot());

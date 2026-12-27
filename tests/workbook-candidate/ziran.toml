@@ -4,11 +4,14 @@ source = "upgrade.tsx"
 api = 1
 
 [dependencies]
-"ziran/spreadsheet" = "5d974a46c8cd2aa1d2e1e27f65d37b41042fc561"
+"ziran/private-storage" = "693fc8c722aa17ff24624fc463f17744cb30173f"
+"ziran/clipboard" = "e924a0a84a9b0737d8a74ce4567cc23040fd3ef6"
+"ziran/spreadsheet" = "a1d18a2b070b29b7cb321710c7b8902e381f94f8"
 "ziran/process" = "851a322b1784ee21dd57593b5a50558dec868330"
-"ziran/formula" = "995ad1dd68a8b4e9ce77288414d4f78cf451a47f"
+"ziran/formula" = "50b1016fe3e5576c9a6605ebbb6eade7cecc0a1c"
 
 [sources]
+"ziran/sqlite" = "../../../../ziran/modules/sqlite"
 "ziran/spreadsheet" = "../../../../ziran/modules/spreadsheet"
 "ziran/process" = "../../../../ziran/modules/process"
 "ziran/formula" = "../../../../ziran/modules/formula"
@@ -22,3 +25,10 @@ api = 1
 "ziran/json" = "../../../../ziran/modules/json"
 "ziran/zip" = "../../../../ziran/modules/zip"
 "ziran/javascript" = "../../../../ziran/modules/javascript"
+"ziran/clipboard" = "../../../../ziran/modules/clipboard"
+"ziran/private-storage" = "../../../../ziran/modules/private-storage"
+"ziran/namespace" = "../../../../ziran/modules/namespace"
+"ziran/storage" = "../../../../ziran/modules/storage"
+
+[imports]
+"ziran/gnumeric/workbook" = "ziran/spreadsheet/workbook"

@@ -1,12 +1,18 @@
 """Run two real processes under a single tools/private-app private home."""
 import os
 import subprocess
+import sys
 import time
 
 if os.environ.get('HARMONY_DESKTOP_RECOVERY') != '0' or not os.environ.get('ZX_NAMESPACE_ROOT'):
     raise SystemExit('Use tools/private-app')
+os.environ['WERK_UPGRADE_TEST_DATA'] = os.path.join(os.environ['HOME'], 'werk-upgrade-test')
+command = ['build/upgrade']
+if sys.argv[1:] == ['--zx']:
+    os.environ['XDG_CACHE_HOME'] = os.path.abspath('build/test-cache')
+    command = ['../../../../ziran/ziran', 'run', 'build/upgrade.zx']
 for stage in ('saved', 'restarted'):
-    app = subprocess.Popen(['stdbuf', '-oL', 'build/upgrade'],
+    app = subprocess.Popen(['stdbuf', '-oL', *command],
                            stdout=subprocess.PIPE, text=True)
     try:
         for _ in range(200):

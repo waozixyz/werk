@@ -75,6 +75,14 @@ check(request("pasteRange", b, [0, 0, 0, range.token]) === false, "foreign range
 expectCell(b, "beta");
 
 check(request("setCell", b, [0, 0, 0, "draft"]) === true, "unsaved edit");
+const draft = request("copyRange", b, [0, 0, 0, 0, 0]) as { token: number };
+check(request("pasteRange", b, [0, 0, 0, liveRange.token]) === true, "paste earlier range");
+expectCell(b, "beta");
+check(request("releaseRange", b, [liveRange.token]) === true, "release earlier range");
+check(request("releaseRange", b, [liveRange.token]) === false, "double release");
+check(request("pasteRange", b, [0, 0, 0, liveRange.token]) === false, "released range");
+check(request("pasteRange", b, [0, 0, 0, draft.token]) === true, "paste surviving range");
+expectCell(b, "draft");
 check(mkdir(pointer + ".tmp"), "obstruct activation");
 check(!session.move(-1), "switch should fail");
 check(request("newDocument") === false, "creation should fail");

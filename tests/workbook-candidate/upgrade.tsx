@@ -1,26 +1,43 @@
-// Exercise the actual host storage functions in an isolated test library.
+// Synthetic files only. Exercise the guest protocol and the real document slots
+// with a private selection directory in place of interactive system dialogs.
 import { parseJson, print } from "ziran";
+import { decodeUtf8 } from "ziran/text/utf8";
 import { fileLibrary } from "ziran/files/workspace";
+import type { Workbook as HostBook } from "../../host/workbook";
+import { privateDocumentPath } from "ziran/private-storage/scope";
 import { access, atomicWrite, mkdir, readRegular, readText, rename, sleep } from "ziran/process/process";
 import { createWorkbook, openWorkbook, type Workbook } from "ziran/spreadsheet/workbook";
+import { legacySheets, openLegacyJson } from "../../../../kryon/workbook/src/candidate/legacy";
+import { sortSelection } from "../../../../kryon/workbook/src/actions";
+import { createState } from "../../../../kryon/workbook/src/state";
+import { adoptDocument } from "../../../../kryon/workbook/src/document";
+import { connectGuest } from "../../../../kryon/workbook/tests/candidate/guest";
+import { dataTree } from "../../host/data";
+import { workbookSession } from "../../host/workbook";
 import { saveWorkbookJson, workbookSource } from "../../host/workbook-storage";
 import { old, shop, android } from "./build/fixtures";
 
-type Cell = { row: number; column: number; text: string; style?: { format: number } };
-type Sheet = { name: string; visible: boolean; cells: Record<string, Cell>;
-  hidden: Record<string, boolean>; tabColor?: { bgRgba: number } };
 function check(ok: boolean, label: string): void {
   if (!ok) throw new Error("Upgrade failed at " + label);
 }
 const folder = fileLibrary("werkzeug-upgrade-test");
 const root = folder.root() + "/";
-const legacy = root + "workbook.gnumeric";
-const json = root + "workbook.json";
-const gzip = root + "linux.gnumeric";
-const edited = root + "edited.gnumeric";
-const current = root + "android.json";
+const exported = root + "exported.gnumeric";
+// This entry is never a production application. Even a direct launch must not
+// resolve the normal desktop profile or its WERK_DATA override.
+dataTree.desktopDirectory = "werk-upgrade-test";
+dataTree.desktopOverride = "WERK_UPGRADE_TEST_DATA";
+function slot(name: string): string {
+  const path = privateDocumentPath(dataTree, ["apps", "workbook", "documents"], name);
+  if (!path) throw new Error("Missing private workspace");
+  return path;
+}
+const legacy = slot("workbook.gnumeric");
+const json = slot("workbook.json");
+const second = slot("2-workbook.json");
+const predecessor = slot("2-workbook.gnumeric");
 function bytes(path: string): Uint8Array {
-  const data = readRegular(path, 65536);
+  const data = readRegular(path, 1048576);
   if (!data) throw new Error("Missing test file " + path);
   return data;
 }
@@ -31,121 +48,165 @@ function unchanged(path: string, expected: Uint8Array): void {
     if (data[i] !== expected[i]) throw new Error("Changed byte in " + path);
   }
 }
-function sheets(path: string): Sheet[] {
-  const parsed = parseJson(readText(path, 65536) ?? "");
-  if (!parsed.ok || !Array.isArray(parsed.value)) throw new Error("Invalid sheets");
-  return parsed.value as Sheet[];
-}
-// Only the synthetic fixtures use this importer. Retain the input records so a
-// text edit leaves sparse styles, hidden rows, and formula spelling intact.
-function decode(input: Sheet[]): Workbook {
-  const book = createWorkbook()!;
-  for (let i = 0; i < input.length; i++) {
-    const name = input[i].name;
-    if (i) check(book.addSheet(name), "add sheet");
-    else if (book.sheetName(0) !== name) check(book.renameSheet(0, name), "rename");
-  }
-  for (let i = 0; i < input.length; i++) {
-    const sheet = input[i];
-    if (!sheet.visible) check(book.setSheetVisible(i, false), "visibility");
-    if (sheet.tabColor) check(book.setSheetTabColor(i, sheet.tabColor.bgRgba), "tab");
-    for (const row of Object.keys(sheet.hidden)) {
-      if (sheet.hidden[row]) check(book.setRowsHidden(i, Number(row), Number(row), true), "hidden");
+function adapt(book: Workbook): HostBook {
+  const host = book as unknown as HostBook;
+  host.isOds = () => false;
+  host.chartPng = () => null;
+  host.chartBounds = (sheet, index) => {
+    const chart = book.chart(sheet, index);
+    return chart && { leftPts: chart.left, topPts: chart.top, rightPts: chart.right, bottomPts: chart.bottom };
+  };
+  host.save = (path) => {
+    try {
+      if (path.endsWith(".json")) return saveWorkbookJson(path, legacySheets(book));
+      const data = book.fileBytes(path);
+      if (!data) return false;
+      atomicWrite(path, data);
+      return true;
+    } catch {
+      return false;
     }
-    for (const key of Object.keys(sheet.cells)) {
-      const cell = sheet.cells[key];
-      const r = cell.row, c = cell.column;
-      if (cell.text) check(book.setCell(i, r, c, cell.text), "cell " + key);
-      if (cell.style && cell.style.format !== 520) {
-        check(book.formatRange(i, r, c, r, c, cell.style.format), "style");
-      }
-    }
-  }
-  book.evaluate();
-  return book;
+  };
+  return host;
 }
-function products(book: Workbook, count: number): void {
-  for (let n = 2; n <= 4; n++) {
-    check(book.cellText(0, n - 1, 3) === "=B" + n + "*C" + n, "shared formula " + n);
-  }
-  check(book.cellText(0, 4, 3).toUpperCase() === "=SUM(D2:D4)", "sum formula");
-  check(book.cellValue(0, 1, 2) === count && book.cellValue(0, 2, 2) === 5, "counts");
-  check(book.cellValue(0, 5, 1) === '=IF(D5>20,"yes","no")', "literal");
-}
-function saveShop(book: Workbook): void {
-  const data = book.fileBytes(edited);
-  if (!data) throw new Error("Cannot encode edited shop");
-  atomicWrite(edited, data);
-  book.free();
-}
-function first(): void {
-  check(folder.list().length === 0, "unexpected existing data");
-  atomicWrite(json, android);
-  sleep(50);
-  atomicWrite(legacy, old);
-  check(workbookSource(json, legacy) === legacy, "newer legacy");
-  const original = openWorkbook(bytes(legacy), legacy);
-  check(original.cellValue(0, 1, 0) === 246 && original.setCell(0, 0, 0, "321"), "0.4.7 edit");
-  original.evaluate();
-  const cells: Record<string, Cell> = {};
-  for (let r = 0; r < original.rows(0); r++) {
-    cells[String(r * 16384)] = { row: r, column: 0, text: original.cellText(0, r, 0) };
-  }
-  const migrated = [{ name: original.sheetName(0), visible: true, cells, hidden: {} }];
-  original.free();
-  check(mkdir(json + ".tmp"), "block staging");
-  check(!saveWorkbookJson(json, migrated), "reject failed write");
-  unchanged(json, android);
-  unchanged(legacy, old);
-  check(rename(json + ".tmp", root + "blocked"), "unblock staging");
-  check(saveWorkbookJson(json, migrated), "retry");
-  check(workbookSource(json, legacy) === json, "newer JSON");
-  atomicWrite(gzip, shop);
-  const linux = openWorkbook(bytes(gzip), gzip);
-  check(linux.setCell(0, 2, 2, "5"), "C3 edit");
-  saveShop(linux);
-  atomicWrite(current, android);
-  const input = sheets(current);
-  const book = decode(input);
-  check(book.setCell(0, 1, 2, "4"), "JSON edit");
-  book.evaluate();
-  input[0].cells["16386"].text = book.cellText(0, 1, 2);
-  check(saveWorkbookJson(current, input), "save Android");
-  book.free();
-}
-function verify(count: number): void {
-  unchanged(legacy, old);
-  unchanged(gzip, shop);
-  check(workbookSource(json, legacy) === json, "restart source");
-  const migrated = decode(sheets(json));
-  check(migrated.cellValue(0, 0, 0) === 321 && migrated.cellValue(0, 1, 0) === 642 &&
-    migrated.cellText(0, 1, 0) === "=A1*2" && migrated.cellText(0, 2, 0) === "hello", "0.4.7 reopen");
-  migrated.free();
-  const linux = openWorkbook(bytes(edited), edited);
-  products(linux, count);
-  linux.free();
-  const input = sheets(current);
-  const book = decode(input);
-  check(book.cellValue(1, 0, 0) === 45.5, "cross-sheet result");
-  check(book.rowHidden(0, 2) && book.sheetTabColor(1)?.bgRgba === 862362111, "metadata");
-  check(book.cellStyle(0, 4, 1)?.format === "$#,##0.00", "styled blank");
-  book.free();
-  const expected = sheets(root + "reference.json");
-  expected[0].cells["16386"].text = "4";
-  check(JSON.stringify(expected) === JSON.stringify(input), "only C2 changed");
+function open(path: string): HostBook | null {
+  if (!access(path)) return null;
+  return adapt(path.endsWith(".json") ? openLegacyJson(readText(path, 1048576) ?? "")
+    : openWorkbook(bytes(path), path));
 }
 const fresh = !access(json);
 if (fresh) {
-  first();
-  atomicWrite(root + "reference.json", android);
-  verify(3);
-} else {
-  verify(3);
-  const linux = openWorkbook(bytes(edited), edited);
-  check(linux.setCell(0, 1, 2, "4"), "C2 edit");
-  saveShop(linux);
-  verify(4);
+  check(!access(legacy) && !access(second) && !access(predecessor) && folder.list().length === 0, "empty workspace");
+  atomicWrite(json, android);
+  atomicWrite(predecessor, old);
+  sleep(60);
+  atomicWrite(legacy, old);
+  atomicWrite(second, android);
+  atomicWrite(root + "shop.gnumeric", shop);
+  check(workbookSource(json, legacy) === legacy, "newer legacy");
 }
-print(fresh ? "Upgrade saved 642 45.5" : "Upgrade restarted 642 45.5");
+check(workbookSource(second, predecessor) === second, "newer JSON");
+const session = workbookSession({
+  open, create: () => adapt(createWorkbook()!), privateName: "workbook.json", legacyName: "workbook.gnumeric"
+}, () => false, {
+  importFile: (_, dir, name) => {
+    atomicWrite(dir + "/" + name, bytes(root + "shop.gnumeric"));
+    return { state: "started", id: 1 };
+  },
+  exportFile: (_, dir, name) => {
+    atomicWrite(exported, bytes(dir + "/" + name));
+    return { state: "started", id: 2 };
+  },
+  poll: id => ({ state: "done", name: id === 1 ? "shop.GNUMERIC" : "exported.gnumeric", text: "" })
+});
+const guest = connectGuest(session.broker);
+function document(name: string) {
+  const active = guest.open();
+  if (!active || active.name !== name) throw new Error("Expected " + name);
+  return active.document;
+}
+function verifyShop(count: number): void {
+  const doc = document("3-workbook.json");
+  for (let n = 2; n <= 4; n++) {
+    check(doc.cellText(0, n - 1, 3) === "=B" + n + "*C" + n, "shared formula " + n);
+  }
+  check(doc.cellText(0, 4, 3).toUpperCase() === "=SUM(D2:D4)", "sum formula");
+  const saved = openLegacyJson(readText(slot("3-workbook.json"), 1048576)!);
+  check(saved.cellValue(0, 4, 3) === (count === 3 ? 21.45 : 23.95), "saved sum");
+  check(saved.cellValue(0, 5, 1) === '=IF(D5>20,"yes","no")', "literal");
+  saved.free();
+  check(doc.cellText(0, 1, 2) === String(count) && doc.cellText(0, 2, 2) === "5", "counts");
+}
+function sortDocument(): void {
+  check(guest.create(), "new document");
+  const doc = document("4-workbook.json");
+  check(doc.renameSheet(0, "Entries") && doc.duplicateSheet(0, "Copy") &&
+    doc.moveSheet(1, 0) && doc.sheetName(0) === "Copy" && doc.deleteSheet(1) &&
+    doc.setSheetTabColor(0, 862362111), "sheet tabs");
+  const state = createState(guest.clipboard);
+  adoptDocument(state, doc, "4-workbook.json", false);
+  for (let i = 0; i < 3; i++) {
+    check(doc.setCell(0, i, 0, String(3 - i)) && doc.setCell(0, i, 1, "=A" + (i + 1) + "*2"), "sort inputs");
+  }
+  const range = doc.copyRange(0, 0, 1, 0, 1);
+  if (!range) throw new Error("Copy before sort");
+  state.selection.endRow = 2;
+  state.selection.endColumn = 1;
+  check(sortSelection(state, false), "sort guest rows");
+  check(doc.cellDisplay(0, 0, 1) === "2" && doc.cellDisplay(0, 2, 1) === "6", "sorted formulas");
+  check(doc.pasteRange(0, 1, 2, range) && doc.cellText(0, 1, 2) === "=B2*2", "clipboard after sort");
+  range.release?.();
+  check(!doc.pasteRange(0, 0, 0, range), "released range");
+  check(doc.save(""), "save sorted document");
+  adoptDocument(state, null, "", false);
+  check(session.move(-1), "return to third document");
+}
+if (fresh) {
+  const doc = document("workbook.json");
+  check(doc.cellDisplay(0, 1, 0) === "246" && doc.setCell(0, 0, 0, "321"), "legacy open and edit");
+  doc.evaluate();
+  check(mkdir(json + ".tmp") && !doc.save(json), "blocked staging");
+  unchanged(json, android);
+  unchanged(legacy, old);
+  check(rename(json + ".tmp", json + ".blocked") && doc.save(json), "retry save");
+  check(session.move(1) && !doc.setCell(0, 0, 0, "stale"), "switch and reject stale document");
+  const order = document("2-workbook.json");
+  check(order.setCell(0, 1, 2, "4"), "edit Android JSON");
+  order.evaluate();
+  check(order.save(second), "save Android JSON");
+  check(guest.pick(false) === "pending" && !session.move(-1) && guest.poll() === "ready", "Open");
+  const imported = document("3-workbook.json");
+  check(imported.setCell(0, 2, 2, "5"), "C3 edit");
+  imported.evaluate();
+  check(imported.save("") && guest.pick(true) === "pending" && guest.poll() === "ready", "Save As");
+  sortDocument();
+} else {
+  check(session.move(1), "reopen sort");
+  const sorted = document("4-workbook.json");
+  check(sorted.sheetName(0) === "Copy" && sorted.sheetTabColor(0)?.bgRgba === 862362111 &&
+    sorted.cellDisplay(0, 1, 2) === "8", "reopened sort and paste");
+  check(session.move(-1), "back to import");
+  verifyShop(3);
+  const doc = document("3-workbook.json");
+  check(doc.setCell(0, 1, 2, "4"), "second launch edit");
+  doc.evaluate();
+  check(doc.save(""), "second save");
+}
+const copy = openWorkbook(bytes(exported), exported);
+check(copy.cellValue(0, 4, 3) === 21.45, "exported total");
+copy.free();
+check(session.move(-1), "previous");
+const order = document("2-workbook.json");
+check(order.rowHidden(0, 2) && order.sheetTabColor(1)?.bgRgba === 862362111, "metadata");
+// The converter may emit object members in a different order.
+function sameJson(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (!left || !right || typeof left !== "object" || typeof right !== "object" ||
+      Array.isArray(left) !== Array.isArray(right)) return false;
+  const keys = Object.keys(left);
+  if (keys.length !== Object.keys(right).length) return false;
+  for (const key of keys) {
+    if (!sameJson((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key])) return false;
+  }
+  return true;
+}
+const expected = parseJson(decodeUtf8(Array.from(android))!).value as {cells: Record<string, {text: string}>}[];
+expected[0].cells["16386"].text = "4";
+check(sameJson(expected, parseJson(readText(second, 1048576)!).value), "only C2 changed");
+const reopened = openLegacyJson(readText(second, 1048576)!);
+check(reopened.cellStyle(0, 4, 1)?.format === "$#,##0.00", "styled blank");
+check(reopened.cellValue(1, 0, 0) === 45.5, "cross-sheet result");
+reopened.free();
+check(session.move(-1) && workbookSource(json, legacy) === json, "reopen migrated JSON");
+const first = document("workbook.json");
+check(first.cellText(0, 1, 0) === "=A1*2" && first.cellDisplay(0, 1, 0) === "642" &&
+  first.cellText(0, 2, 0) === "hello", "0.4.7 reopen");
+check(session.move(1) && session.move(1), "return to import");
+verifyShop(fresh ? 3 : 4);
+unchanged(legacy, old);
+unchanged(predecessor, old);
+unchanged(root + "shop.gnumeric", shop);
+session.close();
 folder.close();
+print(fresh ? "Upgrade saved 642 45.5" : "Upgrade restarted 642 45.5");
 export default <window title="Workbook upgrade test" w={360} h={160}><div>Workbook upgrade checks passed</div></window>;
