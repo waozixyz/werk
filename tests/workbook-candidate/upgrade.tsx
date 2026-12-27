@@ -1,7 +1,7 @@
 // Synthetic files only. Exercise the guest protocol and the real document slots
 // with GTK dialogs on the private Linux display and private transfers on Moto.
 import { parseJson, print } from "ziran";
-import { decodeUtf8 } from "ziran/text/utf8";
+import { decodeUtf8, encodeUtf8 } from "ziran/text/utf8";
 import { fileLibrary } from "ziran/files/workspace";
 import type { Workbook as HostBook } from "../../host/workbook";
 import { privateDocumentPath } from "ziran/private-storage/scope";
@@ -130,6 +130,26 @@ function verifyShop(count: number): void {
   saved.free();
   check(doc.cellText(0, 1, 2) === String(count) && doc.cellText(0, 2, 2) === "5", "counts");
 }
+// The legacy JSON target cannot represent an array formula. Verify rejection
+// through the same import path that allocates and activates a document slot.
+function rejectLossyImport(): void {
+  const source = slot("array.gnumeric");
+  const input = new Uint8Array(encodeUtf8(
+    '<Workbook xmlns="http://www.gnumeric.org/v10.dtd"><Sheets><Sheet><Name>Array</Name>' +
+    '<Cells><Cell Row="0" Col="0" Rows="2" Cols="1">=1+2</Cell></Cells></Sheet></Sheets></Workbook>'
+  ));
+  atomicWrite(source, input);
+  const book = openWorkbook(bytes(source), source);
+  check(!!book.sheetLayout(0, 1024)?.features.length, "array formula recognized");
+  book.free();
+  const pointer = slot("active.txt");
+  const active = bytes(pointer);
+  check(!session.importDocument(source), "lossy import refused");
+  check(!session.hasNext() && !access(slot("3-workbook.json.tmp")), "no partial import");
+  unchanged(source, input);
+  unchanged(pointer, active);
+  unchanged(second, android);
+}
 function sortDocument(): void {
   check(guest.create(), "new document");
   const doc = document("4-workbook.json");
@@ -166,6 +186,8 @@ if (fresh) {
   const order = document("2-workbook.json");
   check(order.setCell(0, 1, 2, "4"), "edit Android JSON");
   order.evaluate();
+  rejectLossyImport();
+  check(order.cellText(0, 1, 2) === "4", "draft retained after refused import");
   check(order.save(second), "save Android JSON");
   if (picker) {
     choose(false, "cancelled");

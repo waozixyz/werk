@@ -9,7 +9,9 @@ Generated files and the interpreter cache stay in `build/`.
 
 Two launches share a private test directory. The real Werkzeug session opens
 the newer of two legacy files, retries a blocked save, rejects stale edits
-and navigates four documents. The guest sorts rows, pastes a formula copied
+and navigates four documents. An array formula that cannot be saved to legacy
+JSON must leave the active slot, its pending edit and the original bytes intact.
+The next supported import must still succeed. The guest sorts rows, pastes a formula copied
 before sorting and releases obsolete ranges. The test checks unchanged source
 bytes, the complete edited Android JSON, styled blanks, hidden rows, tab color,
 shared formulas, literal text, cross-sheet values, exported bytes and restart.
