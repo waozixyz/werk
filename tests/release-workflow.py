@@ -80,8 +80,8 @@ path = src/compiler
 url = https://git.waozi.xyz/ziran/ziran-compiler.git'''
         packages = {'ziran/ui': {'commit': 'new'}, 'ziran/spreadsheet': {'commit': 'sheet'}}
         plan = source.dependencies(tree, modules, {'waozi/auth': 'auth'}, packages)
-        self.assertEqual(plan, {'ziran/modules/ui': ('ziran/ui', 'new'), 'ziran/src/compiler': ('ziran/ziran-compiler', 'fixed'),
-                                'ziran/modules/spreadsheet': ('ziran/spreadsheet', 'sheet'), 'waozi/auth': ('waozi/auth', 'auth')})
+        self.assertEqual(plan, {'ziran/ziran/modules/ui': ('ziran/ui', 'new'), 'ziran/ziran/src/compiler': ('ziran/ziran-compiler', 'fixed'),
+                                'ziran/ziran/modules/spreadsheet': ('ziran/spreadsheet', 'sheet'), 'waozi/auth': ('waozi/auth', 'auth')})
         with self.assertRaises(ValueError):
             source.dependencies(tree, modules, {'waozi/werkzeug': 'stale'}, packages)
 

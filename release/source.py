@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 SERVER = 'https://git.waozi.xyz/'
+SDK = 'ziran/ziran'
 APP = Path(__file__).resolve().parents[1]
 GUESTS = ('waozi/auth', 'waozi/taskmgr', 'kryon/clock', 'kryon/workbook')
 
@@ -33,6 +34,12 @@ def take(folder, name, commit, extra=()):
         raise SystemExit(f'{name} is not at {commit}')
 
 
+def package_path(name):
+    if name.startswith('ziran/'):
+        return f"{SDK}/modules/{name.removeprefix('ziran/')}"
+    return name
+
+
 def dependencies(tree, modules, pins, packages):
     # Resolve overrides before fetching. A module can be newer than the SDK itself.
     links = {row.split('\t')[1]: row.split()[2] for row in tree.splitlines() if row.startswith('160000 ')}
@@ -44,14 +51,13 @@ def dependencies(tree, modules, pins, packages):
         if path not in links or path.startswith('/') or '..' in path.split('/'):
             raise ValueError(f'Invalid SDK module path {path}')
         name = config[section]['url'].removeprefix(SERVER).removesuffix('.git')
-        planned['ziran/' + path] = name, links.pop(path)
+        planned[f'{SDK}/{path}'] = name, links.pop(path)
     if links:
         raise ValueError(f'Missing SDK module URLs: {sorted(links)}')
     for name, commit in {**pins, **{k: v['commit'] for k, v in packages.items()}}.items():
         if name == 'waozi/werkzeug':
             raise ValueError('Werkzeug cannot be cached as a dependency')
-        path = 'ziran/modules/' + name[6:] if name.startswith('ziran/') else name
-        planned[path] = name, commit
+        planned[package_path(name)] = name, commit
     return planned
 
 
@@ -66,9 +72,9 @@ def guest_revisions(locks):
 
 def main():
     root = Path(sys.argv[1]).resolve()
-    sdk = root / 'ziran'
+    sdk = root / SDK
     pins = json.loads((APP / 'release/sources.json').read_text())
-    take(sdk, 'ziran/ziran', pins.pop('ziran'))
+    take(sdk, SDK, pins.pop('ziran'))
     packages = json.loads((APP / 'ziran.lock').read_text())['packages']
     planned = dependencies(git(sdk, 'ls-tree', '-r', 'HEAD'), (sdk / '.gitmodules').read_text(), pins, packages)
     with ThreadPoolExecutor(max_workers=8) as pool:

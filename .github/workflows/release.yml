@@ -94,10 +94,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: ziran/package-lock.json
+          cache-dependency-path: ziran/ziran/package-lock.json
       - run: |
           sh waozi/werkzeug/release/packages.sh meson ninja-build nasm
-          (cd ziran && npm ci --ignore-scripts)
+          (cd ziran/ziran && npm ci --ignore-scripts)
           python3 waozi/werkzeug/release/prepare.py
           bash waozi/werkzeug/release/web.sh out
       - name: Verify first download, damaged update and offline launch

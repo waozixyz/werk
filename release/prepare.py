@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 
-from source import GUESTS
+from source import GUESTS, SDK, package_path
 
 ROOT = Path(__file__).resolve().parents[3]
 subprocess.run(['make', 'clock-provider'], cwd=ROOT / 'waozi/werkzeug', check=True)
@@ -12,9 +12,9 @@ for name in ('waozi/werkzeug', *GUESTS):
     app = ROOT / name
     rows = ['[links]']
     for package in sorted(json.loads((app / 'ziran.lock').read_text())['packages']):
-        folder = ROOT / ('ziran/modules/' + package[6:] if package.startswith('ziran/') else package)
+        folder = ROOT / package_path(package)
         if not folder.is_dir():
             raise SystemExit(f'{name} needs {package}')
         rows.append(f'"{package}" = "{folder}"')
     (app / 'ziran.local.toml').write_text('\n'.join(rows) + '\n')
-    subprocess.run([ROOT / 'ziran/ziran', 'install'], cwd=app, check=True)
+    subprocess.run([ROOT / SDK / 'ziran', 'install'], cwd=app, check=True)
