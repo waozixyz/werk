@@ -16,7 +16,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / 'ziran/tests/benchmarks/applications/shared-module-memory'))
-from editor_cycles import backing, finish_editor, pilot, sample
+from editor_cycles import backing, finish_editor, pilot, sample, spreadsheet_provider
 from editor_lifetime import edit
 
 
@@ -52,9 +52,11 @@ def exercise(out, smoke, repeat):
         app = dict(kind='A', proc=proc, path=path, env=env, start=time.monotonic())
         pilot.opened(conn, app, set())
         app['exe'] = pilot.digest(Path('/proc')/str(proc.pid)/'exe')
-        hashes['ziran-ui'] = app['exe']
+        if hashes['ziran-ui'] != app['exe']:
+            raise RuntimeError('warm the renderer before measuring heap usage')
+        provider = spreadsheet_provider(app)
         image = backing(app, hashes, None)
-        emit(hashes=hashes, image=image, pid=proc.pid, smoke=smoke, repeat=repeat)
+        emit(hashes=hashes, provider=provider, image=image, pid=proc.pid, smoke=smoke, repeat=repeat)
         time.sleep(2)
         stream = stack.enter_context(log.open())
         observe(stream, proc.pid)
@@ -77,9 +79,11 @@ def exercise(out, smoke, repeat):
                 if backing(app, hashes, None) != image:
                     raise RuntimeError('image changed')
             emit(round=i, resources=resources, trims=trims, idle=idle, prefixes=prefixes)
+        if spreadsheet_provider(app) != provider:
+            raise RuntimeError('spreadsheet provider changed during editing')
         finish_editor(conn, app)
-        if pilot.digest(pilot.IMAGES[0]) != hashes['workbook.zx']:
-            raise RuntimeError('standalone image changed')
+        if pilot.binaries('A') != hashes:
+            raise RuntimeError('standalone inputs changed during editing')
         emit(closed=True)
 
 

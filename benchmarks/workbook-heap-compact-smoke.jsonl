@@ -1,0 +1,6 @@
+{"hashes": {"ziran-compile": "74fce86e9d4acc90f6931cec3b5454bae9d4b35e664db3710b2a5acafbde5671", "ziran-ui": "ec437ea9e03a8c5a4272de0ea8891ef0ec34ece1f3962c72ae3142f072d91339", "workbook.zx": "9e34706e662278af41efc132596648921c805b905a41ac0a1ce3b0064a7d04f8"}, "provider": {"key": "8f37da5742c4a28aa639c1f5ad29b626fd768a26f54ef76bb08e4997112f5894", "sha256": "a3a976f7bc8be3e1ddf7c0697d288f5288633898ee7e4a4c41a53001eaf1ce63"}, "image": ["00:01", 33326545, 0], "pid": 1402023, "smoke": true, "repeat": false}
+{"round": 1, "resources": [31, 72, 1387, 92492], "trims": [], "idle": [], "prefixes": []}
+{"round": 2, "resources": [31, 72, 1387, 92748], "trims": [], "idle": [[1, 65849136, 21641424, 56332288, 100224, 0, 65849136, 21559504, 56332288, 90920, 0]], "prefixes": []}
+{"round": 3, "resources": [31, 72, 1387, 92812], "trims": [], "idle": [], "prefixes": []}
+{"round": 4, "resources": [31, 72, 1387, 93144], "trims": [], "idle": [[1, 66688528, 21711344, 56332288, 100584, 0, 66688528, 21445104, 56332288, 92100, 0]], "prefixes": []}
+{"closed": true}
