@@ -33,8 +33,16 @@ def observe(log, pid):
 
 
 def check_swap(pid, checkpoint):
-    if any(pilot.rollup(p)['SwapPss'] for p in pilot.tree(pid)):
-        raise RuntimeError(f'swap at {checkpoint}')
+    proc = Path('/proc')/str(pid)
+    if not proc.exists():
+        raise RuntimeError(f'editor gone at {checkpoint}')
+    for peer in pilot.tree(pid):
+        try:
+            if pilot.rollup(peer)['SwapPss']:
+                raise RuntimeError(f'swap at {checkpoint}')
+        except ProcessLookupError:
+            if peer == pid:
+                raise
 
 
 def exercise(out, smoke, repeat, werkzeug):
