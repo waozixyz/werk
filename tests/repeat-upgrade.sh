@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 umask 077
+if [ "$#" -ne 0 ]; then
+    [ "$#" -eq 2 ] || exit 2
+    set -- "$(realpath "$1")" "$(realpath "$2")"
+fi
 home=$(mktemp -d)
 trap 'rm -rf "$home"' EXIT
 mkdir "$home/runtime" "$home/legacy"
@@ -13,9 +17,11 @@ exec 9<"$home"
 # Start the session bus only after removing all desktop and credential settings.
 env -i PATH="$PATH" HOME="$home" XDG_DATA_HOME="$home/data" XDG_CONFIG_HOME="$home/config" \
     XDG_CACHE_HOME="$home/cache" XDG_RUNTIME_DIR="/proc/$$/fd/9/runtime" WERK_DATA="$home/werk-test" \
-    WERK_SYNC_SERVER=https://sync.example.invalid dbus-run-session -- sh -eu -c '
+    WERK_SYNC_SERVER=https://127.0.0.1:1 dbus-run-session -- sh -eu -c '
     printf fixture | gnome-keyring-daemon --unlock --components=secrets
     gnome-keyring-daemon --start --components=secrets
     cd "$HOME/legacy"
-    python3 "$1/tests/repeat-upgrade.py"
-' sh "$PWD"
+    script="$1/tests/repeat-upgrade.py"
+    shift
+    python3 "$script" "$@"
+' sh "$PWD" "$@"

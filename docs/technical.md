@@ -118,7 +118,12 @@ After `make linux`, run `make -j1 test-repeat-upgrade` with Python 3.10+,
 `dbus-run-session` and `gnome-keyring-daemon`. The test uses temporary homes,
 a private keyring and synthetic legacy data. It checks recovery and sealed
 records twice, then runs Pass, Auth and sync status across fresh processes
-with an intervening edit.
+with an intervening edit. To exercise an extracted Linux release, run
+`sh tests/repeat-upgrade.sh /absolute/path/to/werk /absolute/path/to/pass`
+with the two 0.4.7 executables. The old CLI creates an account with an
+unreachable loopback node, imports synthetic Auth rows and removes one.
+The current CLI checks the upgrade, pause, resume and an offline edit.
+Both Pass binaries must reproduce the same two reference passwords.
 
 On first native launch, Werkzeug imports the legacy account, profile and Auth
 records. The account recovery, device settings and Auth records are sealed with
