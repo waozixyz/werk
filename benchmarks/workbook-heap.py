@@ -97,15 +97,22 @@ def exercise(out, smoke, repeat, werkzeug):
             check_swap(proc.pid, f'edit {i}')
             trims = observe(stream, proc.pid)
             idle = []
+            idle_wait = 0.0
             if i % burst == 0:
-                time.sleep(2)
-                idle = observe(stream, proc.pid)
-                if not idle:
-                    raise RuntimeError(f'missing natural idle trim at {i}')
+                start = time.monotonic()
+                deadline = start + 30
+                while not idle:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise RuntimeError(f'missing natural idle trim at {i}')
+                    time.sleep(min(0.2, remaining))
+                    idle = observe(stream, proc.pid)
+                idle_wait = time.monotonic() - start
                 check_swap(proc.pid, f'idle {i}')
                 if backing(app, hashes, guest) != image:
                     raise RuntimeError('image changed')
-            emit(round=i, resources=resources, trims=trims, idle=idle, prefixes=prefixes)
+            emit(round=i, resources=resources, trims=trims, idle=idle,
+                 idle_wait=idle_wait, prefixes=prefixes)
         if not werkzeug and spreadsheet_provider(app) != provider:
             raise RuntimeError('spreadsheet provider changed during editing')
         finish_editor(conn, app)
