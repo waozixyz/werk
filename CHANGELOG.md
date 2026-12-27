@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Refuse Excel imports that would silently drop conditional formatting inside compatibility markup.
 ## [0.5.0] - 2026-12-27
 
 - Werkzeug imports 0.4.7 Pass profiles, Auth accounts, Workbook documents and settings, keeping passwords and codes the same.

@@ -13,7 +13,7 @@ import { connectGuest } from "../../../../kryon/workbook/tests/candidate/guest";
 import { dataTree } from "../../host/data";
 import { workbookSession } from "../../host/workbook";
 import { workbookSource } from "../../host/workbook-storage";
-import { old, shop, android } from "./build/fixtures";
+import { old, shop, android, extended } from "./build/fixtures";
 
 function check(ok: boolean, label: string): void {
   if (!ok) throw new Error("Upgrade failed at " + label);
@@ -116,6 +116,16 @@ function rejectLossyImport(): void {
   check(!!book.sheetLayout(0, 1024)?.features.length, "array formula recognized");
   check(book.fileBytes(source) === null, "unsafe export refused");
   book.free();
+  rejectImport(source, input);
+  const excel = slot("extended.xlsx");
+  atomicWrite(excel, extended);
+  const rules = openWorkbook(bytes(excel), excel);
+  check(rules.importOmissions().includes("conditionalFormatting"), "wrapped Excel rule recognized");
+  rules.free();
+  rejectImport(excel, extended);
+  print("Lossy array and extended Excel imports refused");
+}
+function rejectImport(source: string, input: Uint8Array): void {
   const pointer = slot("active.txt");
   const active = bytes(pointer);
   check(!session.importDocument(source), "lossy import refused");

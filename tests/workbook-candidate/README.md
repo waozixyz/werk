@@ -4,13 +4,14 @@ Run `../../../../ziran/ziran/ziran install` here, then `./linux.sh`. Use `./linu
 for a quick run in the ZX interpreter. Both runs need `xdotool` and a private
 Xvfb display provided by `tools/private-app`. The test uses the adjacent
 `kryon/workbook` checkout for the guest, editor and legacy JSON conversion.
-`fixtures.py` embeds only the three synthetic samples in the Workbook plan.
+`fixtures.py` embeds the three synthetic samples in the Workbook plan and a generated
+XLSX with an x14 icon rule inside a compatibility choice.
 Generated files and the interpreter cache stay in `build/`.
 
 Two launches share a private test directory. The real Werkzeug session opens
 the newer of two legacy files, retries a blocked save, rejects stale edits
-and navigates four documents. A cached formula that cannot be saved in standard
-Gnumeric XML must leave the active slot, its pending edit and the original bytes intact.
+and navigates four documents. Refusing the XLSX and an unsupported cached array
+formula must leave the active slot, its pending edit and the original bytes intact.
 The next supported import must still succeed. The guest sorts rows, pastes a formula copied
 before sorting and releases obsolete ranges. The test checks unchanged source
 bytes, the converted Android document, styled blanks, hidden rows, tab color,
