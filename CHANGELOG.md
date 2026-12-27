@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Embedded Workbook can rename, duplicate, move, delete and color sheet tabs.
+
 - Linux reports failed tool saves on window close and clears the failure after a successful retry.
 - Android Workbook opens compressed files with shared formulas and recalculates references to quoted sheet names.
 - Workbook accepts browser download handoffs without showing a transfer error.

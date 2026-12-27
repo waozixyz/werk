@@ -54,6 +54,11 @@ const signatures: Record<string, string | undefined> = {
   snapshot: "",
   csvText: "",
   addSheet: "s",
+  renameSheet: "ns",
+  duplicateSheet: "ns",
+  moveSheet: "nn",
+  deleteSheet: "n",
+  setSheetTabColor: "nn",
   sheetName: "n",
   sheetVisible: "n",
   rows: "n",
@@ -372,6 +377,21 @@ export function workbookSession(
     }
     if (op === "addSheet") {
       return result(book.addSheet(args[0] as string));
+    }
+    if (op === "renameSheet") {
+      return result(book.renameSheet(a, args[1] as string));
+    }
+    if (op === "duplicateSheet") {
+      return result(book.duplicateSheet(a, args[1] as string));
+    }
+    if (op === "moveSheet") {
+      return result(book.moveSheet(a, b));
+    }
+    if (op === "deleteSheet") {
+      return result(book.deleteSheet(a));
+    }
+    if (op === "setSheetTabColor") {
+      return result(book.setSheetTabColor(a, b));
     }
     if (op === "rows") {
       return result(book.rows(a));
