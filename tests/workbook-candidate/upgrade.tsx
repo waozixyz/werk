@@ -13,7 +13,7 @@ import { connectGuest } from "../../../../kryon/workbook/tests/candidate/guest";
 import { dataTree } from "../../host/data";
 import { workbookSession } from "../../host/workbook";
 import { workbookSource } from "../../host/workbook-storage";
-import { old, shop, android, extended } from "./build/fixtures";
+import { old, shop, android, extended, waterfall } from "./build/fixtures";
 
 function check(ok: boolean, label: string): void {
   if (!ok) throw new Error("Upgrade failed at " + label);
@@ -121,8 +121,18 @@ function rejectLossyImport(): void {
   atomicWrite(excel, extended);
   const rules = openWorkbook(bytes(excel), excel);
   check(rules.importOmissions().includes("conditionalFormatting"), "wrapped Excel rule recognized");
+  check(rules.cellStyle(0, 2, 0)?.iconIndex === 1, "wrapped half-star rating");
   rules.free();
   rejectImport(excel, extended);
+  const path = slot("waterfall.xlsx");
+  atomicWrite(path, waterfall);
+  const cached = openWorkbook(bytes(path), path);
+  const plot = cached.chart(0, 0)?.plots[0];
+  check(plot?.kind === "waterfall" && plot.series[0].points[0].index === 3 &&
+    plot.series[0].values[2] === -2, "cached waterfall subtotal");
+  check(cached.fileBytes(path) === null, "unsupported chart export refused");
+  cached.free();
+  rejectImport(path, waterfall);
   print("Lossy array and extended Excel imports refused");
 }
 function rejectImport(source: string, input: Uint8Array): void {

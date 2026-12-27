@@ -4,8 +4,8 @@ Run `../../../../ziran/ziran/ziran install` here, then `./linux.sh`. Use `./linu
 for a quick run in the ZX interpreter. Both runs need `xdotool` and a private
 Xvfb display provided by `tools/private-app`. The test uses the adjacent
 `kryon/workbook` checkout for the guest, editor and legacy JSON conversion.
-`fixtures.py` embeds the three synthetic samples in the Workbook plan and a generated
-XLSX with an x14 icon rule inside a compatibility choice.
+`fixtures.py` embeds the three synthetic samples in the Workbook plan and generated
+XLSX files with a wrapped x14 icon rule and a cached waterfall subtotal.
 Generated files and the interpreter cache stay in `build/`.
 
 Two launches share a private test directory. The real Werkzeug session opens
