@@ -160,10 +160,13 @@ def exercise(order, sharing):
         assert clipboard(live) == '43'
         saved(live, 43, 'ctrl+v')
         check_rows(live, 43, 43)
-        with paused(live, 'workbook_recalc', lambda: pilot.keys(env, 'ctrl+Home', '6', '1', 'Return')):
+        # Recalculation can stop on the first digit. Observe its autosave
+        # before typing the rest so it cannot be mistaken for the final save.
+        with paused(live, 'workbook_recalc', lambda: pilot.keys(env, 'ctrl+Home', '6')):
             close(conn, peer)
         pilot.focus(conn, live['window'])
-        saved(live, 61)
+        wait_for(lambda: pilot.values(env, live['path']) == ['6', '12'], 'survivor autosave')
+        saved(live, 61, '1', 'Return')
         close(conn, live)
         check_rows(live, 61, 43)
         live = reopen(live)
