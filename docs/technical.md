@@ -23,10 +23,8 @@ storage and no Werkzeug services. A file that is not an app image, does not
 identify itself or uses a built-in tool id exits with status 1 and
 `Werkzeug: incompatible app bundle`.
 
-On Linux, Workbook links to Gnumeric. Ensure `pkg-config` can resolve
-`libspreadsheet-1.12`, `libgsf-1`, `libgoffice-0.10` and `librsvg-2.0`.
-If using the Workbook sysroot, include its `usr/lib/pkgconfig` and
-architecture-specific `usr/lib` pkg-config directory in `PKG_CONFIG_PATH`.
+Workbook uses the Ziran Spreadsheet and Formula modules on all targets.
+The `.gnumeric` file format is supported without the Gnumeric runtime.
 Run `make linux` in the Werkzeug directory to build `build/werk`.
 This executable embeds Task Manager and Workbook from their sibling repositories.
 Run `build/werk --app taskmgr` or
@@ -78,10 +76,9 @@ account in Profile leaves Auth sync off. On a fresh device linked to a
 Werkzeug account, check the selected node in Profile and run `build/werk sync resume` to enable transfers. This first binding requires an empty Auth store
 and a Werkzeug vault in the account recovery.
 
-Workbook uses the host's Gnumeric module and private workspace document
-storage. Drag a supported spreadsheet onto the open Workbook tool to import
+Workbook uses private workspace document storage. Drag a supported spreadsheet onto the open Workbook tool to import
 it into that workspace. The guest requests edits, saves, clipboard operations
-and chart rendering through the host document service.
+and chart data through the host document service. The guest draws the charts.
 
 The host preserves the version-1 Home layout (`profile/home.json`) and the
 original Pass files (`profiles.tsv`, `settings.cfg`, and `.kryon_pass_*.txt`).
@@ -149,7 +146,7 @@ before either side approves. The device migrates a separate set of sealed
 deletion queued while paused only after the app restarts and resumes sync. The runner refuses a pre-existing test package and removes the test
 installation and its own port mapping on exit.
 
-For a second Linux machine without Workbook libraries, build the Auth guest,
+For a second Linux machine running a headless peer, build the Auth guest,
 then run `../../ziran/ziran build tests/mesh-client.ts --target native -o build/test-mesh-client`.
 This test entry point runs the same `auth` and `sync` commands as `werk`.
 Use a temporary home with its own session bus and keyring, `XDG_DATA_HOME=$HOME/data`,
@@ -171,9 +168,10 @@ ML-DSA key stored in the sealed device settings. The migration preserves the
 old device seed. A download advances its saved server version only after
 all pages have reached local storage. An interrupted download can replay.
 
-Android opens the newer of `workbook.gnumeric` and `workbook.json` in each
-private document slot. JSON wins when both timestamps match. Saving writes
-JSON through a temporary file and leaves the original `.gnumeric` in place.
+Before its first save in the new format, Android opens the newer of `workbook.gnumeric` and `workbook.json` in each
+private document slot. JSON wins when both timestamps match. Saving atomically writes
+`document.gnumeric` and leaves both original files intact. Subsequent launches
+use this saved file. Numbered slots follow the same rule.
 
 ## Android packaging
 
@@ -243,10 +241,9 @@ profile to open Home, Workbook and Pass offline.
    - Auth: every account, with the same codes.
    - Account: the same keys and recovery, name, picture and appearance.
    - Workbook: the document opens with all its cells and formulas.
-3. For Workbook on Android, 0.4.7 saved `workbook.gnumeric` and later versions
-   save `workbook.json`. Check that the old file stays byte for byte the same
-   until the new one is safely saved, also when saving fails. If both exist, the
-   newer one opens and the other stays.
+3. On Android, test both timestamp orders of `workbook.gnumeric` and
+   `workbook.json`. Check both originals byte for byte before and after a failed
+   save, a successful retry and reopening `document.gnumeric`.
 4. Correct the changelog if anything is not kept, or fix it first.
 5. Publish by starting the workflow with the number of the tested run, so that
    exactly those files go out.

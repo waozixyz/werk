@@ -1,19 +1,18 @@
 // From Werkzeug, use a fresh temporary directory for the binary and data.
 // ../../ziran/ziran build tests/workbook-upgrade.ts --target native -o "$d/upgrade"
 // WERK_DATA="$d" SAMPLES="$HOME/plans/reference/workbook-engine/samples" "$d/upgrade"
-import { parseJson, print } from "ziran";
+import { print } from "ziran";
 import {
   access,
   atomicWrite,
   env,
   mkdir,
   readRegular,
-  readText,
   rename,
   sleep,
   temporaryDirectory
 } from "ziran/process/process";
-import { workbookSource, saveWorkbookJson } from "../host/workbook-storage";
+import { openDocument, saveDocument, workbookSource } from "../host/workbook-storage";
 
 function check(ok: boolean, label: string): void {
   if (!ok) throw new Error(label);
@@ -44,24 +43,41 @@ const android = bytes(samples + "/android-workbook.json");
 check(workbookSource(json, legacy) === json, "empty slot");
 atomicWrite(legacy, original);
 check(workbookSource(json, legacy) === legacy, "legacy only");
-const text = readText(samples + "/android-workbook.json", 65536);
-if (!text) throw new Error("Missing Android fixture");
-const parsed = parseJson(text);
-if (!parsed.ok || !Array.isArray(parsed.value)) throw new Error("Invalid sheets");
-const sheets = parsed.value;
-check(mkdir(json + ".tmp"), "obstruct staging path");
-check(!saveWorkbookJson(json, sheets) && !access(json), "failed first save");
+const migrated = dir + "/document.gnumeric";
+const book = openDocument(legacy);
+if (!book) throw new Error("Missing legacy workbook");
+check(book.setCell(0, 0, 0, "321"), "edit original");
+book.evaluate();
+check(mkdir(migrated), "obstruct final rename");
+check(!saveDocument(book, migrated), "rename failed cleanly");
 unchanged(legacy, original);
-check(rename(json + ".tmp", dir + "/blocked"), "clear obstruction");
-check(mkdir(json), "obstruct final rename");
-check(!saveWorkbookJson(json, sheets) && !access(json + ".tmp"), "rename failed cleanly");
-unchanged(legacy, original);
-check(rename(json, dir + "/blocked-rename"), "clear rename obstruction");
+check(rename(migrated, dir + "/blocked"), "clear obstruction");
+check(saveDocument(book, migrated), "retry save");
+book.free();
+const saved = openDocument(migrated);
+if (!saved) throw new Error("Cannot read migrated file");
+check(saved.cellDisplay(0, 1, 0) === "642", "reopen after failed save");
+saved.free();
 sleep(30);
-check(saveWorkbookJson(json, sheets), "save JSON");
+atomicWrite(json, android);
 check(workbookSource(json, legacy) === json, "newer JSON");
-check(readText(json, 65536) === JSON.stringify(sheets), "saved sheets");
+const converted = openDocument(json);
+if (!converted) throw new Error("Missing Android fixture");
+check(converted.setCell(0, 1, 2, "4"), "edit JSON");
+converted.evaluate();
+check(saveDocument(converted, migrated), "save edited workbook");
+converted.free();
+const updated = openDocument(migrated);
+if (!updated) throw new Error("Missing saved workbook");
+check(updated.cellValue(1, 0, 0) === 45.5, "cross-sheet calculation");
+updated.free();
 unchanged(legacy, original);
+unchanged(json, android);
+const before = bytes(migrated);
+const bad = dir + "/bad.gnumeric";
+atomicWrite(bad, new Uint8Array([31, 139, 8, 0]));
+check(openDocument(bad) === null, "damaged input refused");
+unchanged(migrated, before);
 
 const second = dir + "/2-workbook.json";
 const olderFormat = dir + "/2-workbook.gnumeric";
@@ -70,9 +86,6 @@ check(workbookSource(second, olderFormat) === second, "JSON only");
 sleep(30);
 atomicWrite(olderFormat, original);
 check(workbookSource(second, olderFormat) === olderFormat, "newer legacy");
-check(mkdir(second + ".tmp"), "obstruct replacement");
-check(!saveWorkbookJson(second, []), "failed replacement");
 unchanged(second, android);
 unchanged(olderFormat, original);
-check(workbookSource(second, olderFormat) === olderFormat, "reopen after failure");
 print("Workbook upgrade checks passed");

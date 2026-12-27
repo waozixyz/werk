@@ -1,41 +1,23 @@
 import { parseJson, randomId } from "ziran";
-import type { Resource } from "ziran";
 import { hasText, read, write } from "ziran/clipboard/clipboard";
 
-import type { Clipboard, Snapshot, Workbook as EngineBook } from "ziran/gnumeric/workbook";
+import { createWorkbook, type Clipboard, type Snapshot, type Workbook } from "ziran/spreadsheet/workbook";
 import { isObject } from "ziran/json/json";
 import { cancel, exportFile, importFile, poll as pollTransfer } from "ziran/files/transfer";
 import { privateDocumentPath } from "ziran/private-storage/scope";
 import { access, readText, rename, unlink, writeNewText } from "ziran/process/process";
 import { equalIgnoringCase } from "ziran/text/ascii";
 import { dataTree } from "./data";
-import { workbookSource } from "./workbook-storage";
-
-// Host I/O and image resources are supplied by the platform adapter.
-export interface Workbook extends EngineBook {
-  save: (path: string, privateSave?: boolean) => boolean;
-  isOds: () => boolean;
-  chartBounds: (sheet: number, chart: number) => {
-    leftPts: number; topPts: number; rightPts: number; bottomPts: number;
-  } | null;
-  chartPng: (sheet: number, chart: number, width: number, height: number) => Resource | null;
-}
-
-export interface WorkbookEngine {
-  open: (path: string) => Workbook | null;
-  create: () => Workbook | null;
-  privateName: string;
-  legacyName?: string;
-}
+import { documentLimit, openDocument, saveDocument, workbookSource } from "./workbook-storage";
 
 const failed = JSON.stringify({ ok: false });
-const transferLimit = 67108864;
 const documentTypes = [
   "application/x-gnumeric",
   "application/vnd.oasis.opendocument.spreadsheet",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "text/csv"
 ];
-const documentExtensions = ["gnumeric", "ods", "csv"];
+const documentExtensions = ["gnumeric", "ods", "xlsx", "csv"];
 
 function lastIndex(text: string, mark: string): number {
   let found = -1;
@@ -74,7 +56,8 @@ const signatures: Record<string, string | undefined> = {
   evaluateChanged: "n",
   sheetTabColor: "n",
   chartCount: "n",
-  releaseChart: "n",
+  importOmissions: "",
+  unsupportedFunctions: "",
   restore: "n",
   releaseSnapshot: "n",
   releaseRange: "n",
@@ -93,7 +76,7 @@ const signatures: Record<string, string | undefined> = {
   setCell: "nnns",
   setRowsHidden: "nnnb",
   pasteRange: "nnnn",
-  chartPng: "nnnn",
+  chart: "nn",
   editStructure: "nnnbb",
   copyRange: "nnnnn",
   formatRange: "nnnnnn",
@@ -128,13 +111,12 @@ function validArgs(op: string, args: unknown[]): boolean {
 }
 
 export function workbookSession(
-  engine: WorkbookEngine,
-  grant: (token: number, image: Resource | undefined) => boolean,
+  privateName: "workbook.gnumeric" | "document.gnumeric",
   transfers = { importFile, exportFile, poll: pollTransfer, cancel }
 ) {
   const folders = ["apps", "workbook", "documents"];
   const pointer = privateDocumentPath(dataTree, folders, "active.txt");
-  function fileName(index: number, name: string = engine.privateName): string {
+  function fileName(index: number, name: string = privateName): string {
     return index === 0 ? name : String(index + 1) + "-" + name;
   }
   function file(index: number): string | undefined {
@@ -142,10 +124,11 @@ export function workbookSession(
   }
   function source(index: number): string | undefined {
     const target = file(index);
-    if (target === undefined || engine.legacyName === undefined) return target;
-    const name = fileName(index, engine.legacyName);
-    const legacy = privateDocumentPath(dataTree, folders, name);
-    return legacy === undefined ? undefined : workbookSource(target, legacy);
+    if (!target || privateName === "workbook.gnumeric" || access(target)) return target;
+    // Android used both formats. Only consult them before the first new save.
+    const json = privateDocumentPath(dataTree, folders, fileName(index, "workbook.json"));
+    const legacy = privateDocumentPath(dataTree, folders, fileName(index, "workbook.gnumeric"));
+    return json && legacy ? workbookSource(json, legacy) : undefined;
   }
   function exists(index: number): boolean {
     const path = source(index);
@@ -159,13 +142,12 @@ export function workbookSession(
       : 0;
   const path = source(slot);
   let workbook: Workbook | null =
-    path === undefined ? null : access(path) ? engine.open(path) : engine.create();
+    path === undefined ? null : access(path) ? openDocument(path) : createWorkbook();
   let id = 1;
   let nextSnapshot = 1;
   let snapshots: ({ token: number; snapshot: Snapshot } | undefined)[] = [];
   let nextRange = 0;
   const ranges = new Map<number, Clipboard>();
-  let chartTokens: boolean[] = [];
   let transfer = 0;
   let stagedPath = "";
   let exporting = false;
@@ -195,12 +177,6 @@ export function workbookSession(
     workbook = null;
     snapshots = [];
     ranges.clear();
-    for (let token = 0; token < chartTokens.length; token++) {
-      if (chartTokens[token]) {
-        grant(token, undefined);
-      }
-    }
-    chartTokens = [];
   }
 
   function activate(index: number, next: Workbook): boolean {
@@ -226,7 +202,7 @@ export function workbookSession(
       return false;
     }
     const path = source(index);
-    const next = path === undefined ? null : engine.open(path);
+    const next = path === undefined ? null : openDocument(path);
     if (next === null) {
       return false;
     }
@@ -246,7 +222,7 @@ export function workbookSession(
       index++;
     }
     const target = file(index);
-    if (transfer === 0 && target !== undefined && next.save(target, true)) {
+    if (transfer === 0 && target !== undefined && saveDocument(next, target)) {
       if (activate(index, next)) {
         return true;
       }
@@ -257,7 +233,7 @@ export function workbookSession(
   }
 
   function importDocument(selected: string): boolean {
-    return add(engine.open(selected));
+    return add(openDocument(selected));
   }
 
   function folder(): string | undefined {
@@ -280,13 +256,13 @@ export function workbookSession(
     const name = saveAs ? "outgoing-" + randomId() + ".gnumeric" : "incoming-" + randomId();
     stagedPath = root + "/" + name;
     exporting = saveAs;
-    if (saveAs && (workbook === null || !workbook.save(stagedPath, true))) {
+    if (saveAs && (workbook === null || !saveDocument(workbook, stagedPath))) {
       clearTransfer();
       return result("error");
     }
     const started = saveAs
-      ? transfers.exportFile(picker, root, name, "workbook.gnumeric", transferLimit)
-      : transfers.importFile(picker, root, name, transferLimit);
+      ? transfers.exportFile(picker, root, name, "workbook.gnumeric", documentLimit)
+      : transfers.importFile(picker, root, name, documentLimit);
     if (started.state !== "started") {
       clearTransfer();
       return result("error");
@@ -377,10 +353,17 @@ export function workbookSession(
     }
     if (op === "save") {
       const target = file(slot);
-      return result(target !== undefined && book.save(target, true));
+      return result(target !== undefined && saveDocument(book, target));
     }
     if (op === "isOds") {
-      return result(book.isOds());
+      // Imports become private Gnumeric documents before activation.
+      return result(false);
+    }
+    if (op === "importOmissions") {
+      return result(book.importOmissions());
+    }
+    if (op === "unsupportedFunctions") {
+      return result(book.unsupportedFunctions());
     }
     if (op === "revision") {
       return result(book.revision());
@@ -496,30 +479,14 @@ export function workbookSession(
     if (op === "chartCount") {
       return result(book.chartCount(a));
     }
+    if (op === "chart") {
+      return result(book.chart(a, b));
+    }
     if (op === "chartBounds") {
-      return result(book.chartBounds(a, b));
-    }
-    if (op === "chartPng") {
-      const image = book.chartPng(a, b, c, d);
-      if (!image) {
-        return failed;
-      }
-      let token = 0;
-      while (token < chartTokens.length && chartTokens[token]) {
-        token++;
-      }
-      if (token >= 128 || !grant(token, image)) {
-        return failed;
-      }
-      chartTokens[token] = true;
-      return result({ __ziranImage: token, mime: image.mime });
-    }
-    if (op === "releaseChart") {
-      if (a < 0 || a >= chartTokens.length || !chartTokens[a]) {
-        return failed;
-      }
-      chartTokens[a] = false;
-      return result(grant(a, undefined));
+      const chart = book.chart(a, b);
+      return result(chart && {
+        leftPts: chart.left, topPts: chart.top, rightPts: chart.right, bottomPts: chart.bottom
+      });
     }
     if (op === "copyRange") {
       // A sort holds one range per row alongside the user's clipboard.
@@ -582,7 +549,7 @@ export function workbookSession(
       return result(hasText());
     }
     if (op === "newDocument") {
-      return result(transfer === 0 && add(engine.create()));
+      return result(transfer === 0 && add(createWorkbook()));
     }
     if (op === "pick") {
       return typeof args[0] === "boolean" ? startPick(args[0]) : failed;

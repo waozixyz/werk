@@ -19,7 +19,7 @@
 - Profile can show and scan account links on Linux and Android. On a fresh Linux device, enable Auth sync after pairing with `werk sync resume`.
 - Linux groups each tool with its own desktop launcher and keeps packaged icons and launchers readable by all users.
 - Auth checks the full vault before uploading and keeps offline edits when a key is missing or changes conflict. Linux `werk sync` supports `status`, `pause`, `resume`, `now`, `create`, `key`, `show` and `join`.
-- Android opens the newer Workbook file and keeps the original .gnumeric file when saving to JSON.
+- Workbook opens and saves standard .gnumeric files without requiring Gnumeric. Android keeps both earlier document formats intact.
 
 ## [0.5.0]
 

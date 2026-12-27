@@ -4,13 +4,21 @@ source = "upgrade.tsx"
 api = 1
 
 [dependencies]
+"ziran/charts" = "3fd62543316591988c70f7bfa509167fff1ad5b0"
 "ziran/private-storage" = "693fc8c722aa17ff24624fc463f17744cb30173f"
 "ziran/clipboard" = "e924a0a84a9b0737d8a74ce4567cc23040fd3ef6"
-"ziran/spreadsheet" = "3e1d6b44c94e49e9ed531b6e2fdad7e1b0779e01"
+"ziran/spreadsheet" = "d793447712479a854d0b2edcb14257c1677002aa"
 "ziran/process" = "851a322b1784ee21dd57593b5a50558dec868330"
 "ziran/formula" = "ca2c6af4691026ba45171356072641a5015c6fb8"
 
 [sources]
+"ziran/audio" = "../../../../ziran/modules/audio"
+"ziran/charts" = "../../../../ziran/modules/charts"
+"ziran/image-folders" = "../../../../ziran/modules/image-folders"
+"ziran/react" = "../../../../ziran/modules/react"
+"ziran/scroll" = "../../../../ziran/modules/scroll"
+"ziran/ui" = "../../../../ziran/modules/ui"
+"ziran/websocket" = "../../../../ziran/modules/websocket"
 "ziran/sqlite" = "../../../../ziran/modules/sqlite"
 "ziran/spreadsheet" = "../../../../ziran/modules/spreadsheet"
 "ziran/process" = "../../../../ziran/modules/process"
@@ -29,6 +37,3 @@ api = 1
 "ziran/private-storage" = "../../../../ziran/modules/private-storage"
 "ziran/namespace" = "../../../../ziran/modules/namespace"
 "ziran/storage" = "../../../../ziran/modules/storage"
-
-[imports]
-"ziran/gnumeric/workbook" = "ziran/spreadsheet/workbook"

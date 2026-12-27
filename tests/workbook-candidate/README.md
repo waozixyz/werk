@@ -9,11 +9,11 @@ Generated files and the interpreter cache stay in `build/`.
 
 Two launches share a private test directory. The real Werkzeug session opens
 the newer of two legacy files, retries a blocked save, rejects stale edits
-and navigates four documents. An array formula that cannot be saved to legacy
-JSON must leave the active slot, its pending edit and the original bytes intact.
+and navigates four documents. A cached formula that cannot be saved in standard
+Gnumeric XML must leave the active slot, its pending edit and the original bytes intact.
 The next supported import must still succeed. The guest sorts rows, pastes a formula copied
 before sorting and releases obsolete ranges. The test checks unchanged source
-bytes, the complete edited Android JSON, styled blanks, hidden rows, tab color,
+bytes, the converted Android document, styled blanks, hidden rows, tab color,
 shared formulas, literal text, cross-sheet values, exported bytes and restart.
 Linux cancels and then completes both Open and Save As in the GTK file
 chooser. On Moto the completed transfers use private files. On restart both
@@ -21,7 +21,8 @@ platforms cancel the real Open and Save As dialogs with a draft pending and
 verify that neither the draft nor the saved bytes changed. The Moto check
 only sends Back after confirming the test requested the system chooser and
 that it has focus. It never selects a file or destination on the device.
-The production engine and package dependencies stay unchanged.
+The session uses the production Spreadsheet engine, broker and storage code.
+The APK has a dedicated test identity and never opens the installed app’s data.
 
 After a successful Linux run, `./moto.sh` packages the same ZX image for the USB
 Moto e6 play. It takes the device lock, refuses an existing test installation,

@@ -96,7 +96,7 @@ for stage in ('saved', 'restarted'):
     text = observed.decode() + text
     assert f'Upgrade {stage} 642 45.5' in text, text[:500]
     documents = Path(os.environ['WERK_UPGRADE_TEST_DATA'])
-    assert any(documents.rglob('3-workbook.json')), 'Missing private documents'
+    assert any(documents.rglob('3-document.gnumeric')), 'Missing private documents'
     leftovers = [f.name for f in documents.rglob('*') if f.name.startswith(('incoming', 'outgoing'))]
     assert not leftovers, leftovers
     print(text.strip())
