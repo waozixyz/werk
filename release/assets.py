@@ -14,7 +14,7 @@ channels = {'appimage-amd64': f'werk-{version}-x86_64.AppImage', 'appimage-arm64
             'deb': f'werk_{version}_amd64.deb', 'tarball': 'werk-linux-amd64.tar.gz'}
 names = {*channels.values(), f'werk_{version}_arm64.deb', 'werk-linux-arm64.tar.gz', 'pass-cli-linux-amd64.tar.gz',
          'pass-cli-linux-arm64.tar.gz', 'werk-web.zip', 'werk-html5.zip', 'werk.zx'}
-for kind in ('', '-arm64-v8a', '-armeabi-v7a'):
+for kind in ('', '-arm64-v8a', '-armeabi-v7a', '-fdroid', '-gplay'):
     names |= {f'werk-android{kind}.apk', f'werk-{version}{kind}.apk'}
 
 

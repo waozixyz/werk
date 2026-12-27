@@ -257,7 +257,9 @@ builds have no signing step and cannot publish.
    run `./update_version.sh` and push the release commit to Gitea master. The
    script advances the Android version code once when the app version changes.
    The Gitea workflow tags that commit once. As soon as the tag reaches the
-   GitHub mirror, CI builds all targets including the two separate Android APKs.
+   GitHub mirror, CI builds all targets. Android includes universal, ARMv7,
+   ARM64, F-Droid and Google Play APKs. CI checks that Play Billing appears
+   only in the Google Play edition.
    Only after every platform passes does it sign the APKs, verify the original
    certificate, generate the appcast and checksums and publish the same run's files.
    A missing or moved tag on either server stops publication.

@@ -120,7 +120,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: ${{ fromJSON(github.ref_type == 'tag' && '["universal","arm64-v8a","armeabi-v7a"]' || '["universal"]') }}
+        name: ${{ fromJSON(github.ref_type == 'tag' && '["universal","arm64-v8a","armeabi-v7a","fdroid","gplay"]' || '["universal"]') }}
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -129,6 +129,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - if: matrix.name == 'gplay'
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.13'
       - run: |
           tar --zstd -xf dependencies.tar.zst
           tar -xzf werkzeug.tar.gz
@@ -136,7 +140,11 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
           python3 waozi/werkzeug/release/prepare.py
           kind='${{ matrix.name }}'
-          if [[ $kind == universal ]]; then set -- armeabi-v7a arm64-v8a; else set -- "$kind"; fi
+          case "$kind" in
+            fdroid|gplay) export ZIRAN_ANDROID_EDITION="$kind"; set -- armeabi-v7a arm64-v8a ;;
+            universal) set -- armeabi-v7a arm64-v8a ;;
+            *) set -- "$kind" ;;
+          esac
           bash waozi/werkzeug/release/android.sh "unsigned/$kind.apk" "$@"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

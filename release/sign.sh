@@ -9,7 +9,7 @@ trap 'rm -rf -- "$key"' EXIT
 export WERK_RELEASE_KEYSTORE=$key/pass.jks
 printf %s "$KEYSTORE_BASE64" | base64 -d > "$WERK_RELEASE_KEYSTORE"
 mkdir -p "$2"
-for kind in universal arm64-v8a armeabi-v7a; do
+for kind in universal arm64-v8a armeabi-v7a fdroid gplay; do
     suffix=-$kind
     [ "$kind" != universal ] || suffix=
     sh "$app/packaging/android/sign.sh" "$1/$kind.apk" "$2/werk-android$suffix.apk"

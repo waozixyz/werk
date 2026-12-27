@@ -21,3 +21,8 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     if abis != set(sys.argv[2:]) or 'AndroidManifest.xml' not in apk.namelist() or apk.testzip():
         raise SystemExit(f'Invalid APK or unexpected native architectures: {sorted(abis)}')
 PY
+if [[ ${ZIRAN_ANDROID_EDITION:-standard} == gplay ]]; then
+    python3 ../../ziran/android/check-google-free.py --expect-google "$output"
+else
+    python3 ../../ziran/android/check-google-free.py --source packaging/android "$output"
+fi

@@ -85,7 +85,10 @@ url = https://git.waozi.xyz/ziran/ziran-compiler.git'''
             with patch.object(assets, 'release_notes', return_value='Example'), patch.object(sys, 'argv', ['assets', tmp]):
                 assets.main()
             publish.verify_files(folder)
-            self.assertEqual(len(list(folder.iterdir())), 19)
+            self.assertEqual(len(list(folder.iterdir())), 23)
+            for edition in ('', '-fdroid', '-gplay', '-arm64-v8a', '-armeabi-v7a'):
+                self.assertIn(f'werk-android{edition}.apk', assets.names)
+                self.assertIn(f'werk-{assets.version}{edition}.apk', assets.names)
             cast = json.loads((folder / 'appcast.json').read_text())
             for channel, name in assets.channels.items():
                 self.assertEqual(cast['channels'][channel]['sha256'], assets.digest(folder / name))
