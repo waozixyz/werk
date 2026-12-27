@@ -21,3 +21,6 @@ package dependencies stay unchanged.
 After a successful Linux run, `./moto.sh` packages the same ZX image for the USB
 Moto e6 play. It takes the device lock, refuses an existing test installation,
 verifies both launches by process ID and removes only its own debug package.
+When build and USB slots are separate, run `./moto.sh --build-only` first and
+`./moto.sh --device-only` at device handoff. Both compare the APK payload to
+`build/upgrade.zx` before any device access.

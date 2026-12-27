@@ -6,30 +6,48 @@ import time
 
 if os.environ.get('HARMONY_DESKTOP_RECOVERY') != '0' or not os.environ.get('ZX_NAMESPACE_ROOT'):
     raise SystemExit('Use tools/private-app')
-os.environ.update(GIO_USE_VFS='local', GSETTINGS_BACKEND='memory')
+os.environ.update(GIO_USE_VFS='local', GSETTINGS_BACKEND='memory', G_DEBUG='fatal-criticals')
 os.environ['WERK_UPGRADE_PICKER'] = os.environ['HOME']
-os.environ['WERK_UPGRADE_TEST_DATA'] = os.path.join(os.environ['HOME'], 'werk-upgrade-test')
+os.environ['WERK_UPGRADE_TEST_DATA'] = os.path.join(os.environ['HOME'], '.werk-upgrade-test')
 command = ['build/upgrade']
 if sys.argv[1:] == ['--zx']:
     os.environ['XDG_CACHE_HOME'] = os.path.abspath('build/test-cache')
-    command = ['../../../../ziran/ziran', 'run', 'build/upgrade.zx']
+    os.environ['ZIRAN_ROOT'] = os.path.abspath('../../../../ziran')
+    command = ['../../../../ziran/build/ziran-compile', 'run', 'build/upgrade.zx']
 
 
-def choose(title, filename=None):
+def visible(app, title):
+    # A cold ZX runner can rebuild its providers before creating the first window.
+    deadline = time.monotonic() + 90
+    while time.monotonic() < deadline:
+        if app.poll() is not None:
+            raise RuntimeError(f'Upgrade exited {app.returncode}: {app.stdout.read()[:500]}')
+        result = subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', '^' + title + '$'],
+                                stdout=subprocess.PIPE, timeout=3, text=True)
+        if result.returncode == 0:
+            return result.stdout.splitlines()[0]
+        time.sleep(0.2)
+    raise RuntimeError(f'Missing window {title}')
+
+
+def choose(app, title, filename=None):
     def key(*names):
         subprocess.run(['xdotool', 'key', '--delay', '65', *names], check=True, timeout=5)
 
-    windows = subprocess.check_output(['xdotool', 'search', '--sync', '--onlyvisible',
-                                       '--name', '^' + title + '$'], timeout=10)
-    window = windows.splitlines()[0].decode()
+    window = visible(app, title)
     subprocess.run(['xdotool', 'windowfocus', '--sync', window], check=True, timeout=4)
     time.sleep(0.6)
     if filename:
         if title == 'Open document':
-            key('ctrl+l')
-        key('ctrl+a')
-        subprocess.run(['xdotool', 'type', '--delay', '10', os.path.join(os.environ['HOME'], filename)],
-                       check=True, timeout=5)
+            # Only the synthetic import is visible in the private home.
+            assert [f for f in os.listdir(os.environ['HOME']) if not f.startswith('.')] == [filename]
+            key('alt+Home')
+            time.sleep(0.6)
+            key('Home')
+        else:
+            key('ctrl+a')
+            subprocess.run(['xdotool', 'type', '--delay', '10', os.path.join(os.environ['HOME'], filename)],
+                           check=True, timeout=5)
         time.sleep(0.6)
         key('Return')
     else:
@@ -47,19 +65,11 @@ for stage in ('saved', 'restarted'):
                            stdout=subprocess.PIPE, text=True)
     try:
         if stage == 'saved':
-            choose('Open document')
-            choose('Open document', 'shop.gnumeric')
-            choose('Save document')
-            choose('Save document', 'exported.gnumeric')
-        for _ in range(200):
-            if app.poll() is not None:
-                raise RuntimeError(f'Upgrade exited {app.returncode}: {app.stdout.read()[:500]}')
-            if subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', '^Workbook upgrade test$'],
-                              stdout=subprocess.DEVNULL).returncode == 0:
-                break
-            time.sleep(0.1)
-        else:
-            raise RuntimeError('Upgrade window missing')
+            choose(app, 'Open document')
+            choose(app, 'Open document', 'shop.gnumeric')
+            choose(app, 'Save document')
+            choose(app, 'Save document', 'exported.gnumeric')
+        visible(app, 'Workbook upgrade test')
     finally:
         app.terminate()
         try:
