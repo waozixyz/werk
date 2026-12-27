@@ -7,6 +7,7 @@ from pathlib import Path
 import secrets
 import select
 import subprocess
+import sys
 
 import pexpect
 import qrcode
@@ -52,8 +53,8 @@ def node():
                 server.wait()
 
 
-def run(device, *args, text='', code=0):
-    reply = subprocess.run([werk, *args], env=device, input=text, capture_output=True,
+def run(device, *args, text='', code=0, binary=werk):
+    reply = subprocess.run([binary, *args], env=device, input=text, capture_output=True,
                            text=True, timeout=35)
     if reply.returncode != code:
         raise RuntimeError(f'{args[:2]} returned {reply.returncode} {reply.stderr[:140]}')
@@ -85,10 +86,31 @@ def pair(sender, receiver):
                 assert process.exitstatus == 0, 'Pairing failed'
 
 
-def verify(a, b):
-    run(a, 'sync', 'create')
+def verify(a, b, previous=None):
+    if previous:
+        run(a, 'sync', 'create', binary=previous)
+        run(a, 'auth', 'import', binary=previous,
+            text='otpauth://totp/Upgrade:carol?secret=GEZDGNBVGY3TQOJQ&issuer=Upgrade&sites=example.com\n')
+        [original] = json.loads(run(a, 'auth', 'list', binary=previous))
+        assert original['account'] == 'carol' and original['sites'] == ['example.com']
+        keys = Path(a['WERK_DATA']) / 'account/keys.txt'
+        before = keys.read_bytes()
+        run(a, 'sync', 'now')
+        assert json.loads(run(a, 'auth', 'list')) == [original]
+        assert keys.read_bytes() == before
+    else:
+        run(a, 'sync', 'create')
     pair(a, b)
     print('Matched QR and comparison digits, both devices approved', flush=True)
+    if previous:
+        assert json.loads(run(b, 'auth', 'list')) == [original]
+        run(b, 'auth', 'remove', original['id'])
+        run(b, 'sync', 'now')
+        assert json.loads(run(a, 'auth', 'list', binary=previous)) == []
+        run(a, 'sync', 'now')
+        assert json.loads(run(a, 'auth', 'list')) == []
+        assert keys.read_bytes() == before
+        print('Published client and upgraded peer exchanged a record and deletion', flush=True)
     for sender, receiver, name in [(a, b, 'alice'), (b, a, 'bob')]:
         assert run(sender, 'sync', 'pause') == 'Sync: paused'
         if name == 'alice':
@@ -100,8 +122,8 @@ def verify(a, b):
         assert item['account'] == name
         run(sender, 'sync', 'now', code=1)
         run(receiver, 'sync', 'now')
-        previous = json.loads(run(receiver, 'auth', 'list'))
-        assert [v['account'] for v in previous] == ([] if name == 'alice' else ['alice'])
+        pending = json.loads(run(receiver, 'auth', 'list'))
+        assert [v['account'] for v in pending] == ([] if name == 'alice' else ['alice'])
         assert run(sender, 'sync', 'resume') == 'Sync: on'
         run(sender, 'sync', 'now')
         run(receiver, 'sync', 'now')
@@ -117,6 +139,6 @@ with node() as origin:
     clients = [dict(os.environ, WERK_DATA=str(home / name), WERK_SYNC_SERVER=origin)
                for name in ('sender', 'receiver')]
     try:
-        verify(*clients)
+        verify(*clients, *sys.argv[1:])
     except pexpect.ExceptionPexpect:
         raise RuntimeError('Pairing prompt or completion missing') from None

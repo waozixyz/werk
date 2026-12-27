@@ -134,7 +134,10 @@ The test starts a temporary Mesh node and registers the Werkzeug Auth scope.
 Two private Linux profiles pair using a QR image decoded by `ziran/qr`, compare
 the six digits and confirm on both sides. Each side queues an edit while
 paused, resumes and verifies it on the peer. The final deletion must propagate.
-The node, keyring and both profiles are discarded on exit.
+The node, keyring and both profiles are discarded on exit. Run
+`sh tests/mesh-pair.sh /absolute/path/to/0.4.7/werk` to seed the account and
+first record with a published client. After upgrading, the new peer must
+receive the record and its website. The old client must see its deletion.
 
 On first native launch, Werkzeug imports the legacy account, profile and Auth
 records. The account recovery, device settings and Auth records are sealed with
