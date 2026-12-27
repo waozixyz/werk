@@ -106,6 +106,20 @@ def exercise(out, smoke, repeat, werkzeug):
         emit(closed=True)
 
 
+def idle_changes(rows):
+    """Separate changes in arena usage from glibc's directly mapped bytes."""
+    previous = None
+    for row in rows:
+        if row['round'] < 200 or not row['idle']:
+            continue
+        current = row['idle'][-1]
+        if previous is not None:
+            arena = current[6] - previous[6]
+            mapped = current[8] - previous[8]
+            yield (row['round'], arena + mapped, arena, mapped, current[9] - previous[9])
+        previous = current
+
+
 def report(path):
     with path.open() as stream:
         header, *rows, last = map(json.loads, stream)
@@ -145,6 +159,14 @@ def report(path):
         print(end, median(r['resources'][3] for r in block), *window)
     if smoke:
         return
+    changes = list(idle_changes(rows))
+    print('largest post-warmup changes, end, allocated KiB, arena KiB, mapped KiB, private KiB')
+    for label, field in (('allocated', 1), ('arena', 2)):
+        end, total, arena, mapped, private = max(changes, key=lambda change: change[field])
+        print(label, end, total/1024, arena/1024, mapped/1024, private)
+    resources = [row['resources'][:3] for row in rows[200:]]
+    ranges = [(min(values), max(values)) for values in zip(*resources)]
+    print('post-warmup ranges for descriptors, threads and mappings', *ranges)
     # Allow a full second history turnover after the 100-step undo budget.
     # Compare glibc occupancy separately from pages it can reuse or release.
     if windows[-1][3] - windows[2][3] > 2048:

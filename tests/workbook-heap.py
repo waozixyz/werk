@@ -47,7 +47,21 @@ def exercise(ledger):
         reject(lambda: probe['observe']([record], owner + 1), 'unexpected trim record')
 
 
+def check_idle_changes():
+    with (HERE / 'workbook-heap-repeat.jsonl').open() as stream:
+        _, *rows, _ = map(json.loads, stream)
+    changes = list(probe['idle_changes'](rows))
+    assert [change[0] for change in changes] == list(range(220, 601, 20))
+    end, total, arena, mapped, private = max(changes, key=lambda change: change[1])
+    assert end == 400 and total == arena == 619280
+    assert mapped == 0 and private == 668
+    end, total, arena, mapped, private = max(changes, key=lambda change: change[2])
+    assert end == 460 and arena > 1024 * 1024 and mapped == -1032 * 1024
+    assert total == -6656 and private == -96
+
+
 if __name__ == '__main__':
+    check_idle_changes()
     for name in ('release', 'werkzeug'):
         exercise(HERE / f'workbook-heap-{name}-smoke.jsonl')
     print('PASS both editors, wrong inputs, missing samples, swap and foreign trim records')

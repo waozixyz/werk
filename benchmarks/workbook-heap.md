@@ -49,3 +49,9 @@ The [compact undo smoke check](workbook-heap-compact-smoke.jsonl) used standalon
 The [standalone](workbook-heap-release-smoke.jsonl) and [Werkzeug](workbook-heap-werkzeug-smoke.jsonl) smoke checks each completed four real edits, independent file checks and two natural trims with the new history code. The two Linux binaries both contain explicit range and snapshot release. Run `python3 -B tests/workbook-heap.py` to replay them and verify rejection of mismatched launch inputs, missing samples, swapped trims and other processes' records. These short checks establish instrumentation only.
 
 The [first standalone attempt](rejected/standalone-swap-320.jsonl) stopped on process-tree swap after the idle pause at edit 320. It contains 319 completed rows and no close record. Exclude it from all memory comparisons.
+
+## Locating growth between idle checkpoints
+
+For either editor, full replay now reports the largest changes in total glibc allocations and arena use between successive idle checkpoints starting at edit 200. Each row includes the corresponding change in directly mapped glibc allocations and private memory. It also gives descriptor, thread and mapping ranges over edits 201–600. These diagnostics leave the window-based regression checks unchanged.
+
+In the historical [repeated-value trace](workbook-heap-repeat.jsonl), the largest net increase occurred between edits 380 and 400. Allocated arena bytes increased by 604.77 KiB, directly mapped bytes were unchanged and private memory rose 668 KiB. The largest arena increase occurred later, between edits 440 and 460. Arena use rose 1,025.5 KiB while directly mapped allocations fell 1,032 KiB. Net allocated space fell 6.5 KiB. Descriptor, thread and mapping counts stayed at 31, 74 and 1,393. Investigate the earlier interval for allocation ownership. These historical samples cannot identify the retaining code or establish current editor behavior.
