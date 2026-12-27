@@ -16,7 +16,9 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / 'ziran/ziran/tests/benchmarks/applications/shared-module-memory'))
-from editor_cycles import backing, finish_editor, guest_range, pilot, sample, spreadsheet_provider
+from editor_cycles import (backing, check_replacement, finish_editor, guest_range, pilot,
+                           sample, spreadsheet_provider)
+from editor_stress import focus_editor, open_editor
 from editor_lifetime import edit
 
 
@@ -82,6 +84,7 @@ def exercise(out, smoke, repeat, werkzeug):
              smoke=smoke, repeat=repeat)
         time.sleep(1)
         if werkzeug:
+            focus_editor(conn, app)
             pilot.keys(env, 'Tab', 'Tab')
         time.sleep(2)
         check_swap(proc.pid, 'startup')
@@ -116,6 +119,18 @@ def exercise(out, smoke, repeat, werkzeug):
         if not werkzeug and spreadsheet_provider(app) != provider:
             raise RuntimeError('spreadsheet provider changed during editing')
         finish_editor(conn, app)
+        if smoke and werkzeug:
+            # Re-save without typing so a blank or stale reopen cannot be
+            # hidden by replacing A1 with another number.
+            reopened = open_editor(stack, conn, env, kind, path)
+            reopened.update(kind=kind, exe=hashes['werk'])
+            if backing(reopened, hashes, guest) != image:
+                raise RuntimeError('embedded editor changed on reopen')
+            with path.open('rb') as old:
+                pilot.keys(env, 'ctrl+s')
+                check_replacement(reopened, os.fstat(old.fileno()), app['value'])
+            finish_editor(conn, reopened)
+            print('Embedded Workbook reopened and re-saved', app['value'])
         if pilot.binaries(kind) != hashes:
             raise RuntimeError(f'{editor} inputs changed during editing')
         emit(closed=True)
