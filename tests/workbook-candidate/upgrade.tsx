@@ -1,11 +1,11 @@
 // Synthetic files only. Exercise the guest protocol and the real document slots
-// with a private selection directory in place of interactive system dialogs.
+// with GTK dialogs on the private Linux display and private transfers on Moto.
 import { parseJson, print } from "ziran";
 import { decodeUtf8 } from "ziran/text/utf8";
 import { fileLibrary } from "ziran/files/workspace";
 import type { Workbook as HostBook } from "../../host/workbook";
 import { privateDocumentPath } from "ziran/private-storage/scope";
-import { access, atomicWrite, mkdir, readRegular, readText, rename, sleep } from "ziran/process/process";
+import { access, atomicWrite, env, mkdir, readRegular, readText, rename, sleep } from "ziran/process/process";
 import { createWorkbook, openWorkbook, type Workbook } from "ziran/spreadsheet/workbook";
 import { legacySheets, openLegacyJson } from "../../../../kryon/workbook/src/candidate/legacy";
 import { sortSelection } from "../../../../kryon/workbook/src/actions";
@@ -21,7 +21,8 @@ function check(ok: boolean, label: string): void {
   if (!ok) throw new Error("Upgrade failed at " + label);
 }
 const folder = fileLibrary("werkzeug-upgrade-test");
-const root = folder.root() + "/";
+const picker = env("WERK_UPGRADE_PICKER");
+const root = (picker || folder.root()) + "/";
 const exported = root + "exported.gnumeric";
 // This entry is never a production application. Even a direct launch must not
 // resolve the normal desktop profile or its WERK_DATA override.
@@ -88,7 +89,7 @@ if (fresh) {
 check(workbookSource(second, predecessor) === second, "newer JSON");
 const session = workbookSession({
   open, create: () => adapt(createWorkbook()!), privateName: "workbook.json", legacyName: "workbook.gnumeric"
-}, () => false, {
+}, () => false, picker ? undefined : {
   importFile: (_, dir, name) => {
     atomicWrite(dir + "/" + name, bytes(root + "shop.gnumeric"));
     return { state: "started", id: 1 };
@@ -100,6 +101,18 @@ const session = workbookSession({
   poll: id => ({ state: "done", name: id === 1 ? "shop.GNUMERIC" : "exported.gnumeric", text: "" })
 });
 const guest = connectGuest(session.broker);
+function choose(saveAs: boolean, expected: string): void {
+  check(guest.pick(saveAs) === "pending" && !session.move(-1), "begin transfer");
+  for (let i = 0; i < 800; i++) {
+    const status = guest.poll();
+    if (status !== "pending") {
+      check(status === expected, "picker returned " + status);
+      return;
+    }
+    sleep(25);
+  }
+  throw new Error("Picker did not finish");
+}
 function document(name: string) {
   const active = guest.open();
   if (!active || active.name !== name) throw new Error("Expected " + name);
@@ -154,11 +167,20 @@ if (fresh) {
   check(order.setCell(0, 1, 2, "4"), "edit Android JSON");
   order.evaluate();
   check(order.save(second), "save Android JSON");
-  check(guest.pick(false) === "pending" && !session.move(-1) && guest.poll() === "ready", "Open");
+  if (picker) {
+    choose(false, "cancelled");
+    check(!session.hasNext() && order.cellText(0, 1, 2) === "4", "cancelled Open");
+  }
+  choose(false, "ready");
   const imported = document("3-workbook.json");
   check(imported.setCell(0, 2, 2, "5"), "C3 edit");
   imported.evaluate();
-  check(imported.save("") && guest.pick(true) === "pending" && guest.poll() === "ready", "Save As");
+  if (picker) {
+    choose(true, "cancelled");
+    check(!access(exported) && imported.cellText(0, 2, 2) === "5", "cancelled Save As");
+  }
+  check(imported.save(""), "save import");
+  choose(true, "ready");
   sortDocument();
 } else {
   check(session.move(1), "reopen sort");

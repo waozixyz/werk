@@ -13,8 +13,10 @@ and navigates four documents. The guest sorts rows, pastes a formula copied
 before sorting and releases obsolete ranges. The test checks unchanged source
 bytes, the complete edited Android JSON, styled blanks, hidden rows, tab color,
 shared formulas, literal text, cross-sheet values, exported bytes and restart.
-The transfer callbacks use private selections. This does not change the
-production engine or remove any package dependencies.
+Linux cancels and then completes both Open and Save As in the GTK file
+chooser. On Moto the transfer callbacks use private files, so the system
+picker and its recent documents remain untouched. The production engine and
+package dependencies stay unchanged.
 
 After a successful Linux run, `./moto.sh` packages the same ZX image for the USB
 Moto e6 play. It takes the device lock, refuses an existing test installation,
