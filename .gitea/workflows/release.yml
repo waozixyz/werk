@@ -1,22 +1,35 @@
-name: Tag a release
+name: Check the release and tag new versions
 on:
   push:
     branches: [master]
-    paths: [CHANGELOG.md]
 jobs:
+  check:
+    if: github.repository == 'waozi/werkzeug' && !github.event.deleted
+    runs-on: build-native
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python3 -B tests/release-workflow.py
+      - id: release
+        run: |
+          set -eu
+          tag=$(python3 release/version.py new-tag)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
   tag:
-    if: github.repository == 'waozi/werkzeug'
+    needs: check
+    if: needs.check.outputs.tag != ''
     runs-on: build-native
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
       - name: Tag the new dated release on master
-        run: |
-          set -eu
-          tag=$(python3 release/version.py new-tag)
-          if [ -n "$tag" ]; then
-            git push origin "HEAD:refs/tags/$tag"
-          fi
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
+        run: git push origin "HEAD:refs/tags/$TAG"

@@ -233,7 +233,8 @@ the same disposable profile to open Home, Workbook and Pass offline.
 
 ## CI and releases
 
-Pushes to `master` and pull requests targeting it run Linux on both architectures,
+Gitea checks the release scripts on every push to `master`. The GitHub mirror
+runs builds on `master` and pull requests targeting it, covering Linux on both architectures,
 the browser build and a universal Android build. CI checks the Linux packages on
 bare Ubuntu, repeats a synthetic upgrade and checks both Android architectures.
 It caches pinned dependencies separately from the application commit. Ordinary
@@ -253,7 +254,8 @@ builds have no signing step and cannot publish.
    save, a successful retry and reopening `document.gnumeric`.
 4. Correct the changelog if anything is not kept, or fix it first.
 5. For an authorized release, move the changes into `## [X.Y.Z] - YYYY-MM-DD`,
-   run `./update_version.sh` and push the release commit to Gitea master.
+   run `./update_version.sh` and push the release commit to Gitea master. The
+   script advances the Android version code once when the app version changes.
    The Gitea workflow tags that commit once. As soon as the tag reaches the
    GitHub mirror, CI builds all targets including the two separate Android APKs.
    Only after every platform passes does it sign the APKs, verify the original

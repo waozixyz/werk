@@ -30,6 +30,21 @@ class Release(unittest.TestCase):
             with self.assertRaises(ValueError):
                 version.release_notes(invalid, '1.2.3')
 
+    def test_version_update_increments_android_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'version.ts').write_text('export const version = "1.2.2";\n')
+            (root / 'Makefile').write_text('VERSION_CODE ?= 42\n')
+            (root / 'CHANGELOG.md').write_text(self.held)
+            with self.assertRaises(ValueError):
+                version.update_version(root)
+            self.assertEqual(version.app_version(root), '1.2.2')
+            (root / 'CHANGELOG.md').write_text(self.ready)
+            version.update_version(root)
+            version.update_version(root)
+            self.assertEqual(version.app_version(root), '1.2.3')
+            self.assertEqual((root / 'Makefile').read_text(), 'VERSION_CODE ?= 43\n')
+
     def test_only_the_same_tag_on_both_servers(self):
         sha = 'a' * 40
         ref = 'refs/tags/v1.2.3'
