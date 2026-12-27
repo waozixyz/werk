@@ -6,7 +6,7 @@ sequence = 1
 ui = true
 
 [dependencies]
-"kryon/workbook" = "b91c64262d90a0018f9d98e01173151352b7389b"
+"kryon/workbook" = "06c87a145483840294c282c30c3dfcf91b1f613e"
 "waozi/entity" = "ba2defdc959a747c2a441af221bf0263a5845403"
 "waozi/taskmgr" = "ecb2fb03a1623189652b82457f9ae9f987c13ee4"
 "ziran/app" = "3bdeacced203c5457c2e40cb97b7bf3c39714ae7"
