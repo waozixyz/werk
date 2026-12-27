@@ -27,10 +27,14 @@ def release_notes(text, version):
     return notes
 
 
-def new_tag(previous, current, version):
+def new_tag(previous, current, version, retry=''):
     heading = HEADING.search(current)
     old = HEADING.search(previous)
-    if not heading or not heading[2] or (old and old[2] and old[1] == heading[1]):
+    # A corrected release can be requested again before its tag exists. The
+    # workflow's non-forced push can never replace an existing tag.
+    if retry and retry != 'v' + version:
+        raise ValueError('Release-As must match the application version')
+    if not retry and (not heading or not heading[2] or (old and old[2] and old[1] == heading[1])):
         return ''
     release_notes(current, version)
     if old and tuple(map(int, version.split('.'))) < tuple(map(int, old[1].split('.'))):
@@ -83,7 +87,8 @@ if __name__ == '__main__':
     if sys.argv[1] == 'update':
         update_version(ROOT)
     elif sys.argv[1] == 'new-tag':
-        tag = new_tag(git('show', 'HEAD^:CHANGELOG.md'), changelog, app_version())
+        retry = git('log', '-1', '--format=%(trailers:key=Release-As,valueonly)')
+        tag = new_tag(git('show', 'HEAD^:CHANGELOG.md'), changelog, app_version(), retry)
         if tag and git('show', 'HEAD^:version.ts') != (ROOT / 'version.ts').read_text().strip():
             if android_code((ROOT / 'Makefile').read_text()) <= android_code(git('show', 'HEAD^:Makefile')):
                 raise ValueError('New releases require an increased Android version code')

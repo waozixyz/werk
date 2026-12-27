@@ -10,19 +10,25 @@ import sys
 
 SERVER = 'https://git.waozi.xyz/'
 APP = Path(__file__).resolve().parents[1]
+GUESTS = ('waozi/auth', 'waozi/taskmgr', 'kryon/clock', 'kryon/workbook')
 
 
 def git(folder, *command):
     return subprocess.check_output(['git', '-C', folder, *command], text=True).strip()
 
 
-def take(folder, name, commit):
-    if not re.fullmatch(r'(?:ziran|waozi|kryon)/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*', name) or not re.fullmatch('[a-f0-9]{40}', commit):
+def take(folder, name, commit, extra=()):
+    if not re.fullmatch(r'(?:ziran|waozi|kryon)/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*', name):
         raise ValueError(f'Invalid dependency {name} at {commit}')
+    revisions = [commit, *sorted(set(extra) - {commit})]
+    if not all(re.fullmatch('[a-f0-9]{40}', sha) for sha in revisions):
+        raise ValueError(f'Invalid revision for {name}')
     folder.mkdir(parents=True, exist_ok=True)
     git(folder, 'init', '-q')
-    git(folder, 'fetch', '-q', '--depth=1', SERVER + name + '.git', commit)
-    git(folder, 'checkout', '-q', '--detach', 'FETCH_HEAD')
+    git(folder, 'fetch', '-q', '--depth=1', SERVER + name + '.git', *revisions)
+    git(folder, 'checkout', '-q', '--detach', commit)
+    for sha in revisions[1:]:
+        git(folder, 'cat-file', '-e', sha + '^{tree}')
     if git(folder, 'rev-parse', 'HEAD') != commit:
         raise SystemExit(f'{name} is not at {commit}')
 
@@ -49,6 +55,15 @@ def dependencies(tree, modules, pins, packages):
     return planned
 
 
+def guest_revisions(locks):
+    # Ziran installs each guest from its own exact trees, even for linked modules.
+    revisions = {}
+    for lock in locks:
+        for name, record in lock['packages'].items():
+            revisions.setdefault(name, set()).add(record['commit'])
+    return revisions
+
+
 def main():
     root = Path(sys.argv[1]).resolve()
     sdk = root / 'ziran'
@@ -57,7 +72,12 @@ def main():
     packages = json.loads((APP / 'ziran.lock').read_text())['packages']
     planned = dependencies(git(sdk, 'ls-tree', '-r', 'HEAD'), (sdk / '.gitmodules').read_text(), pins, packages)
     with ThreadPoolExecutor(max_workers=8) as pool:
-        jobs = [pool.submit(take, root / path, name, commit) for path, (name, commit) in planned.items()]
+        guests = [pool.submit(take, root / path, *planned.pop(path)) for path in GUESTS]
+        for job in guests:
+            job.result()
+        extra = guest_revisions(json.loads((root / path / 'ziran.lock').read_text()) for path in GUESTS)
+        jobs = [pool.submit(take, root / path, name, commit, extra.get(name, ()))
+                for path, (name, commit) in planned.items()]
         for job in jobs:
             job.result()
 

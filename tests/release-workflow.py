@@ -30,6 +30,14 @@ class Release(unittest.TestCase):
             with self.assertRaises(ValueError):
                 version.release_notes(invalid, '1.2.3')
 
+    def test_corrected_release_needs_explicit_matching_request(self):
+        self.assertEqual(version.new_tag(self.ready, self.ready, '1.2.3'), '')
+        self.assertEqual(version.new_tag(self.ready, self.ready, '1.2.3', 'v1.2.3'), 'v1.2.3')
+        with self.assertRaises(ValueError):
+            version.new_tag(self.ready, self.ready, '1.2.3', 'v1.2.4')
+        with self.assertRaises(ValueError):
+            version.new_tag(self.held, self.held, '1.2.3', 'v1.2.3')
+
     def test_version_update_increments_android_once(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -76,6 +84,17 @@ url = https://git.waozi.xyz/ziran/ziran-compiler.git'''
                                 'ziran/modules/spreadsheet': ('ziran/spreadsheet', 'sheet'), 'waozi/auth': ('waozi/auth', 'auth')})
         with self.assertRaises(ValueError):
             source.dependencies(tree, modules, {'waozi/werkzeug': 'stale'}, packages)
+
+    def test_shared_module_keeps_guest_trees(self):
+        current, older, second = 'a' * 40, 'b' * 40, 'c' * 40
+        locks = [{'packages': {'ziran/json': {'commit': sha}}} for sha in [older, older, second, current]]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(source, 'git', return_value=current) as git:
+            source.take(Path(tmp), 'ziran/json', current, source.guest_revisions(locks)['ziran/json'])
+            fetch, = [call.args for call in git.call_args_list if call.args[1] == 'fetch']
+            self.assertEqual(fetch[-3:], (current, older, second))
+            git.assert_any_call(Path(tmp), 'checkout', '-q', '--detach', current)
+            for sha in [older, second]:
+                git.assert_any_call(Path(tmp), 'cat-file', '-e', sha + '^{tree}')
 
     def test_release_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
