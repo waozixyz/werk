@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Linux Task Manager excludes driver reservations from NVIDIA video memory usage on supported systems.
+
 - Embedded Workbook can rename, duplicate, move, delete and color sheet tabs.
 
 - Linux reports failed tool saves on window close and clears the failure after a successful retry.
