@@ -13,7 +13,7 @@ import { connectGuest } from "../../../../kryon/workbook/tests/candidate/guest";
 import { dataTree } from "../../host/data";
 import { workbookSession } from "../../host/workbook";
 import { workbookSource } from "../../host/workbook-storage";
-import { old, shop, android, extended, waterfall, customIcons, histogram, sunburst } from "./build/fixtures";
+import { old, shop, android, extended, waterfall, customIcons, histogram, sunburst, regionMap } from "./build/fixtures";
 
 function check(ok: boolean, label: string): void {
   if (!ok) throw new Error("Upgrade failed at " + label);
@@ -133,7 +133,7 @@ function rejectLossyImport(): void {
   check(cached.fileBytes(path) === null, "unsupported chart export refused");
   cached.free();
   rejectImport(path, waterfall);
-  for (const input of [customIcons, histogram, sunburst]) {
+  for (const input of [customIcons, histogram, sunburst, regionMap]) {
     const source = slot("extension.xlsx");
     atomicWrite(source, input);
     const book = openWorkbook(bytes(source), source);
@@ -142,7 +142,8 @@ function rejectLossyImport(): void {
         "custom rating icons");
     } else {
       const chart = book.chart(0, 0)?.plots[0];
-      check(input === histogram ? chart?.underflow === 0 && chart.overflow === 5 :
+      if (input === regionMap) check(chart?.kind === "regionMap" && !!chart.geography, "offline region map");
+      else check(input === histogram ? chart?.underflow === 0 && chart.overflow === 5 :
         chart?.kind === "sunburst" && chart.series[0].labels.length === 6, "extended chart data");
     }
     book.free();

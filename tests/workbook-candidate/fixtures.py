@@ -21,7 +21,7 @@ fixture(cached, '<drawing r:id="r1"/>', 'cached')
 with Path('build/fixtures.ts').open('a') as output:
     output.write(f'export const extended = new Uint8Array({list(wrapped_rules())});\n')
     output.write(f'export const waterfall = new Uint8Array({list(cached.getvalue())});\n')
-    for name in ['customIcons', 'histogram', 'sunburst']:
+    for name in ['customIcons', 'histogram', 'sunburst', 'regionMap']:
         data = BytesIO()
         if name == 'customIcons':
             fixture(data, custom_rules())

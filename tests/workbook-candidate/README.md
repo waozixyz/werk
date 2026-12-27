@@ -6,7 +6,7 @@ Xvfb display provided by `tools/private-app`. The test uses the adjacent
 `kryon/workbook` checkout for the guest, editor and legacy JSON conversion.
 `fixtures.py` embeds the three synthetic samples in the Workbook plan and generated
 XLSX files with wrapped and custom x14 rules, a cached waterfall subtotal,
-histogram limits and a multilevel sunburst.
+histogram limits, a multilevel sunburst and offline region boundaries.
 Generated files and the interpreter cache stay in `build/`.
 
 Two launches share a private test directory. The real Werkzeug session opens
