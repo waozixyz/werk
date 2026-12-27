@@ -5,9 +5,6 @@ app=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$1"
 out=$(cd "$1" && pwd)
 cd "$app"
-# Workbook calculates with this engine where Gnumeric doesn't run.
-export WORKBOOK_ENGINE_DIR=${WORKBOOK_ENGINE_DIR:-"$app/../../kryon/workbook/engine"}
-test -f "$WORKBOOK_ENGINE_DIR/workbook__engine.c" || { echo "missing $WORKBOOK_ENGINE_DIR/workbook__engine.c" >&2; exit 1; }
 make site all
 cp build/werkzeug-site.zip "$out/werk-web.zip"
 ../../ziran/ziran inspect build/werkzeug.zx > /dev/null

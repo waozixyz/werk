@@ -23,6 +23,7 @@ deb=out/werk_${version}_$arch.deb
 for field in Package:werk Version:"$version" Architecture:"$arch"; do
     test "$(dpkg-deb -f "$deb" "${field%:*}")" = "${field#*:}"
 done
+if dpkg-deb -f "$deb" Depends | grep -Ei "gnumeric|goffice|libspreadsheet|libgsf"; then exit 1; fi
 dpkg-deb -x "$deb" 'deb prefix'
 tar -xzf "out/werk-linux-$arch.tar.gz"
 tar -xzf "out/pass-cli-linux-$arch.tar.gz"
@@ -33,17 +34,9 @@ cmp "pass-cli-linux-$arch/pass" "$root/build/pass"
 test "$("pass-cli-linux-$arch/pass" --version)" = "pass $version"
 export prefix="$work/deb prefix/usr"
 diff -qr "$prefix" squashfs-root/usr
-# System discovery must not mask missing packaged formula or chart plugins.
-plugins="$prefix/lib/werk/plugins"
-for source in "$(pkg-config --variable=gnumeric_libdir libspreadsheet-1.12)/plugins" \
-              "$(pkg-config --variable=libdir libgoffice-0.10)/goffice/$(pkg-config --modversion libgoffice-0.10)/plugins"; do
-    for manifest in "$source"/*/plugin.xml; do
-        plugin=${manifest%/plugin.xml}
-        grep -Fxq "$plugin" "$plugins/paths"
-        bundled="$plugins$plugin/${plugin##*/}"
-        cmp "$manifest" "$bundled/plugin.xml"
-        for module in "$plugin"/*.so; do test -s "$bundled/${module##*/}"; done
-    done
+diff -qr "$prefix/lib" "werk-linux-$arch/lib"
+for tree in "$prefix" "werk-linux-$arch" squashfs-root/usr; do
+    bash "$root/release/check-linux.sh" "$tree"
 done
 cmp squashfs-root/xyz.waozi.werk.desktop "$prefix/share/applications/xyz.waozi.werk.desktop"
 cmp squashfs-root/werk.png "$prefix/share/icons/hicolor/512x512/apps/werk.png"
@@ -55,6 +48,5 @@ export PATH="$prefix/bin:/usr/bin:/bin" XDG_DATA_DIRS="$prefix/share"
 desktop-file-validate "$prefix"/share/applications/*.desktop
 update-desktop-database "$prefix/share/applications"
 update-mime-database "$prefix/share/mime"
-# A duplicate GOffice resource is a GLib critical even if the window paints.
 export G_DEBUG=fatal-criticals
 xvfb-run -a -s '-screen 0 1024x900x24 -nolisten tcp' python3 "$root/tests/linux-install.py" "$arch"

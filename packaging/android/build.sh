@@ -52,7 +52,6 @@ case "$edition" in
         ;;
 esac
 
-C_INCLUDE_PATH="${WORKBOOK_ENGINE_DIR:-$root/../harmony/harmony/native/linux/sessions}${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}" \
 ZIRAN_ANDROID_APK="$apk" \
 ZIRAN_ANDROID_MANIFEST="$manifest" \
 ZIRAN_ANDROID_RES="$here/res" \
