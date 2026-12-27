@@ -6,6 +6,7 @@ for GDB to attach to the disposable editor processes on this private X server.
 from contextlib import contextmanager, ExitStack
 import csv
 import io
+import json
 import os
 from pathlib import Path
 import signal
@@ -17,7 +18,7 @@ import time
 BENCH = Path(__file__).resolve().parents[3] / 'ziran/tests/benchmarks/applications/shared-module-memory'
 sys.path.insert(0, str(BENCH))
 import baseline_pilot as pilot
-from editor_cycles import backing, guest_range
+from editor_cycles import backing, guest_range, spreadsheet_provider
 from editor_stress import close
 
 
@@ -88,6 +89,8 @@ def launch(stack, conn, env, kind, path, hashes, guest):
     app = dict(kind=kind, env=env, path=path, proc=proc, start=time.monotonic())
     pilot.opened(conn, app, previous)
     app['exe'] = pilot.digest(Path('/proc')/str(proc.pid)/'exe')
+    if app['exe'] != hashes['ziran-ui' if kind == 'A' else 'werk']:
+        raise RuntimeError('editor executable changed during launch')
     if kind == 'B' or 'ZIRAN_SHARE_IMAGE' in env:
         app['image'] = backing(app, hashes, guest)[:2]
     else:
@@ -124,9 +127,17 @@ def check_rows(app, value, marker):
 def exercise(order, sharing):
     print('order', order, 'sharing', sharing, flush=True)
     hashes, guest = pilot.binaries('AB'), guest_range()
+    provider = None
     with tempfile.TemporaryDirectory() as tmp, pilot.server() as (name, conn), ExitStack() as stack:
         def reopen(app):
-            return launch(stack, conn, app['env'], app['kind'], app['path'], hashes, guest)
+            nonlocal provider
+            current = launch(stack, conn, app['env'], app['kind'], app['path'], hashes, guest)
+            if current['kind'] == 'A':
+                mapped = spreadsheet_provider(current)
+                if provider is not None and provider != mapped:
+                    raise RuntimeError('spreadsheet provider changed between launches')
+                provider = mapped
+            return current
 
         def start(kind, seed):
             env = pilot.profile(Path(tmp)/str(seed), name)
@@ -184,9 +195,12 @@ def exercise(order, sharing):
         close(conn, live)
         check_rows(live, 79, 43)
         pilot.check(peer['env'], peer['path'], 83)
+        if spreadsheet_provider(control) != provider or pilot.binaries('AB') != hashes:
+            raise RuntimeError('inputs changed during interaction checks')
         close(conn, control)
         pilot.check(control['env'], control['path'], 97)
         print('interaction, recalculation close and interrupted save passed', flush=True)
+        return dict(hashes=hashes, provider=provider)
 
 
 if __name__ == '__main__':
@@ -195,6 +209,11 @@ if __name__ == '__main__':
     os.umask(0o077)
     for key in ('ZX_BENCH_STATIC_IMAGE', 'ZX_BENCH_BORROW_GUEST', 'ZIRAN_SHARE_IMAGE'):
         os.environ.pop(key, None)
+    inputs = None
     for enabled in (False, True):
         for launch_order in ('AB', 'BA'):
-            exercise(launch_order, enabled)
+            current = exercise(launch_order, enabled)
+            if inputs is not None and inputs != current:
+                raise RuntimeError('inputs changed between interaction cases')
+            inputs = current
+    print(json.dumps(inputs, sort_keys=True))
