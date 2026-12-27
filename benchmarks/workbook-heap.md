@@ -57,3 +57,15 @@ For either editor, full replay now reports the largest changes in total glibc al
 In the historical [repeated-value trace](workbook-heap-repeat.jsonl), the largest net increase occurred between edits 380 and 400. Allocated arena bytes increased by 604.77 KiB, directly mapped bytes were unchanged and private memory rose 668 KiB. The largest arena increase occurred later, between edits 440 and 460. Arena use rose 1,025.5 KiB while directly mapped allocations fell 1,032 KiB. Net allocated space fell 6.5 KiB. Descriptor, thread and mapping counts stayed at 31, 74 and 1,393. Investigate the earlier interval for allocation ownership. These historical samples cannot identify the retaining code or establish current editor behavior.
 
 A [second standalone attempt](rejected/standalone-swap-399.jsonl) with the rebuilt Workbook and provider `f2b690a2` detected process-tree swap after editing cell A1 at round 399. It has 398 complete rounds and no close record. Neither incomplete attempt enters the results.
+
+## Migrated engine traces
+
+The first complete standalone ledger on the shared Spreadsheet engine is [workbook-heap-engine-1227.jsonl](workbook-heap-engine-1227.jsonl). Its `provider` record is the mapped image itself, digest `53ffa50b`, matching the launch `workbook.zx` hash; launcher and renderer hashes are in the header. It completed 600 edits and all 30 natural idle trims with zero sampled swap and a clean close. One earlier attempt was rejected for a missed idle trim while a coverage suite saturated the CPU (`rejected/engine-idle-trim-20.jsonl`), and another for a transient child exiting mid-sample before the samplers learned to resample; it kept no rows.
+
+| Median KiB | 100 | 200 | 300 | 400 | 500 | 600 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Active private | 100,428 | 105,266 | 104,876 | 103,784 | 104,018 | 103,852 |
+| Post-trim private | 94,280 | 94,176 | 93,536 | 91,620 | 92,712 | 92,012 |
+| Allocated | 135,555 | 135,494 | 135,133 | 135,152 | 135,163 | 135,176 |
+
+From windows three to six, median allocated bytes rose 43 KiB, far below the 2 MiB regression gate, and median post-trim private memory fell by over 1.5 MiB. The largest post-warmup change between idle checkpoints was +131.6 KiB of arena with private memory down 392 KiB. Descriptor, thread and mapping ranges over edits 201–600 were 30–31, 37 and 1,226. This ledger is comparable only within itself: earlier ledgers used the Gnumeric provider and different inputs.
