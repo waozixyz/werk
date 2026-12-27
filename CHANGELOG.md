@@ -11,7 +11,7 @@
 - Linux reports failed tool saves on window close and clears the failure after a successful retry.
 - Android Workbook opens compressed files with shared formulas and recalculates references to quoted sheet names.
 - Workbook accepts browser download handoffs without showing a transfer error.
-- Linux Workbook avoids registering chart resources twice when system plugins are installed.
+- Linux Workbook promptly releases discarded undo and clipboard data and avoids registering chart resources twice.
 - Browser tools reopen offline once the first download completes. A damaged update leaves the working version intact.
 - Browser startup reports a missing runtime without treating unavailable images or sign-in as a launch failure.
 - Browser Workbook opens saved spreadsheets with partial formatting and keeps literal text intact in the grid, CSV and Gnumeric files.

@@ -1,17 +1,18 @@
-# Standalone Workbook memory after repeated edits
+# Workbook memory after repeated edits in Linux editors
 
 Run from Werkzeug with the current sibling Linux Ziran and Workbook builds, the editor benchmark dependencies, glibc with `mallinfo2` and a C compiler.
 
 ```sh
 python3 -B benchmarks/workbook-heap.py --run benchmarks/new-heap.jsonl
 python3 -B benchmarks/workbook-heap.py benchmarks/new-heap.jsonl
+python3 -B benchmarks/workbook-heap.py --run --werkzeug benchmarks/new-guest.jsonl
 ```
 
 Warm the standalone renderer before starting. New `provider` records identify the native Gnumeric library actually mapped at launch by cache key and SHA-256. The driver also checks the mapping against its device and inode. A changed provider or a changed launcher, renderer or Workbook image invalidates a run. Earlier ledgers lack this provider field and are only comparable within their original measurements.
 
-Use `--run --smoke` with a fresh filename for four edits and two idle checkpoints. It checks instrumentation only. The full test edits A1 and verifies A1 and its dependent B1 through an independent file conversion on every save. It uses private Xvfb and a synthetic Gnumeric file. It opts only the disposable standalone launch into `ZIRAN_SHARE_IMAGE=1`, verifies the sealed image mapping and checks that the process closes and the last save survives. No guest or other editor runs in this measurement.
+Use `--run --smoke` with a fresh filename for four edits and two idle checkpoints. It checks instrumentation only. The full test edits A1 and verifies A1 and its dependent B1 through an independent file conversion on every save. It uses private Xvfb and a synthetic Gnumeric file. It opts only the disposable standalone launch into `ZIRAN_SHARE_IMAGE=1`, verifies the sealed image mapping and checks that the process closes and the last save survives. Use `--werkzeug` to launch the native host with its embedded guest and the same edits and idle checkpoints. The driver locates the exact guest bytes in the executable and verifies the read-only mapping and both file hashes. Each run starts one editor. The native host includes the spreadsheet adapter, so only standalone runs record a separate provider.
 
-`workbook-trim.c` forwards the existing `malloc_trim` calls from the X11 event pump. It adds no trim, background sampler or application code. The temporary probe is preloaded for the launcher and runs its measurements only for `workbook.zx`. The native pump normally trims after one quiet second. Each block of 20 edits ends with two seconds of idle time. Any trim observed during active editing is recorded separately. The 600 edits cover six turnovers of the 100-step undo budget for this two-cell document.
+`workbook-trim.c` forwards the existing `malloc_trim` calls from the X11 event pump. It adds no trim, background sampler or application code. The temporary probe measures only the selected `workbook.zx` or `werk` process. The driver checks the PID of every record and checks for swap across the process tree at startup, after each edit and after each idle pause. The native pump normally trims after one quiet second. Each block of 20 edits ends with two seconds of idle time. Any trim observed during active editing is recorded separately. The 600 edits cover six turnovers of the 100-step undo budget for this two-cell document.
 
 ## Reading a ledger
 
@@ -42,3 +43,9 @@ An exploratory allocation trace saw additional small `gpu_image_create` buffers 
 The final two windows are consistent with a short plateau. Active private medians decreased by 114 and 94 KiB respectively. Allocated medians changed by +103 and −30 KiB. This supports reclamation of transient resident pages and a smaller, persistent allocation increase over the wider interval. It does not establish an indefinite plateau or a production leak. No additional trimming, undo reduction or loader change is justified by these samples.
 
 The [compact undo smoke check](workbook-heap-compact-smoke.jsonl) used standalone Workbook `9e34706e` and Gnumeric provider `a3a976f7`. All four edits survived independent readback and both idle checks had zero sampled swap. Replay with `python3 -B benchmarks/workbook-heap.py benchmarks/workbook-heap-compact-smoke.jsonl`. Four edits cannot establish a plateau or a reduction in total private memory.
+
+## Matching the two editor paths
+
+The [standalone](workbook-heap-release-smoke.jsonl) and [Werkzeug](workbook-heap-werkzeug-smoke.jsonl) smoke checks each completed four real edits, independent file checks and two natural trims with the new history code. The two Linux binaries both contain explicit range and snapshot release. Run `python3 -B tests/workbook-heap.py` to replay them and verify rejection of mismatched launch inputs, missing samples, swapped trims and other processes' records. These short checks establish instrumentation only.
+
+The [first standalone attempt](rejected/standalone-swap-320.jsonl) stopped on process-tree swap after the idle pause at edit 320. It contains 319 completed rows and no close record. Exclude it from all memory comparisons.

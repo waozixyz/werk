@@ -1,6 +1,6 @@
-"""Measure native standalone Workbook's existing idle trims on private Xvfb.
+"""Measure existing idle trims in either Linux Workbook editor on private Xvfb.
 
-python3 -B benchmarks/workbook-heap.py --run <fresh.jsonl>
+python3 -B benchmarks/workbook-heap.py --run [--werkzeug] <fresh.jsonl>
 Omit --run to replay the regression. --smoke only checks instrumentation.
 """
 import argparse
@@ -16,7 +16,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / 'ziran/tests/benchmarks/applications/shared-module-memory'))
-from editor_cycles import backing, finish_editor, pilot, sample, spreadsheet_provider
+from editor_cycles import backing, finish_editor, guest_range, pilot, sample, spreadsheet_provider
 from editor_lifetime import edit
 
 
@@ -32,7 +32,12 @@ def observe(log, pid):
     return records
 
 
-def exercise(out, smoke, repeat):
+def check_swap(pid, checkpoint):
+    if any(pilot.rollup(p)['SwapPss'] for p in pilot.tree(pid)):
+        raise RuntimeError(f'swap at {checkpoint}')
+
+
+def exercise(out, smoke, repeat, werkzeug):
     def emit(**data):
         print(json.dumps(data), file=out, flush=True)
 
@@ -42,22 +47,36 @@ def exercise(out, smoke, repeat):
         log.touch(mode=0o600)
         subprocess.run(['cc', '-std=c99', '-O2', '-Wall', '-Wextra', '-Werror', '-fPIC', '-shared',
                         HERE/'workbook-trim.c', '-o', probe, '-ldl'], check=True)
-        env = pilot.profile(Path(tmp)/'standalone', name)
-        pilot.native_environment(env)
-        path = pilot.fixture(env, 'A', 17)
-        launch = dict(env, LD_PRELOAD=str(probe), WORKBOOK_TRIM_LOG=str(log), ZIRAN_SHARE_IMAGE='1')
-        cmd = [pilot.ROOT/'build/ziran-compile', 'run', 'build/workbook.zx', '--', path]
-        hashes = pilot.binaries('A')
-        proc = stack.enter_context(pilot.process(cmd, cwd=pilot.A, env=launch))
-        app = dict(kind='A', proc=proc, path=path, env=env, start=time.monotonic())
+        kind = 'B' if werkzeug else 'A'
+        editor = 'werkzeug' if werkzeug else 'standalone'
+        env = pilot.profile(Path(tmp)/editor, name)
+        if not werkzeug:
+            pilot.native_environment(env)
+        path = pilot.fixture(env, kind, 17)
+        hashes = pilot.binaries(kind)
+        guest = guest_range() if werkzeug else None
+        launch = dict(env, LD_PRELOAD=str(probe), WORKBOOK_TRIM_LOG=str(log),
+                      WORKBOOK_TRIM_TARGET='werk' if werkzeug else 'workbook.zx')
+        if werkzeug:
+            cmd = [pilot.HOST, '--app', 'workbook']
+        else:
+            launch['ZIRAN_SHARE_IMAGE'] = '1'
+            cmd = [pilot.ROOT/'build/ziran-compile', 'run', 'build/workbook.zx', '--', path]
+        proc = stack.enter_context(pilot.process(cmd, cwd=pilot.B if werkzeug else pilot.A, env=launch))
+        app = dict(kind=kind, proc=proc, path=path, env=env, start=time.monotonic())
         pilot.opened(conn, app, set())
         app['exe'] = pilot.digest(Path('/proc')/str(proc.pid)/'exe')
-        if hashes['ziran-ui'] != app['exe']:
-            raise RuntimeError('warm the renderer before measuring heap usage')
-        provider = spreadsheet_provider(app)
-        image = backing(app, hashes, None)
-        emit(hashes=hashes, provider=provider, image=image, pid=proc.pid, smoke=smoke, repeat=repeat)
+        if hashes['werk' if werkzeug else 'ziran-ui'] != app['exe']:
+            raise RuntimeError('executable changed at startup')
+        provider = None if werkzeug else spreadsheet_provider(app)
+        image = backing(app, hashes, guest)
+        emit(editor=editor, hashes=hashes, provider=provider, image=image, pid=proc.pid,
+             smoke=smoke, repeat=repeat)
+        time.sleep(1)
+        if werkzeug:
+            pilot.keys(env, 'Tab', 'Tab')
         time.sleep(2)
+        check_swap(proc.pid, 'startup')
         stream = stack.enter_context(log.open())
         observe(stream, proc.pid)
         count, burst = (4, 2) if smoke else (600, 20)
@@ -67,8 +86,7 @@ def exercise(out, smoke, repeat):
             index = (i - 1) % burst + 1 if repeat else i
             prefixes = edit(conn, app, 4000 + index)
             resources = sample(app)
-            if pilot.rollup(proc.pid)['SwapPss']:
-                raise RuntimeError(f'swap during edit {i}')
+            check_swap(proc.pid, f'edit {i}')
             trims = observe(stream, proc.pid)
             idle = []
             if i % burst == 0:
@@ -76,30 +94,42 @@ def exercise(out, smoke, repeat):
                 idle = observe(stream, proc.pid)
                 if not idle:
                     raise RuntimeError(f'missing natural idle trim at {i}')
-                if backing(app, hashes, None) != image:
+                check_swap(proc.pid, f'idle {i}')
+                if backing(app, hashes, guest) != image:
                     raise RuntimeError('image changed')
             emit(round=i, resources=resources, trims=trims, idle=idle, prefixes=prefixes)
-        if spreadsheet_provider(app) != provider:
+        if not werkzeug and spreadsheet_provider(app) != provider:
             raise RuntimeError('spreadsheet provider changed during editing')
         finish_editor(conn, app)
-        if pilot.binaries('A') != hashes:
-            raise RuntimeError('standalone inputs changed during editing')
+        if pilot.binaries(kind) != hashes:
+            raise RuntimeError(f'{editor} inputs changed during editing')
         emit(closed=True)
 
 
 def report(path):
     with path.open() as stream:
         header, *rows, last = map(json.loads, stream)
+    editor = header.get('editor', 'standalone')
+    inputs = {'standalone': {'ziran-compile', 'ziran-ui', 'workbook.zx'},
+              'werkzeug': {'werk', 'workbook.zx.bin'}}
+    if editor not in inputs or set(header['hashes']) != inputs[editor]:
+        raise ValueError('editor and launch inputs disagree')
+    if 'editor' in header and bool(header['provider']) != (editor == 'standalone'):
+        raise ValueError('unexpected spreadsheet provider')
     smoke = header['smoke']
     count, burst = (4, 2) if smoke else (600, 20)
     if last != {'closed': True} or [r['round'] for r in rows] != list(range(1, count+1)):
         raise ValueError('incomplete ledger')
     for row in rows:
+        if len(row['resources']) != 4 or any(type(v) is not int or v <= 0 for v in row['resources']):
+            raise ValueError('invalid resource sample')
         if bool(row['idle']) != (row['round'] % burst == 0):
             raise ValueError('wrong idle checkpoint')
         for trim in row['trims'] + row['idle']:
-            if len(trim) != 11 or trim[5] or trim[10]:
+            if (len(trim) != 11 or trim[0] not in (0, 1) or trim[5] or trim[10]
+                    or any(type(v) is not int or v < 0 for v in trim)):
                 raise ValueError('invalid or swapped trim')
+    print(editor, 'smoke' if smoke else 'full', 'repeated' if header.get('repeat') else 'varying')
     print('end, median active private KiB, before/after trim private KiB, '
           'before/after allocated KiB, after free KiB, returned KiB')
     windows = []
@@ -127,6 +157,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('ledger', type=Path)
     parser.add_argument('--run', action='store_true')
+    parser.add_argument('--werkzeug', action='store_true', help='exercise the embedded Workbook guest')
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--repeat', action='store_true', help='cycle the first burst of values')
     args = parser.parse_args()
@@ -137,5 +168,5 @@ if __name__ == '__main__':
         for key in ('ZX_BENCH_STATIC_IMAGE', 'ZX_BENCH_BORROW_GUEST', 'ZIRAN_SHARE_IMAGE'):
             os.environ.pop(key, None)
         with args.ledger.open('x') as out:
-            exercise(out, args.smoke, args.repeat)
+            exercise(out, args.smoke, args.repeat, args.werkzeug)
     report(args.ledger)

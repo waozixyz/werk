@@ -1,0 +1,6 @@
+{"editor": "werkzeug", "hashes": {"werk": "ad895078303d715161704aa00ce5f6a780c4b79e42a192cf13169febd4883201", "workbook.zx.bin": "bc3580f35f75d6cf1bc6fb10c3d3b9544e067c15467c15845528bc3c210cd509"}, "provider": null, "image": ["fd:02", 92017478, 12058624], "pid": 3307415, "smoke": true, "repeat": false}
+{"round": 1, "resources": [34, 13, 1032, 151964], "trims": [], "idle": [], "prefixes": []}
+{"round": 2, "resources": [34, 13, 1032, 158584], "trims": [], "idle": [[1, 96710736, 21692336, 52690944, 158584, 0, 96710736, 16977840, 52690944, 143304, 0]], "prefixes": []}
+{"round": 3, "resources": [34, 13, 1032, 154296], "trims": [], "idle": [], "prefixes": []}
+{"round": 4, "resources": [34, 13, 1032, 158560], "trims": [], "idle": [[1, 95680656, 23377776, 52690944, 158560, 0, 95680656, 18626416, 52690944, 143724, 0]], "prefixes": []}
+{"closed": true}

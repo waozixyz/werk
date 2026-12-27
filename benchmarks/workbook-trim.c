@@ -45,7 +45,8 @@ int malloc_trim(size_t pad) {
         _exit(123);
     }
     const char *path = getenv("WORKBOOK_TRIM_LOG");
-    if (!path || strcmp(program_invocation_short_name, "workbook.zx") != 0) {
+    const char *target = getenv("WORKBOOK_TRIM_TARGET");
+    if (!path || !target || strcmp(program_invocation_short_name, target) != 0) {
         errno = saved;
         return trim(pad);
     }
