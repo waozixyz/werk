@@ -7,7 +7,7 @@ api = 1
 "ziran/charts" = "3fd62543316591988c70f7bfa509167fff1ad5b0"
 "ziran/private-storage" = "693fc8c722aa17ff24624fc463f17744cb30173f"
 "ziran/clipboard" = "e924a0a84a9b0737d8a74ce4567cc23040fd3ef6"
-"ziran/spreadsheet" = "d793447712479a854d0b2edcb14257c1677002aa"
+"ziran/spreadsheet" = "a764db20df5fa15c0562b7798f3f5522e9cf2075"
 "ziran/process" = "851a322b1784ee21dd57593b5a50558dec868330"
 "ziran/formula" = "ca2c6af4691026ba45171356072641a5015c6fb8"
 
