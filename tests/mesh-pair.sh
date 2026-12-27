@@ -11,7 +11,7 @@ runner='if [ "$#" -eq 1 ]; then
     gnome-keyring-daemon --start --components=secrets
     python3 tests/mesh-pair.py "$@"'
 if [ "$#" -eq 0 ]; then
-    exec ../../ziran/tools/private-app sh -eu -c "$runner" sh
+    exec ../../ziran/ziran/tools/private-app sh -eu -c "$runner" sh
 fi
 [ "$#" -eq 1 ] || exit 2
 old=$(realpath "$1")

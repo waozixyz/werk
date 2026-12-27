@@ -1,6 +1,6 @@
 # Workbook integration test
 
-Run `../../../../ziran/ziran install` here, then `./linux.sh`. Use `./linux.sh --zx`
+Run `../../../../ziran/ziran/ziran install` here, then `./linux.sh`. Use `./linux.sh --zx`
 for a quick run in the ZX interpreter. Both runs need `xdotool` and a private
 Xvfb display provided by `tools/private-app`. The test uses the adjacent
 `kryon/workbook` checkout for the guest, editor and legacy JSON conversion.

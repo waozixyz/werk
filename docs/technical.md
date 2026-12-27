@@ -147,7 +147,7 @@ deletion queued while paused only after the app restarts and resumes sync. The r
 installation and its own port mapping on exit.
 
 For a second Linux machine running a headless peer, build the Auth guest,
-then run `../../ziran/ziran build tests/mesh-client.ts --target native -o build/test-mesh-client`.
+then run `../../ziran/ziran/ziran build tests/mesh-client.ts --target native -o build/test-mesh-client`.
 This test entry point runs the same `auth` and `sync` commands as `werk`.
 Use a temporary home with its own session bus and keyring, `XDG_DATA_HOME=$HOME/data`,
 `WERK_DATA=$HOME/werk-test` and `WERK_SYNC_SERVER` pointing to the same private

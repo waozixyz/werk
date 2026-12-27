@@ -27,7 +27,7 @@ if [ "$version_code" -le 22 ]; then
     exit 2
 fi
 
-root=$(CDPATH='' cd -- "$here/../../../../ziran" && pwd)
+root=$(CDPATH='' cd -- "$here/../../../../ziran/ziran" && pwd)
 mkdir -p -- "$(dirname -- "$output")"
 
 signing=unsigned

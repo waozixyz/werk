@@ -7,7 +7,7 @@ umask 077
 export ZIRAN_ANDROID_PACKAGE=xyz.waozi.werkzeug.mesh.test
 case ${1-} in
   --build-only)
-    ZIRAN_DISTRIBUTION=direct ../../ziran/ziran build tests/mesh-moto.tsx --target zx -o build/mesh-moto.zx
+    ZIRAN_DISTRIBUTION=direct ../../ziran/ziran/ziran build tests/mesh-moto.tsx --target zx -o build/mesh-moto.zx
     python3 - <<'PY'
 import xml.etree.ElementTree as ET
 ns = 'http://schemas.android.com/apk/res/android'
@@ -15,18 +15,18 @@ ET.register_namespace('android', ns)
 policy = '{' + ns + '}networkSecurityConfig'
 config = ET.parse('packaging/android/AndroidManifest.xml').find('application').attrib[policy]
 assert config == '@xml/ziran_mesh_network_security'
-security = ET.parse('../../ziran/android/res/' + config[1:] + '.xml')
+security = ET.parse('../../ziran/ziran/android/res/' + config[1:] + '.xml')
 assert security.find('base-config').get('cleartextTrafficPermitted') == 'false'
 [local] = security.findall('domain-config')
 assert local.get('cleartextTrafficPermitted') == 'true'
 assert {d.text for d in local} == {'localhost', '127.0.0.1', '[::1]'}
 assert all(d.tag == 'domain' and d.get('includeSubdomains') == 'false' for d in local)
-manifest = ET.parse('../../ziran/android/ZxManifest.xml')
+manifest = ET.parse('../../ziran/ziran/android/ZxManifest.xml')
 manifest.find('application').set(policy, config)
 manifest.write('build/mesh-moto.xml', encoding='utf-8', xml_declaration=True)
 PY
     ZIRAN_ANDROID_ABIS=armeabi-v7a ZIRAN_ANDROID_TARGET_SDK=36 ZIRAN_ANDROID_MANIFEST="$PWD/build/mesh-moto.xml" \
-      ../../ziran/android/build.sh build "$PWD/build/mesh-moto.zx"
+      ../../ziran/ziran/android/build.sh build "$PWD/build/mesh-moto.zx"
     ;;
   --device-only) ;;
   *) echo 'Usage: mesh-moto.sh --build-only|--device-only' >&2; exit 2 ;;

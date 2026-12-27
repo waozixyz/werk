@@ -1,4 +1,4 @@
-// ../../ziran/ziran build tests/workbook-broker.ts --target native -o "$d/broker"
+// ../../ziran/ziran/ziran build tests/workbook-broker.ts --target native -o "$d/broker"
 // WERK_DATA="$d/data" "$d/broker"   # use a fresh directory for each run
 // Set SAMPLES to $HOME/plans/reference/workbook-engine/samples to include the chart fixtures.
 import { parseJson, print } from "ziran";

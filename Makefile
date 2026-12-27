@@ -1,4 +1,4 @@
-ZIRAN ?= $(abspath ../../ziran/ziran)
+ZIRAN ?= $(abspath ../../ziran/ziran/ziran)
 BUILD_DIR ?= $(CURDIR)/build
 TOOLS := pass calculator calendar gallery
 VERSION_CODE ?= 23

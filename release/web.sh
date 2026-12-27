@@ -7,6 +7,6 @@ out=$(cd "$1" && pwd)
 cd "$app"
 make site all
 cp build/werkzeug-site.zip "$out/werk-web.zip"
-../../ziran/ziran inspect build/werkzeug.zx > /dev/null
+../../ziran/ziran/ziran inspect build/werkzeug.zx > /dev/null
 cp build/werkzeug.zx "$out/werk.zx"
 python3 release/html5.py build/werkzeug-site.zip "$out/werk-html5.zip"

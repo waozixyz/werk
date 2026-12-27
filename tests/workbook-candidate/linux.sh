@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-sdk=../../../../ziran
+sdk=../../../../ziran/ziran
 python3 fixtures.py
 "$sdk/node_modules/.bin/tsc" -p .
 ZIRAN_DISTRIBUTION=direct "$sdk/ziran" build upgrade.tsx --target zx -o build/upgrade.zx

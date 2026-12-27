@@ -6,7 +6,7 @@ package=xyz.waozi.werkzeug.workbook.upgrade.test
 case ${1-} in
   ''|--build-only)
     ZIRAN_ANDROID_JOBS=${ZIRAN_ANDROID_JOBS:-1} ZIRAN_ANDROID_ABIS=armeabi-v7a \
-      ZIRAN_ANDROID_PACKAGE="$package" ../../../../ziran/android/build.sh build "$PWD/build/upgrade.zx"
+      ZIRAN_ANDROID_PACKAGE="$package" ../../../../ziran/ziran/android/build.sh build "$PWD/build/upgrade.zx"
     ;;
   --device-only) ;;
   *) echo 'Usage: moto.sh [--build-only|--device-only]' >&2; exit 2 ;;

@@ -12,7 +12,7 @@ import tempfile
 import time
 
 APP = Path(__file__).resolve().parents[1]
-ROOT = Path(os.environ.get('ZIRAN_ROOT', APP / '../../ziran')).resolve()
+ROOT = Path(os.environ.get('ZIRAN_ROOT', APP / '../../ziran/ziran')).resolve()
 sys.path.insert(0, str(ROOT / 'tests/ui'))
 from pressed_buttons import contrast, pixels  # noqa: E402
 from snackbar import Window  # noqa: E402

@@ -1,36 +1,36 @@
 {
-  "extends": "../../ziran/tsconfig.json",
+  "extends": "../../ziran/ziran/tsconfig.json",
   "compilerOptions": {
     "paths": {
-      "@mui/material": ["../../ziran/modules/mui/material.ts"],
+      "@mui/material": ["../../ziran/ziran/modules/mui/material.ts"],
       "ziran/*": [
-        "../../ziran/modules/*"
+        "../../ziran/ziran/modules/*"
       ],
       "waozi/entity/profile": ["../entity/profile/api.ts"],
       "waozi/*": [
         "../*"
       ],
       "react": [
-        "../../ziran/modules/react/index"
+        "../../ziran/ziran/modules/react/index"
       ],
       "react-native": [
-        "../../ziran/modules/react/native.d.ts"
+        "../../ziran/ziran/modules/react/native.d.ts"
       ],
-      "@react-native-async-storage/async-storage": ["../../ziran/modules/react/async-storage.d.ts"],
-      "@react-native-community/netinfo": ["../../ziran/modules/react/netinfo.d.ts"],
-      "react-native-safe-area-context": ["../../ziran/modules/react/safe-area.d.ts"],
-      "react-native-webview": ["../../ziran/modules/react/webview.d.ts"],
-      "react-native-svg": ["../../ziran/modules/react/svg.d.ts"],
-      "react-native-screens": ["../../ziran/modules/react/screens.d.ts"],
-      "react-native-reanimated": ["../../ziran/modules/react/reanimated.d.ts"],
-      "react-native-gesture-handler": ["../../ziran/modules/react/gesture-handler.d.ts"],
-      "@react-navigation/native": ["../../ziran/modules/react/navigation.d.ts"],
-      "@react-navigation/native-stack": ["../../ziran/modules/react/navigation.d.ts"],
+      "@react-native-async-storage/async-storage": ["../../ziran/ziran/modules/react/async-storage.d.ts"],
+      "@react-native-community/netinfo": ["../../ziran/ziran/modules/react/netinfo.d.ts"],
+      "react-native-safe-area-context": ["../../ziran/ziran/modules/react/safe-area.d.ts"],
+      "react-native-webview": ["../../ziran/ziran/modules/react/webview.d.ts"],
+      "react-native-svg": ["../../ziran/ziran/modules/react/svg.d.ts"],
+      "react-native-screens": ["../../ziran/ziran/modules/react/screens.d.ts"],
+      "react-native-reanimated": ["../../ziran/ziran/modules/react/reanimated.d.ts"],
+      "react-native-gesture-handler": ["../../ziran/ziran/modules/react/gesture-handler.d.ts"],
+      "@react-navigation/native": ["../../ziran/ziran/modules/react/navigation.d.ts"],
+      "@react-navigation/native-stack": ["../../ziran/ziran/modules/react/navigation.d.ts"],
       "react-dom": [
-        "../../ziran/modules/react/dom"
+        "../../ziran/ziran/modules/react/dom"
       ],
       "react-dom/client": [
-        "../../ziran/modules/react/client"
+        "../../ziran/ziran/modules/react/client"
       ]
     }
   },
@@ -43,7 +43,7 @@
     "apps/**/*.tsx",
     "host/**/*.ts",
     "host/**/*.tsx",
-    "../../ziran/types/**/*.d.ts"
+    "../../ziran/ziran/types/**/*.d.ts"
   ],
   "exclude": [
     "modules"

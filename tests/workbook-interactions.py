@@ -15,7 +15,7 @@ import sys
 import tempfile
 import time
 
-BENCH = Path(__file__).resolve().parents[3] / 'ziran/tests/benchmarks/applications/shared-module-memory'
+BENCH = Path(__file__).resolve().parents[3] / 'ziran/ziran/tests/benchmarks/applications/shared-module-memory'
 sys.path.insert(0, str(BENCH))
 import baseline_pilot as pilot
 from editor_cycles import backing, guest_range, spreadsheet_provider

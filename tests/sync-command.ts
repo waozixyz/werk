@@ -1,4 +1,4 @@
-// ../../ziran/ziran build tests/sync-command.ts --target native -o "$d/check"
+// ../../ziran/ziran/ziran build tests/sync-command.ts --target native -o "$d/check"
 // HOME="$d" XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" WERK_DATA="$d/werk-test" "$d/check"
 import { parseJson, print, randomId } from "ziran";
 import { decodeHex } from "ziran/bytes/hex";

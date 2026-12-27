@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { chromium } from '../../../ziran/node_modules/playwright-core/index.mjs';
+import { chromium } from '../../../ziran/ziran/node_modules/playwright-core/index.mjs';
 
 export const werk = 'https://werk.waozi.xyz';
 const build = new URL('../build/', import.meta.url);

@@ -14,8 +14,8 @@ os.environ['WERK_UPGRADE_TEST_DATA'] = os.path.join(os.environ['HOME'], '.werk-u
 command = ['build/upgrade']
 if sys.argv[1:] == ['--zx']:
     os.environ['XDG_CACHE_HOME'] = os.path.abspath('build/test-cache')
-    os.environ['ZIRAN_ROOT'] = os.path.abspath('../../../../ziran')
-    command = ['../../../../ziran/build/ziran-compile', 'run', 'build/upgrade.zx']
+    os.environ['ZIRAN_ROOT'] = os.path.abspath('../../../../ziran/ziran')
+    command = ['../../../../ziran/ziran/build/ziran-compile', 'run', 'build/upgrade.zx']
 
 
 def visible(app, title):

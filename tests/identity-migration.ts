@@ -1,5 +1,5 @@
 // Build the Auth guest first, then run from Werkzeug:
-// ../../ziran/ziran build tests/identity-migration.ts --target native -o "$TMPDIR/migration"
+// ../../ziran/ziran/ziran build tests/identity-migration.ts --target native -o "$TMPDIR/migration"
 // d=$(mktemp -d)
 // HOME="$d" XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" WERK_DATA="$d/werk-test" "$TMPDIR/migration"
 // Remove the temporary directory after the run. It contains synthetic private keys.

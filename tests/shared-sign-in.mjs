@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { launchBrowser, serveWerkzeug, werk } from './web-host.mjs';
-import { ml_dsa44 } from '../../../ziran/node_modules/@noble/post-quantum/ml-dsa.js';
+import { ml_dsa44 } from '../../../ziran/ziran/node_modules/@noble/post-quantum/ml-dsa.js';
 
 const account = 'https://account.waozi.xyz';
 const peer = 'https://dew.waozi.xyz';

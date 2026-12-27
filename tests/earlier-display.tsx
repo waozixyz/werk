@@ -1,5 +1,5 @@
 // Run: ziran build tests/earlier-display.tsx --target native -o build/earlier-display
-//      ../../ziran/tools/private-app build/earlier-display
+//      ../../ziran/ziran/tools/private-app build/earlier-display
 import { print, readData, writeData } from "ziran";
 import { exit, writeError } from "ziran/process/process";
 import { createKeys } from "ziran/mesh/keys";

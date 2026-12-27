@@ -5,7 +5,7 @@ app=$(cd "$(dirname "$0")/.." && pwd)
 output=$(realpath -m "$1")
 shift
 export ZIRAN_ANDROID_ABIS="$*" ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-cd "$app/../../ziran"
+cd "$app/../../ziran/ziran"
 sh modules/audio/prepare-android.sh
 sh modules/mldsa44/prepare-android.sh
 cd "$app"
@@ -22,7 +22,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
         raise SystemExit(f'Invalid APK or unexpected native architectures: {sorted(abis)}')
 PY
 if [[ ${ZIRAN_ANDROID_EDITION:-standard} == gplay ]]; then
-    python3 ../../ziran/android/check-google-free.py --expect-google "$output"
+    python3 ../../ziran/ziran/android/check-google-free.py --expect-google "$output"
 else
-    python3 ../../ziran/android/check-google-free.py --source packaging/android "$output"
+    python3 ../../ziran/ziran/android/check-google-free.py --source packaging/android "$output"
 fi
