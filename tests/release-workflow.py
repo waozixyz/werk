@@ -102,6 +102,21 @@ url = https://git.waozi.xyz/ziran/ziran-compiler.git'''
         with self.assertRaisesRegex(ValueError, 'ziran/ziran/modules/app'):
             source.guest_revisions([lock])
 
+    def test_draft_release_is_explicit_and_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(publish, 'verify_files'), \
+                patch.object(publish, 'verify_tag', return_value=('1.2.3', 'notes')), \
+                patch.object(publish, 'git') as git, patch.object(publish.subprocess, 'run') as run:
+            run.return_value.returncode = 1
+            for trailer in ('true', ''):
+                git.return_value = trailer
+                publish.publish(Path(tmp))
+                command = run.call_args.args[0]
+                self.assertEqual(command[:4], ['gh', 'release', 'create', 'v1.2.3'])
+                self.assertEqual('--draft' in command, bool(trailer))
+            git.return_value = 'invalid'
+            with self.assertRaises(ValueError):
+                publish.publish(Path(tmp))
+
     def test_release_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

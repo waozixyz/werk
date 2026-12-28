@@ -34,9 +34,16 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('baseline', type=Path)
     parser.add_argument('successor', type=Path)
+    parser.add_argument('--version')
+    parser.add_argument('--code', type=int)
     args = parser.parse_args()
     if inspect(args.baseline.resolve()) != ('0.4.7', 21):
         parser.error('expected 0.4.7 (21) as the baseline')
-    if inspect(args.successor.resolve())[1] <= 21:
+    version, code = inspect(args.successor.resolve())
+    if args.version is not None and version != args.version:
+        parser.error('successor version differs from the release')
+    if args.code is not None and code != args.code:
+        parser.error('successor code differs from the release')
+    if code <= 21:
         parser.error('successor version code must exceed 21')
     print('Package, signer and version checks passed. Device isolation and migration remain untested.')

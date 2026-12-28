@@ -267,4 +267,9 @@ builds have no signing step and cannot publish.
    only in the Google Play edition.
    Only after every platform passes does it sign the APKs, verify the original
    certificate, generate the appcast and checksums and publish the same run's files.
-   A missing or moved tag on either server stops publication.
+   A missing or moved tag on either server stops publication. Each signed edition
+   must match the 0.4.7 certificate and the new version name and code. For phone
+   acceptance, add `Release-Draft: true` as a Git trailer on the dated release
+   commit. GitHub stages the checked assets in a draft. Keep it in draft until
+   the physical upgrade passes and publish those same verified files. Workflow
+   artifacts on the public mirror are accessible separately from the release.

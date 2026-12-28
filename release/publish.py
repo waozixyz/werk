@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 from assets import digest, names
-from version import verify_tag
+from version import git, verify_tag
 
 
 def verify_files(folder):
@@ -23,7 +23,12 @@ def publish(folder):
     tag = f'v{version}'
     if subprocess.run(['gh', 'release', 'view', tag], capture_output=True).returncode == 0:
         raise SystemExit(f'{tag} is already published')
-    subprocess.run(['gh', 'release', 'create', tag, '--verify-tag', '--title', f'Werkzeug {version}',
+    # Tag validation above binds the review request to the built commit.
+    review = git('log', '-1', '--format=%(trailers:key=Release-Draft,valueonly)')
+    if review not in ('', 'true'):
+        raise ValueError('Release-Draft must be true or omitted')
+    flags = ['--draft'] if review else []
+    subprocess.run(['gh', 'release', 'create', tag, '--verify-tag', *flags, '--title', f'Werkzeug {version}',
                     '--notes', notes, *sorted(map(str, folder.iterdir()))], check=True)
 
 
