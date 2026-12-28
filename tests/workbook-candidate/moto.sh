@@ -50,8 +50,13 @@ marker() {
     sleep 1
   done
 }
+# Android 13 reports current focus under displays, Android 9 under windows.
+focus_section=windows
+if [ "$(phone shell getprop ro.build.version.sdk)" -ge 33 ]; then
+  focus_section=displays
+fi
 chooser_focused() {
-  phone shell dumpsys window windows | grep 'mCurrentFocus=' | grep -Eq 'com[.](android|google[.]android)[.]documentsui/'
+  phone shell dumpsys window "$focus_section" | grep 'mCurrentFocus=' | grep -Eq 'com[.](android|google[.]android)[.]documentsui/'
 }
 cancel_chooser() {
   marker "Checking native $1"
