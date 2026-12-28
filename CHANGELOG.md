@@ -1,10 +1,9 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.1] - 2026-12-28
 
+- Workbook matches Excel’s 60 table styles and keeps thick and double borders.
 - Keep pending Workbook edits when Excel imports would lose maps with compressed or inline boundaries, grouped charts with cached categories, histogram limits or conditional formatting.
-## [0.5.0] - 2026-12-27
-
 - Werkzeug imports 0.4.7 Pass profiles, Auth accounts, Workbook documents and settings, keeping passwords and codes the same.
 - Home adds a clock and calendar. You can reorder tools and hide the ones you rarely use.
 - Calendar and Gallery join the toolbox, along with Task Manager on Linux and Android.
