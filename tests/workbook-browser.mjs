@@ -1,13 +1,11 @@
 // Run the isolated browser command from shared-sign-in.mjs with this filename.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { launchBrowser, serveWerkzeug, werk } from './web-host.mjs';
 
-const samples = process.env.WORKBOOK_SAMPLES || join(
-  process.env.XDG_DATA_HOME || join(homedir(), '.local/share'), 'harmony/plan-reference/reference/workbook-engine/samples');
+const samples = process.env.WORKBOOK_SAMPLES;
+if (!samples) throw new Error('Set WORKBOOK_SAMPLES to the synthetic input directory');
 const fixture = await readFile(`${samples}/browser-localstorage.json`, 'utf8');
 const legacy = await readFile(`${samples}/linux-workbook.gnumeric`);
 const key = 'kryon.workbook.v1';

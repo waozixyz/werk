@@ -1,20 +1,14 @@
-"""Embed only the named synthetic migration fixtures, never a host data directory."""
-import os
+"""Embed synthetic Workbook inputs without opening a host data directory."""
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'kryon/workbook/tests'))
+from synthetic_workbooks import draft, gnumeric
 
-data_home = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
-samples = Path(os.environ.get('WORKBOOK_SAMPLES') or data_home / 'harmony/plan-reference/reference/workbook-engine/samples')
 Path('build').mkdir(exist_ok=True)
 with Path('build/fixtures.ts').open('w') as output:
-    for name, source in [('old', 'werkzeug-0.4.7-workbook.gnumeric'),
-                         ('shop', 'linux-workbook.gnumeric'),
-                         ('android', 'android-workbook.json')]:
-        data = (samples / source).read_bytes()
-        if not 0 < len(data) <= 65536:
-            raise ValueError(source)
+    for name, data in [('old', gnumeric('werkzeug')), ('shop', gnumeric('linux')), ('android', draft(True))]:
         output.write(f'export const {name} = new Uint8Array({list(data)});\n')
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'ziran/ziran/modules/spreadsheet/tests'))
 from io import BytesIO
 from excel_extensions import fixture, wrapped_rules, custom_rules

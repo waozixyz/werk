@@ -1,6 +1,6 @@
 // ../../ziran/ziran/ziran build tests/workbook-broker.ts --target native -o "$d/broker"
 // WERK_DATA="$d/data" "$d/broker"   # use a fresh directory for each run
-// Set SAMPLES to ${XDG_DATA_HOME:-$HOME/.local/share}/harmony/plan-reference/reference/workbook-engine/samples to include the chart fixtures.
+// Set SAMPLES to a directory containing charts/charts.gnumeric and charts/charts.xlsx for chart checks.
 import { parseJson, print } from "ziran";
 import { access, env, mkdir, readText, rename } from "ziran/process/process";
 import type { SheetChart } from "ziran/spreadsheet/workbook";

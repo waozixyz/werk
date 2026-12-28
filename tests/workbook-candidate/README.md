@@ -6,7 +6,7 @@ Run `../../../../ziran/ziran/ziran install` here, then `./linux.sh`. Use `./linu
 for a quick run in the ZX interpreter. Both runs need `xdotool` and a private
 Xvfb display provided by `tools/private-app`. The test uses the adjacent
 `kryon/workbook` checkout for the guest, editor and legacy JSON conversion.
-`fixtures.py` embeds the three synthetic samples in the Workbook plan and generated
+`fixtures.py` generates three synthetic Workbook inputs and
 XLSX files with wrapped and custom x14 rules, a cached waterfall subtotal,
 histogram limits, a multilevel sunburst and offline region boundaries.
 Generated files and the interpreter cache stay in `build/`.

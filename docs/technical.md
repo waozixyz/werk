@@ -214,9 +214,11 @@ It serves the built app and account hub in an isolated browser with synthetic
 accounts and no external network access.
 Use the same command with `tests/workbook-browser.mjs` for the embedded editor.
 It exercises edits, reload, Open, cancellation, CSV and Gnumeric downloads.
-The browser test, native round trip and candidate fixture generator read synthetic
-samples from `WORKBOOK_SAMPLES`, which defaults to
-`${XDG_DATA_HOME:-$HOME/.local/share}/harmony/plan-reference/reference/workbook-engine/samples`.
+The browser and native round-trip tests require `WORKBOOK_SAMPLES`.
+Generate their inputs in a fresh temporary directory from Werkzeug with
+`export WORKBOOK_SAMPLES="$(mktemp -d)"` and
+`python3 ../../kryon/workbook/tests/synthetic_workbooks.py "$WORKBOOK_SAMPLES"`.
+The candidate tests generate their inputs directly.
 The broker and upgrade tests take an explicit `SAMPLES` directory.
 
 The landing page lives in `site/`. The build reads tool names from the app
