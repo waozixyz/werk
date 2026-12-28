@@ -47,6 +47,12 @@ function unchanged(path: string, expected: Uint8Array): void {
     if (data[i] !== expected[i]) throw new Error("Changed byte in " + path);
   }
 }
+function checkOriginals(): void {
+  unchanged(json, android);
+  unchanged(legacy, old);
+  unchanged(second, android);
+  unchanged(predecessor, old);
+}
 const migrated = slot("document.gnumeric");
 const converted = slot("2-document.gnumeric");
 const fresh = !access(json);
@@ -220,17 +226,23 @@ if (fresh) {
   const doc = document("document.gnumeric");
   check(doc.cellDisplay(0, 1, 0) === "246" && doc.setCell(0, 0, 0, "321"), "legacy open and edit");
   doc.evaluate();
+  checkOriginals();
   check(mkdir(migrated) && !doc.save(migrated), "blocked destination");
-  unchanged(json, android);
-  unchanged(legacy, old);
+  checkOriginals();
   check(rename(migrated, migrated + ".blocked") && doc.save(migrated), "retry save");
+  checkOriginals();
   check(session.move(1) && !doc.setCell(0, 0, 0, "stale"), "switch and reject stale document");
   const order = document("2-document.gnumeric");
   check(order.setCell(0, 1, 2, "4"), "edit Android JSON");
   order.evaluate();
   rejectLossyImport();
   check(order.cellText(0, 1, 2) === "4", "draft retained after refused import");
-  check(order.save(converted), "save converted document");
+  checkOriginals();
+  check(mkdir(converted) && !order.save(converted), "blocked JSON conversion");
+  checkOriginals();
+  check(order.cellText(0, 1, 2) === "4", "draft retained after failed JSON conversion");
+  check(rename(converted, converted + ".blocked") && order.save(converted), "retry JSON conversion");
+  checkOriginals();
   if (picker) {
     choose(false, "cancelled");
     check(!session.hasNext() && order.cellText(0, 1, 2) === "4", "cancelled Open");
@@ -264,8 +276,6 @@ copy.free();
 check(session.move(-1), "previous");
 const order = document("2-document.gnumeric");
 check(order.rowHidden(0, 2) && order.sheetTabColor(1)?.bgRgba === 862362111, "metadata");
-unchanged(json, android);
-unchanged(second, android);
 const reopened = openWorkbook(bytes(converted), converted);
 check(reopened.cellText(0, 1, 2) === "4", "converted edit");
 check(reopened.cellStyle(0, 4, 1)?.format === "$#,##0.00", "styled blank");
@@ -277,8 +287,7 @@ check(first.cellText(0, 1, 0) === "=A1*2" && first.cellDisplay(0, 1, 0) === "642
   first.cellText(0, 2, 0) === "hello", "0.4.7 reopen");
 check(session.move(1) && session.move(1), "return to import");
 verifyShop(fresh ? 3 : 4);
-unchanged(legacy, old);
-unchanged(predecessor, old);
+checkOriginals();
 unchanged(root + "shop.gnumeric", shop);
 folder.close();
 
