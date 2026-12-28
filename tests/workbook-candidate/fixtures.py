@@ -1,7 +1,9 @@
 """Embed only the named synthetic migration fixtures, never a host data directory."""
+import os
 from pathlib import Path
 
-samples = Path.home() / 'plans/reference/workbook-engine/samples'
+data_home = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
+samples = Path(os.environ.get('WORKBOOK_SAMPLES') or data_home / 'harmony/plan-reference/reference/workbook-engine/samples')
 Path('build').mkdir(exist_ok=True)
 with Path('build/fixtures.ts').open('w') as output:
     for name, source in [('old', 'werkzeug-0.4.7-workbook.gnumeric'),

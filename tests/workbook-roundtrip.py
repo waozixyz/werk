@@ -19,7 +19,8 @@ from Xlib.protocol.event import ClientMessage
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLES = Path.home() / 'plans/reference/workbook-engine/samples'
+data_home = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
+SAMPLES = Path(os.environ.get('WORKBOOK_SAMPLES') or data_home / 'harmony/plan-reference/reference/workbook-engine/samples')
 windows = runpy.run_path(str(ROOT / 'tests/window-class.py'))
 running = windows['running']
 mapped_window = windows['mapped_window']

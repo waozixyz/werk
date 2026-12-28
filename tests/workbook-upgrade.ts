@@ -1,6 +1,6 @@
 // From Werkzeug, use a fresh temporary directory for the binary and data.
 // ../../ziran/ziran/ziran build tests/workbook-upgrade.ts --target native -o "$d/upgrade"
-// WERK_DATA="$d" SAMPLES="$HOME/plans/reference/workbook-engine/samples" "$d/upgrade"
+// WERK_DATA="$d" SAMPLES="${XDG_DATA_HOME:-$HOME/.local/share}/harmony/plan-reference/reference/workbook-engine/samples" "$d/upgrade"
 import { print } from "ziran";
 import {
   access,
