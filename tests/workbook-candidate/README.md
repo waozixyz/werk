@@ -1,6 +1,6 @@
 # Workbook integration test
 
-Run `./cached-tree.sh` to check cached sunburst labels and source protection in a fresh temporary directory without starting the upgrade scenario.
+Run `./cached-tree.sh` to check the main lock against pinned Git manifests, cached sunburst labels, guest draft retention, export guards and source protection in a fresh temporary directory without starting the upgrade scenario.
 
 Run `../../../../ziran/ziran/ziran install` here, then `./linux.sh`. Use `./linux.sh --zx`
 for a quick run in the ZX interpreter. Both runs need `xdotool` and a private

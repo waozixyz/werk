@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Keep pending Workbook edits when Excel imports would lose maps, grouped charts, histogram limits or conditional formatting.
+- Keep pending Workbook edits when Excel imports would lose maps, grouped charts with cached categories, histogram limits or conditional formatting.
 ## [0.5.0] - 2026-12-27
 
 - Werkzeug imports 0.4.7 Pass profiles, Auth accounts, Workbook documents and settings, keeping passwords and codes the same.
