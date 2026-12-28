@@ -87,7 +87,8 @@ url = https://git.waozi.xyz/ziran/ziran-compiler.git'''
 
     def test_shared_module_keeps_guest_trees(self):
         current, older, second = 'a' * 40, 'b' * 40, 'c' * 40
-        locks = [{'packages': {'ziran/json': {'commit': sha}}} for sha in [older, older, second, current]]
+        locks = [{'packages': {'ziran/json': {'commit': sha, 'source': '../../ziran/ziran/modules/json'}}}
+                 for sha in [older, older, second, current]]
         with tempfile.TemporaryDirectory() as tmp, patch.object(source, 'git', return_value=current) as git:
             source.take(Path(tmp), 'ziran/json', current, source.guest_revisions(locks)['ziran/json'])
             fetch, = [call.args for call in git.call_args_list if call.args[1] == 'fetch']
@@ -95,6 +96,11 @@ url = https://git.waozi.xyz/ziran/ziran-compiler.git'''
             git.assert_any_call(Path(tmp), 'checkout', '-q', '--detach', current)
             for sha in [older, second]:
                 git.assert_any_call(Path(tmp), 'cat-file', '-e', sha + '^{tree}')
+
+    def test_guest_must_use_assembled_sdk(self):
+        lock = {'packages': {'ziran/app': {'commit': 'a' * 40, 'source': '../../ziran/modules/app'}}}
+        with self.assertRaisesRegex(ValueError, 'ziran/ziran/modules/app'):
+            source.guest_revisions([lock])
 
     def test_release_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:

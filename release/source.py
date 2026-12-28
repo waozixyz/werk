@@ -66,6 +66,12 @@ def guest_revisions(locks):
     revisions = {}
     for lock in locks:
         for name, record in lock['packages'].items():
+            # Install reads the lock source before applying local links. All
+            # guests live two directories below the assembled workspace root.
+            if name.startswith('ziran/'):
+                expected = '../../' + package_path(name)
+                if record.get('source') != expected:
+                    raise ValueError(f"{name} needs source {expected}, got {record.get('source')}")
             revisions.setdefault(name, set()).add(record['commit'])
     return revisions
 
