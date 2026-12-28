@@ -6,7 +6,7 @@ sequence = 1
 ui = true
 
 [dependencies]
-"kryon/workbook" = "873df1450e4e5001edbf4eb3e37dcc3d14bcb7e6"
+"kryon/workbook" = "52f75f4b089da8b8636050c108f1dda2c83057f7"
 "waozi/entity" = "ed457ecd60ed026cff9f151337796a9950583e5f"
 "waozi/taskmgr" = "5456152b4ded9987cbcb63c4a6eba9581496b220"
 "ziran/app" = "3bdeacced203c5457c2e40cb97b7bf3c39714ae7"
@@ -41,7 +41,7 @@ ui = true
 "ziran/react" = "3625f217bdcb61d391c6fe56418212226b6d6c7d"
 "ziran/rpc" = "702accb86dd0ec11960c12aae62f45045f30798b"
 "ziran/scroll" = "36c4bacd101c204886595cb78b4072397a47fa92"
-"ziran/spreadsheet" = "ada1424736cfe38f0f1309a06de8cc3e3d746b70"
+"ziran/spreadsheet" = "0833755b52ce194b25dbfc2589fb67fe237e81c8"
 "ziran/storage" = "63b2bd84c3120a5c51bf11c24b4df999d9cc6b30"
 "ziran/sync" = "5ebc9eb4b0a0104247c7970a18095eb230d36cce"
 "ziran/text" = "22cd27196261afe2d3bc5515da2979d1e23b197e"
