@@ -4,12 +4,12 @@ source = "upgrade.tsx"
 api = 1
 
 [dependencies]
-"ziran/charts" = "3fd62543316591988c70f7bfa509167fff1ad5b0"
-"ziran/private-storage" = "693fc8c722aa17ff24624fc463f17744cb30173f"
-"ziran/clipboard" = "e924a0a84a9b0737d8a74ce4567cc23040fd3ef6"
-"ziran/spreadsheet" = "8723f26f1bb3d4e9641b2f7944be3e7f82fd747a"
-"ziran/process" = "851a322b1784ee21dd57593b5a50558dec868330"
-"ziran/formula" = "ca2c6af4691026ba45171356072641a5015c6fb8"
+"ziran/charts" = "6d3da7f6a441b6527435cc0c5643de2a7b374b8f"
+"ziran/private-storage" = "55935c2d8c3720b989e2447085dcee0839308207"
+"ziran/clipboard" = "5dc96f111ce42148d0f71cb00bcb5eaa66c3bf51"
+"ziran/spreadsheet" = "205f6a4d140ddb78163b0af92f3bfbf9fe6bc494"
+"ziran/process" = "5f95b7e49c5de81a508eafeb899b32c5929a02b5"
+"ziran/formula" = "f5d81f9fe2e408d5ff5a76f67b2a2a84d397c8d5"
 
 [sources]
 "ziran/audio" = "../../../../ziran/ziran/modules/audio"

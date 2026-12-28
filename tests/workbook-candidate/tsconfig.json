@@ -1,4 +1,4 @@
 {
   "extends": "../../tsconfig.json",
-  "include": ["upgrade.tsx", "../../../../ziran/ziran/types/ziran-core.d.ts", "../../../../ziran/ziran/types/ziran.d.ts"]
+  "include": ["upgrade.tsx", "cached-tree.ts", "../../../../ziran/ziran/types/ziran-core.d.ts", "../../../../ziran/ziran/types/ziran.d.ts"]
 }
