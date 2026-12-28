@@ -8,18 +8,28 @@ case ${1-} in
     ZIRAN_ANDROID_JOBS=${ZIRAN_ANDROID_JOBS:-1} ZIRAN_ANDROID_ABIS=armeabi-v7a \
       ZIRAN_ANDROID_PACKAGE="$package" ../../../../ziran/ziran/android/build.sh build "$PWD/build/upgrade.zx"
     ;;
-  --device-only) ;;
-  *) echo 'Usage: moto.sh [--build-only|--device-only]' >&2; exit 2 ;;
+  --device-only|--pool-device) ;;
+  *) echo 'Usage: moto.sh [--build-only|--device-only|--pool-device]' >&2; exit 2 ;;
 esac
 aapt dump badging build/upgrade.apk | grep -F "package: name='$package'"
 # Reject stale APKs before even querying the device.
 unzip -p build/upgrade.apk assets/app.zx | cmp - build/upgrade.zx
 [ "${1-}" != --build-only ] || exit 0
-phone() { adb -s ZE2223BQZT "$@"; }
-exec 9>"$HOME/.cache/harmony/moto.lock"
-flock -w 600 9
+# android-test already holds the selected phone's lock for --pool-device.
+if [ "${1-}" = --pool-device ]; then
+  : "${ANDROID_SERIAL:?Run --pool-device through android-test}"
+else
+  ANDROID_SERIAL=ZE2223BQZT
+  exec 9>"$HOME/.cache/harmony/moto.lock"
+  flock -w 600 9
+fi
+phone() { adb -s "$ANDROID_SERIAL" "$@"; }
 [ "$(phone get-state)" = device ]
-[ "$(phone shell getprop ro.serialno)" = ZE2223BQZT ]
+case "$ANDROID_SERIAL:$(phone shell getprop ro.serialno)" in
+  ZE2223BQZT:ZE2223BQZT|*:*:09231JEC206210|*._adb-tls-connect._tcp*:09231JEC206210) ;;
+  *) echo 'Unexpected device' >&2; exit 1 ;;
+esac
+phone shell getprop ro.product.model
 existing=$(phone shell pm list packages "$package")
 [ -z "$existing" ] || { echo 'Upgrade test package already present' >&2; exit 1; }
 cleanup() {
