@@ -427,8 +427,8 @@ export function Calculator({ model }: { model: Model }) {
         aria-label="Calculator display"
       >
         <Typography className="calc-expression">{model.display()}</Typography>
-        <Box className="calc-display-row">
-          {advanced ? (
+        {advanced ? (
+          <Box className="calc-display-row">
             <Button
               type="button"
               className="calc-angle"
@@ -437,8 +437,8 @@ export function Calculator({ model }: { model: Model }) {
             >
               {model.degrees() ? "DEG" : "RAD"}
             </Button>
-          ) : null}
-        </Box>
+          </Box>
+        ) : null}
       </Box>
       <Keypad
         model={model}

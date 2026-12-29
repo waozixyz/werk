@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Browse tools on a redesigned homepage and use a larger calculator display with more room for the basic keypad.
+- Start offline installation after the first tool opens.
+
 ## [0.5.2] - 2026-12-28
 
 - Workbook matches Excel’s 60 table styles and keeps thick and double borders.

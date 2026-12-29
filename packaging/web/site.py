@@ -41,7 +41,7 @@ def tool_links(output):
         picture.thumbnail((320, 320), Image.Resampling.LANCZOS)
         picture.save(output / image, quality=84)
         yield (f'        <li><a href="/app/?arg=--app={key}">'
-               f'<img src="/{image}" loading="lazy" alt="">'
+               f'<img src="/{image}" width="160" height="160" loading="lazy" alt="">'
                f'{html.escape(names[key])}<span>{html.escape(description)}</span></a></li>')
 
 
@@ -73,16 +73,24 @@ def package_app(output):
     page = page.replace('<body>', '''<body>
 <style>
   #startup {position:fixed; inset:0; display:grid; place-content:center; text-align:center;
-    gap:1rem; background:#fff9ef; color:#462666; font:600 1.15rem system-ui}
+    gap:1rem; background:radial-gradient(ellipse at top,#ffe5bf,#fff9ef 70%); color:#462666; font:700 1.4rem system-ui}
   #startup img {margin:auto; border-radius:20px}
   body:has(.werk-workspace) #startup {display:none}
 </style>
 <div id="startup" role="status"><img src="/icons/icon-192.png" width="80" height="80" alt="">
-<span>Opening Werkzeug…</span><noscript>Enable JavaScript to run Werkzeug.</noscript></div>
+<span>Werkzeug</span><noscript>Enable JavaScript to run Werkzeug.</noscript></div>
 <script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./offline.js').catch(error => console.error(error));
-  }
+  // Give the first workspace render priority over offline installation.
+  const mounted = new MutationObserver(() => {
+    if (!document.querySelector('.werk-workspace')) return;
+    mounted.disconnect();
+    window.removeEventListener('error', startupError, true);
+    window.removeEventListener('unhandledrejection', startupError);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./offline.js').catch(error => console.error(error));
+    }
+  });
+  mounted.observe(document.documentElement, { childList: true, subtree: true });
   function startupError(event) {
     // Only a failed runtime script or a startup exception belongs here.
     // The renderer removes the splash when it takes over the page.

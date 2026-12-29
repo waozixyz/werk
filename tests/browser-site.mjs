@@ -13,11 +13,15 @@ try {
   context.setDefaultTimeout(20000);
   const errors = [];
   let blockRuntime = true;
+  let resume;
+  const gate = new Promise(resolve => { resume = resolve; });
   await context.route('**/*', async route => {
     const { origin, pathname } = new URL(route.request().url());
     if (origin !== werk) return route.abort();
     const file = pathname.slice(1) + (pathname.endsWith('/') ? 'index.html' : '');
     if (blockRuntime && file.endsWith('/werkzeug-web.js')) return route.abort();
+    if (file.endsWith('/werkzeug-web.js')) await gate;
+    if (file === 'icons/icon-192.png') return route.abort();
     if (!files.has(file)) return route.fulfill({ status: 404 });
     const { stdout } = await unzip('unzip', ['-p', zip, file], { encoding: 'buffer', maxBuffer: 25 * 1024 ** 2 });
     const types = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm',
@@ -31,7 +35,25 @@ try {
   await page.getByText('Werkzeug could not load. Reload to try again.', { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   blockRuntime = false;
+  // A missing decorative icon must never report a failed calculator launch.
+  await page.goto(`${werk}/app/?arg=--app=calculator`, { waitUntil: 'commit' });
+  await page.waitForFunction(() => document.querySelector('#startup img')?.complete);
+  assert.equal(await page.locator('#startup span').innerText(), 'Werkzeug');
+  resume();
+  await page.locator('.calc-expression').waitFor();
+  for (const name of ['2', '+', '3', '=']) {
+    await page.getByRole('button', { name, exact: true }).click();
+  }
+  assert.equal(await page.locator('.calc-expression').innerText(), '5');
+  await page.getByText('Scientific', { exact: true }).click();
+  await page.locator('.calc-angle').waitFor();
   await page.goto(werk);
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    if (process.env.WERK_PREVIEW) await page.screenshot({ path: `build/home-${width}.png`, fullPage: true });
+  }
   const links = await page.locator('#tools a').evaluateAll(items => items.map(a => a.href));
   const tools = ['Auth', 'Calculator', 'Calendar', 'Clock', 'Pass', 'Workbook'];
   assert.equal(links.length, tools.length);

@@ -15,7 +15,7 @@
   height: 100%;
   max-width: 460px;
   margin: 0 auto;
-  gap: 10px;
+  gap: 14px;
 }
 
 .calc-row {
@@ -31,11 +31,11 @@
   min-width: 0;
   min-height: 36px;
   border: 0px solid var(--mui-surface);
-  border-radius: 32px;
+  border-radius: 20px;
   padding: 4px;
   color: var(--mui-text);
   background: var(--mui-surface-container);
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 500;
   text-transform: none;
 }
@@ -69,7 +69,9 @@
   background: var(--mui-error-container);
 }
 .calc-display {
-  padding: 16px 8px 8px;
+  padding: 16px 20px;
+  background: var(--mui-surface-container);
+  border-radius: 24px;
 }
 .calc-display p {
   margin: 0;
@@ -78,7 +80,9 @@
 
 .calc-expression {
   overflow: hidden;
-  font-size: 40px;
+  font-size: 44px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   line-height: 1.25;
   white-space: nowrap;
   text-overflow: ellipsis;
