@@ -1,7 +1,7 @@
 ZIRAN ?= $(abspath ../../ziran/ziran/ziran)
 BUILD_DIR ?= $(CURDIR)/build
 TOOLS := pass calculator calendar gallery
-VERSION_CODE ?= 24
+VERSION_CODE ?= 25
 
 .PHONY: all check guests linux android web taskmgr taskmgr-android workbook auth setup clock clock-provider
 all: guests workbook

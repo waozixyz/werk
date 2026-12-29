@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.5.1] - 2026-12-28
+## [0.5.2] - 2026-12-28
 
 - Workbook matches Excel’s 60 table styles and keeps thick and double borders.
 - Keep pending Workbook edits when Excel imports would lose maps with compressed or inline boundaries, grouped charts with cached categories, histogram limits or conditional formatting.
