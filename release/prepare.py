@@ -7,6 +7,8 @@ import subprocess
 from source import GUESTS, SDK, package_path
 
 ROOT = Path(__file__).resolve().parents[3]
+# The generated include lives in a cache keyed by this runner’s SDK path.
+subprocess.run(["sh", "modules/oqs/prepare.sh"], cwd=ROOT / SDK, check=True)
 subprocess.run(['make', 'clock-provider'], cwd=ROOT / 'waozi/werkzeug', check=True)
 for name in ('waozi/werkzeug', *GUESTS):
     app = ROOT / name

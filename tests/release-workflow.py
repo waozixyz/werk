@@ -2,6 +2,8 @@
 import json
 import os
 from pathlib import Path
+import runpy
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -69,6 +71,14 @@ class Release(unittest.TestCase):
                                ('GITHUB_REPOSITORY', 'other/werk'), ('GITHUB_REF', 'refs/tags/v1.2.4')]:
                 with patch.dict(os.environ, {key: value}), self.assertRaises(ValueError):
                     version.verify_tag()
+
+    def test_prepare_portable_keys_before_install(self):
+        script = Path(source.__file__).with_name('prepare.py')
+        sdk = script.parents[3] / source.SDK
+        with patch.object(subprocess, 'run', side_effect=RuntimeError('stop before install')) as run:
+            with self.assertRaisesRegex(RuntimeError, 'stop before install'):
+                runpy.run_path(str(script))
+        run.assert_called_once_with(['sh', 'modules/oqs/prepare.sh'], cwd=sdk, check=True)
 
     def test_one_fetch_per_dependency(self):
         tree = '160000 commit old\tmodules/ui\n160000 commit fixed\tsrc/compiler'
