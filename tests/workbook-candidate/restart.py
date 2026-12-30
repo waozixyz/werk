@@ -8,7 +8,8 @@ import time
 
 if os.environ.get('HARMONY_DESKTOP_RECOVERY') != '0' or not os.environ.get('ZX_NAMESPACE_ROOT'):
     raise SystemExit('Use tools/private-app')
-os.environ.update(GIO_USE_VFS='local', GSETTINGS_BACKEND='memory', G_DEBUG='fatal-criticals')
+os.environ.update(GIO_USE_VFS='local', GIO_USE_VOLUME_MONITOR='unix',
+                  GSETTINGS_BACKEND='memory', G_DEBUG='fatal-criticals')
 os.environ['WERK_UPGRADE_PICKER'] = os.environ['HOME']
 os.environ['WERK_UPGRADE_TEST_DATA'] = os.path.join(os.environ['HOME'], '.werk-upgrade-test')
 command = ['build/upgrade']
@@ -20,7 +21,7 @@ if sys.argv[1:] == ['--zx']:
 
 def visible(app, title):
     # A cold ZX runner can rebuild its providers before creating the first window.
-    deadline = time.monotonic() + 90
+    deadline = time.monotonic() + (300 if '--zx' in sys.argv and title == 'Open document' else 90)
     while time.monotonic() < deadline:
         if app.poll() is not None:
             raise RuntimeError(f'Upgrade exited {app.returncode}: {app.stdout.read()[:500]}')
