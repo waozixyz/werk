@@ -57,15 +57,28 @@ try {
   }, url);
   await page.goto(url);
   await page.locator('#werk-dashboard').waitFor();
-  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated',
-    undefined, { timeout: 15000 });
+  // Registration now starts after render. Wait for the worker's activate
+  // handler to finish deleting the old cache before inspecting its replacement.
+  await page.evaluate(() => Promise.race([
+    navigator.serviceWorker.ready.then(({ active }) => {
+      if (active.state === 'activated') return;
+      return new Promise((resolve, reject) => {
+        active.addEventListener('statechange', () => {
+          if (active.state === 'activated') resolve();
+          if (active.state === 'redundant') reject(new Error('Offline installation failed'));
+        });
+      });
+    }),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Offline activation timed out')), 15000)),
+  ]));
   const session = await context.newCDPSession(page);
   assert.deepEqual((await session.send('Page.getInstallabilityErrors')).installabilityErrors, []);
-  const paths = await page.evaluate(async () => {
-    const [name] = (await caches.keys()).filter(key => key !== 'unrelated');
-    const cache = await caches.open(name);
+  const paths = await page.evaluate(async scope => {
+    const names = (await caches.keys()).filter(key => key.startsWith(`werkzeug:${scope}:`));
+    if (names.length !== 1 || names[0].endsWith(':old')) throw new Error(`Unexpected caches: ${names}`);
+    const cache = await caches.open(names[0]);
     return (await cache.keys()).map(request => new URL(request.url).pathname).sort();
-  });
+  }, url);
   const runtime = [...files].filter(file => file.includes('runtime/') && !file.endsWith('/'));
   const base = portable ? root : '/';
   assert.deepEqual(paths, [root, ...runtime.map(file => base + file), base + 'icons/icon-192.png',
