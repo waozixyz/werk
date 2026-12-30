@@ -38,7 +38,7 @@ taskmgr:
 
 taskmgr-android:
 	mkdir -p build
-	$(ZIRAN) build ../taskmgr/src/android.tsx --target zx -o $(CURDIR)/build/taskmgr-android.zx.bin
+	$(ZIRAN) build host/android-taskmgr.ts --target zx -o $(CURDIR)/build/taskmgr-android.zx.bin
 	$(RM) $(CURDIR)/build/taskmgr-android.zx.bin.d.ts
 
 workbook:
