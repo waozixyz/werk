@@ -1,12 +1,9 @@
 # Changelog
 
-## Unreleased
+## [0.5.3] - 2026-12-30
 
 - Browse tools on a redesigned homepage and use a larger calculator display with more room for the basic keypad.
 - Start offline installation after the first tool opens.
-
-## [0.5.2] - 2026-12-28
-
 - Workbook matches Excel’s 60 table styles and keeps thick and double borders.
 - Keep pending Workbook edits when Excel imports would lose maps with compressed or inline boundaries, grouped charts with cached categories, histogram limits or conditional formatting.
 - Werkzeug imports 0.4.7 Pass profiles, Auth accounts, Workbook documents and settings, keeping passwords and codes the same.
