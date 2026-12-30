@@ -4,11 +4,13 @@ import hashlib
 from pathlib import Path
 import re
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'packaging/android'))
+from apk_signer import verify_apk
 
 
 PACKAGE = 'xyz.waozi.pass'
-# Public certificate of the universal werk-0.4.7.apk from waozixyz/werk.
-SIGNER = '1ac82db5bc8f742b8161fdd7083cefc16b39524dce7d103a7eb7f1ee19589c2d'
 
 
 def check_baseline(path):
@@ -19,18 +21,13 @@ def check_baseline(path):
 
 
 def inspect(path):
-    signature = subprocess.check_output(
-        ['apksigner', 'verify', '--print-certs', path], text=True)
-    signers = re.findall(r'^Signer #\d+ certificate SHA-256 digest: (\w+)$',
-                         signature, re.MULTILINE)
+    verify_apk(path)
     manifest = subprocess.check_output(['aapt', 'dump', 'badging', path], text=True)
     fields = dict(re.findall(r"(\w+)='([^']*)'", manifest.splitlines()[0]))
     print(path.name, fields['name'], fields['versionName'], fields['versionCode'])
     errors = []
     if fields['name'] != PACKAGE:
         errors.append('wrong package ID')
-    if signers != [SIGNER]:
-        errors.append('expected the original release signer')
     if 'application-debuggable' in manifest.splitlines():
         errors.append('debuggable build')
     if errors:

@@ -20,6 +20,19 @@ class Release(unittest.TestCase):
     held = '## Unreleased\n\n- Pending\n\n## [1.2.3]\n\n- Candidate\n'
     ready = '## [1.2.3] - 2026-11-23\n\n- Ready\n\n## [1.2.2]\n- Old'
 
+    def test_android_signer_formats(self):
+        checks = runpy.run_path(str(Path(__file__).with_name('signed-upgrade.py')))
+        from apk_signer import SIGNER, certificate_digest
+        for label in ('Signer #1', 'V2 Signer:', 'V3.0 Signer:', 'V3.1 Signer:'):
+            row = f'{label} certificate SHA-256 digest: {SIGNER}'
+            self.assertEqual(certificate_digest(row), SIGNER)
+            with patch.object(subprocess, 'check_output', return_value=row):
+                checks['verify_apk'](Path('fixture.apk'))
+            for invalid in ('', row[:-1], row + '\n' + row, row.replace(SIGNER, '0' * 64),
+                            row.replace(label, 'Unknown:'), row.replace('certificate', 'public key')):
+                with patch.object(subprocess, 'check_output', return_value=invalid), self.assertRaises(SystemExit):
+                    checks['verify_apk'](Path('fixture.apk'))
+
     def test_reject_other_signer_before_reading_apk(self):
         script = Path(__file__).resolve().parents[1] / 'packaging/android/sign.sh'
         with tempfile.TemporaryDirectory() as tmp:
