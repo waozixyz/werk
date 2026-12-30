@@ -1,5 +1,6 @@
 """Check the two release artifacts offline. Never query or change a device."""
 import argparse
+import hashlib
 from pathlib import Path
 import re
 import subprocess
@@ -8,6 +9,13 @@ import subprocess
 PACKAGE = 'xyz.waozi.pass'
 # Public certificate of the universal werk-0.4.7.apk from waozixyz/werk.
 SIGNER = '1ac82db5bc8f742b8161fdd7083cefc16b39524dce7d103a7eb7f1ee19589c2d'
+
+
+def check_baseline(path):
+    with path.open('rb') as stream:
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+    if digest != 'f86f22f6d8d011d8f5342d546265ccae301a004d2af78a9603af46ac2757a1cc':
+        raise SystemExit('Expected the original universal public 0.4.7 APK checksum')
 
 
 def inspect(path):
@@ -37,6 +45,7 @@ if __name__ == '__main__':
     parser.add_argument('--version')
     parser.add_argument('--code', type=int)
     args = parser.parse_args()
+    check_baseline(args.baseline)
     if inspect(args.baseline.resolve()) != ('0.4.7', 21):
         parser.error('expected 0.4.7 (21) as the baseline')
     version, code = inspect(args.successor.resolve())

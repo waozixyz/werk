@@ -20,6 +20,27 @@ class Release(unittest.TestCase):
     held = '## Unreleased\n\n- Pending\n\n## [1.2.3]\n\n- Candidate\n'
     ready = '## [1.2.3] - 2026-11-23\n\n- Ready\n\n## [1.2.2]\n- Old'
 
+    def test_reject_other_signer_before_reading_apk(self):
+        script = Path(__file__).resolve().parents[1] / 'packaging/android/sign.sh'
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Path(tmp) / 'fixture.p12'
+            output = Path(tmp) / 'output.apk'
+            env = dict(os.environ, KEY_ALIAS='fixture', KEYSTORE_PASSWORD='synthetic',
+                       WERK_RELEASE_KEYSTORE=str(store))
+            subprocess.run(['keytool', '-genkeypair', '-keystore', store, '-storepass:env',
+                            'KEYSTORE_PASSWORD', '-alias', 'fixture', '-keyalg', 'EC',
+                            '-dname', 'CN=Fixture'], env=env, check=True)
+            result = subprocess.run(['sh', script, 'absent.apk', output], env=env,
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('differs from public Pass', result.stderr)
+            self.assertFalse(output.exists())
+
+    def test_reject_substituted_baseline(self):
+        checks = runpy.run_path(str(Path(__file__).with_name('signed-upgrade.py')))
+        with self.assertRaisesRegex(SystemExit, 'checksum'):
+            checks['check_baseline'](Path(__file__))
+
     def test_release_transition(self):
         self.assertEqual(version.new_tag('', self.held, '1.2.3'), '')
         self.assertEqual(version.new_tag(self.held, self.ready, '1.2.3'), 'v1.2.3')
