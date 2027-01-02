@@ -106,6 +106,21 @@ class Release(unittest.TestCase):
                 with patch.dict(os.environ, {key: value}), self.assertRaises(ValueError):
                     version.verify_tag()
 
+    def test_dated_master_requires_matching_release_intent_and_both_tips(self):
+        sha = 'a' * 40
+        ref = 'refs/heads/master'
+        event = dict(GITHUB_EVENT_NAME='push', GITHUB_REPOSITORY='waozixyz/werk', GITHUB_SHA=sha,
+                     GITHUB_REF=ref, RELEASE_TAG='v1.2.3')
+        with patch.dict(os.environ, event), patch.object(version, 'app_version', return_value='1.2.3'), \
+                patch.object(Path, 'read_text', return_value=self.ready), patch.object(version, 'git') as git:
+            git.side_effect = [sha, f'{sha}\t{ref}', f'{sha}\t{ref}']
+            self.assertEqual(version.verify_tag(), ('1.2.3', '- Ready'))
+            git.side_effect = [sha, f'{sha}\t{ref}', f'{"b" * 40}\t{ref}']
+            with self.assertRaises(ValueError):
+                version.verify_tag()
+            with patch.dict(os.environ, RELEASE_TAG='v1.2.4'), self.assertRaises(ValueError):
+                version.verify_tag()
+
     def test_prepare_portable_keys_before_install(self):
         script = Path(source.__file__).with_name('prepare.py')
         sdk = script.parents[3] / source.SDK

@@ -68,9 +68,13 @@ def git(*args):
 def verify_tag():
     version = app_version()
     ref = 'refs/tags/v' + version
-    if (os.getenv('GITHUB_REPOSITORY'), os.getenv('GITHUB_EVENT_NAME'), os.getenv('GITHUB_REF')) != (
-            'waozixyz/werk', 'push', ref):
-        raise ValueError('Expected the matching Werkzeug release tag push')
+    source = os.getenv('GITHUB_REF')
+    master = source == 'refs/heads/master' and os.getenv('RELEASE_TAG') == 'v' + version
+    if (os.getenv('GITHUB_REPOSITORY'), os.getenv('GITHUB_EVENT_NAME')) != (
+            'waozixyz/werk', 'push') or not (master or source == ref):
+        raise ValueError('Expected a dated master release or its matching tag push')
+    if master:
+        ref = source
     notes = release_notes((ROOT / 'CHANGELOG.md').read_text(), version)
     commit = git('rev-parse', 'HEAD')
     if commit != os.environ['GITHUB_SHA']:

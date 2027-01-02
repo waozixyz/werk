@@ -261,13 +261,14 @@ builds have no signing step and cannot publish.
 5. For an authorized release, move the changes into `## [X.Y.Z] - YYYY-MM-DD`,
    run `./update_version.sh` and push the release commit to Gitea master. The
    script advances the Android version code once when the app version changes.
-   The Gitea workflow tags that commit once. As soon as the tag reaches the
-   GitHub mirror, CI builds all targets. Android includes universal, ARMv7,
+   GitHub detects the dated version on the mirrored master commit and builds
+   all targets. Android includes universal, ARMv7,
    ARM64, F-Droid and Google Play APKs. CI checks that Play Billing appears
    only in the Google Play edition.
    Only after every platform passes does it sign the APKs, verify the original
    certificate, generate the appcast and checksums and publish the same run's files.
-   A missing or moved tag on either server stops publication. Each signed edition
+   The release job checks both master revisions before creating the GitHub tag.
+   For a tag push it requires the same tag on both servers. Each signed edition
    must match the 0.4.7 certificate and the new version name and code. For phone
    acceptance, add `Release-Draft: true` as a Git trailer on the dated release
    commit. GitHub stages the checked assets in a draft. Keep it in draft until

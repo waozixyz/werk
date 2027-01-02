@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Publish only the verified files of the current tag run."""
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -27,6 +28,10 @@ def publish(folder):
     review = git('log', '-1', '--format=%(trailers:key=Release-Draft,valueonly)')
     if review not in ('', 'true'):
         raise ValueError('Release-Draft must be true or omitted')
+    if os.getenv('GITHUB_REF') == 'refs/heads/master':
+        # Only the final job has write permission. Never replace a different tag.
+        subprocess.run(['gh', 'api', '--method', 'POST', 'repos/{owner}/{repo}/git/refs',
+                        '-f', 'ref=refs/tags/' + tag, '-f', 'sha=' + os.environ['GITHUB_SHA']], check=True)
     flags = ['--draft'] if review else []
     subprocess.run(['gh', 'release', 'create', tag, '--verify-tag', *flags, '--title', f'Werkzeug {version}',
                     '--notes', notes, *sorted(map(str, folder.iterdir()))], check=True)
