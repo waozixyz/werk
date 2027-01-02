@@ -144,6 +144,18 @@ url = https://git.waozi.xyz/ziran/ziran-compiler.git'''
         with self.assertRaises(ValueError):
             source.dependencies(tree, modules, {'waozi/werkzeug': 'stale'}, packages)
 
+    def test_compiler_checkout_uses_pinned_frontends_and_shared_jvm(self):
+        tree = '160000 commit abc\tfrontends/c99\n160000 commit def\tshared/jvm'
+        modules = ('[submodule "frontends/c99"]\npath = frontends/c99\n'
+                   'url = https://git.waozi.xyz/ziran/ziran-compiler-c99.git\n'
+                   '[submodule "shared/jvm"]\npath = shared/jvm\nurl = ../ziran-compiler-jvm.git')
+        self.assertEqual(source.compiler_parts(tree, modules), {
+            'frontends/c99': ('ziran/ziran-compiler-c99', 'abc'), 'shared/jvm': ('ziran/ziran-compiler-jvm', 'def')})
+        with self.assertRaises(ValueError):
+            source.compiler_parts(tree, modules.replace('path = shared/jvm', 'path = ../other'))
+        with self.assertRaises(ValueError):
+            source.compiler_parts(tree, modules.split('[submodule "shared/jvm"]')[0])
+
     def test_shared_module_keeps_guest_trees(self):
         current, older, second = 'a' * 40, 'b' * 40, 'c' * 40
         locks = [{'packages': {'ziran/json': {'commit': sha, 'source': '../../ziran/ziran/modules/json'}}}

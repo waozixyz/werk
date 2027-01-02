@@ -61,6 +61,28 @@ def dependencies(tree, modules, pins, packages):
     return planned
 
 
+def compiler_parts(tree, modules):
+    # The compiler owns the language frontends and the shared JVM sources.
+    # Resolve its sibling URLs against the same Ziran organization.
+    config = configparser.ConfigParser(interpolation=None)
+    config.read_string(modules)
+    links = {row.split('\t')[1]: row.split()[2] for row in tree.splitlines() if row.startswith('160000 ')}
+    parts = {}
+    for section in config.sections():
+        path = config[section]['path']
+        url = config[section]['url']
+        if not re.fullmatch(r'(?:frontends/[a-z0-9_-]+|shared/jvm)', path) or path not in links:
+            raise ValueError(f'Invalid compiler source path {path}')
+        if url.startswith('../'):
+            url = SERVER + 'ziran/' + url[3:]
+        if not url.startswith(SERVER + 'ziran/ziran-compiler-'):
+            raise ValueError(f'Unexpected compiler source for {path}')
+        parts[path] = url.removeprefix(SERVER).removesuffix('.git'), links.pop(path)
+    if links:
+        raise ValueError(f'Missing compiler source URLs: {sorted(links)}')
+    return parts
+
+
 def guest_revisions(locks):
     # Ziran installs each guest from its own exact trees, even for linked modules.
     revisions = {}
@@ -84,6 +106,10 @@ def main():
     packages = json.loads((APP / 'ziran.lock').read_text())['packages']
     planned = dependencies(git(sdk, 'ls-tree', '-r', 'HEAD'), (sdk / '.gitmodules').read_text(), pins, packages)
     with ThreadPoolExecutor(max_workers=8) as pool:
+        compiler = sdk / 'src/compiler'
+        take(compiler, *planned.pop(f'{SDK}/src/compiler'))
+        parts = compiler_parts(git(compiler, 'ls-tree', '-r', 'HEAD'), (compiler / '.gitmodules').read_text())
+        planned.update({f'{SDK}/src/compiler/{path}': pin for path, pin in parts.items()})
         guests = [pool.submit(take, root / path, *planned.pop(path)) for path in GUESTS]
         for job in guests:
             job.result()
